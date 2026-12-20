@@ -9,8 +9,30 @@
 
 :- module(messages,
           [ msg_line/3,             % +File, +Msg, -String
-            print_msgs/3            % +Stream, +File, +Msgs
+            print_msgs/3,           % +Stream, +File, +Msgs
+            print_report/2          % +Stream, +Report
           ]).
+
+%!  print_report(+Out, +Report)
+%
+%   The output of `ruleboy report` (see ruleboy.pl, report/3).
+
+print_report(Out, report(Rows, Total, Budget, PhaseCosts, Frame, Limit)) :-
+    format(Out, "Memory: ~d of ~d bytes~n", [Total, Budget]),
+    forall(member(row(N, St, Cap, B), Rows),
+           ( storage_text(St, Cap, S),
+             format(Out, "  ~w~t~16|~w~t~36|~t~d~41|~n", [N, S, B]) )),
+    (   Limit == none
+    ->  format(Out, "Matching cost: ~d checks per frame at worst (no limit set)~n", [Frame])
+    ;   format(Out, "Matching cost: ~d of ~d checks per frame at worst~n", [Frame, Limit])
+    ),
+    forall(member(phase(Ph, PC, RCs), PhaseCosts),
+           ( format(Out, "  phase ~w~t~36|~t~d~41|~n", [Ph, PC]),
+             forall(member(R-C, RCs),
+                    format(Out, "    ~w~t~36|~t~d~41|~n", [R, C])) )).
+
+storage_text(set(D), _, S) :- !, format(string(S), "set, domain ~d", [D]).
+storage_text(pool, Cap, S) :- format(string(S), "pool, cap ~d", [Cap]).
 
 print_msgs(Out, File, Msgs) :-
     forall(member(M, Msgs),
@@ -234,6 +256,21 @@ message(never_matched, [T]) -->
     [ "`~w` facts are added, but no rule ever looks for them."-[T] ].
 message(same_fact, [T, Rule]) -->
     [ "This rule can remove the same `~w` as rule `~w`, which comes first and wins."-[T, Rule] ].
+
+% ---- limits (spec, Static checks: memory and matching cost)
+
+message(store_budget, [Total, Budget, Rows]) -->
+    { findall(B-N, member(row(N, _, _, B), Rows), Ps0),
+      sort(1, @>=, Ps0, Ps),
+      maplist([B-N, S]>>format(string(S), "~w ~d", [N, B]), Ps, Ss),
+      atomic_list_concat(Ss, ', ', List) },
+    [ "The facts need ~d bytes of memory but only ~d are allowed, so lower some caps or ranges (bytes per type: ~w)."-[Total, Budget, List] ].
+message(cost_limit, [Frame, Limit, PhaseCosts]) -->
+    { findall(C-N, ( member(phase(_, _, RCs), PhaseCosts), member(N-C, RCs) ), Ps0),
+      sort(1, @>=, Ps0, Ps),
+      maplist([C-N, S]>>format(string(S), "~w ~d", [N, C]), Ps, Ss),
+      atomic_list_concat(Ss, ', ', List) },
+    [ "One frame can take ~d checks but the limit is ~d, so make some rules match fewer facts (checks per rule: ~w)."-[Frame, Limit, List] ].
 
 kind_name(fact, "a fact").
 kind_name(enum, "an enum").

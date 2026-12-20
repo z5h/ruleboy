@@ -1,0 +1,17 @@
+Memory: 362 of 600 bytes
+  pressed       pool, cap 6            14
+  released      pool, cap 6            14
+  held          pool, cap 6            14
+  started       pool, cap 1             2
+  ta            pool, cap 3            19
+  tb            pool, cap 2            13
+  tc            set, domain 1024      256
+  td            pool, cap 4             9
+  te            set, domain 1           2
+  tf            set, domain 8           2
+  tg            pool, cap 5            12
+  th            pool, cap 4             5
+Matching cost: 196 checks per frame at worst (no limit set)
+  phase p                             196
+    p:22                                1
+    p:23                              195

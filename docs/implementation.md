@@ -160,10 +160,13 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 - Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 600).
 - Golden test: `coin_grab.rboy` must report 124 bytes, matching the spec.
 
+`layout.pl` depends on no other compiler module: it works on the resolved fact symbols, whose storage is `set(Domain)` or `pool`. `memory_table/3` gives the rows of the report, system types first and then user types in declaration order.
+
 ### Cost (`cost.pl`)
 
 - Compute s\_i and m\_i for each level, heads first and then guard queries in written order, as defined in the spec’s Compilation section. Report the cost per rule, per phase and per frame.
-- Fail when a frame exceeds `--cost-limit` (to be calibrated; see Open decisions).
+- Fail when a frame exceeds `--cost-limit`. There is no default until it is calibrated in M6 (see Open decisions); until then the limit is enforced only when the option is given.
+- `ruleboy report` prints the memory table, then the cost of every phase and rule. `check`, `report` and later `build` all report the store budget and cost limit as errors; the messages list bytes per type and checks per rule, biggest first.
 - Golden tests: the spec’s Rule code example (`input:1`, `game(playing), pressed(left), -player(X, Y) => not wall(X - 1, Y) | …`) costs 9 (1 + 6 + 1 + 1), and the `move_left` rule from the spec’s Rules section, which has no `game` head, costs 8 (6 + 1 + 1).
 
 ### IR (`ir.pl`)
@@ -370,7 +373,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
   - Done when: `coin_grab.rboy` and the spec’s snippets parse, and the parse golden tests pass, including error positions.
 - [x] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
   - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
-- [ ] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
+- [x] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
   - Done when: the example reports 124 bytes, the spec’s `input:1` rule costs 9 and `move_left` costs 8.
 - [ ] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
   - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.

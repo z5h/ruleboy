@@ -1,0 +1,9 @@
+# golden: cost_limit=20
+state wall(x: 0..15, y: 0..6) key(x, y).
+state ghost(x: u8, y: u8) cap 4.
+phases p, q.
+init: wall(0, 0). ghost(1, 2).
+phase p:
+  wall(X, Y) => fill(X, Y, 1, 1).
+phase q:
+  ghost(X, Y), ghost(A, B) => line(X, Y, A, B).

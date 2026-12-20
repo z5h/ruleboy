@@ -117,11 +117,13 @@ open_scope(sc(D, Bs, G), sc(D1, Bs, G)) :- D1 is D + 1.
 %   close_scope(+Outer, +Inner, -After)//: drops the locals bound inside,
 %   warning about those never used after being bound.
 close_scope(sc(D0, _, _), sc(_, Bs, G), sc(D0, Kept, G1)) -->
-    { partition([b(_, _, K, D, _, _)]>>(K == local, D > D0), Bs, Dropped, Kept),
+    { partition(local_deeper(D0), Bs, Dropped, Kept),
       findall(V, member(b(V, _, _, _, _, _), Dropped), Names),
       append(Names, G, G1),
       reverse(Dropped, InOrder) },
     unused_locals(InOrder).
+
+local_deeper(D0, b(_, _, local, D, _, _)) :- D > D0.
 
 unused_locals([]) --> [].
 unused_locals([b(V, _, _, _, P, U)|Bs]) -->
@@ -690,9 +692,11 @@ same_fact_warnings(Rules) -->
 
 same_fact_phases([], _) --> [].
 same_fact_phases([Ph|Phs], Rules) -->
-    { include([rule(_, P2, _, _, _, _)]>>(P2 == Ph), Rules, InPhase) },
+    { include(in_phase(Ph), Rules, InPhase) },
     same_fact_rules(InPhase, []),
     same_fact_phases(Phs, Rules).
+
+in_phase(Ph, rule(_, Ph, _, _, _, _)).
 
 same_fact_rules([], _) --> [].
 same_fact_rules([R|Rs], Earlier) -->
@@ -705,8 +709,10 @@ same_fact_rules([R|Rs], Earlier) -->
 
 dedupe_types([], []).
 dedupe_types([T-A-P|Xs], [T-A-P|Ys]) :-
-    exclude([T2-_-_]>>(T2 == T), Xs, Xs1),
+    exclude(has_type(T), Xs, Xs1),
     dedupe_types(Xs1, Ys).
+
+has_type(T, T-_-_).
 
 same_fact_heads([], _) --> [].
 same_fact_heads([T-Args-P|Hs], Earlier) -->

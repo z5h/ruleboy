@@ -18,7 +18,7 @@
       fact(Kind, Fields, Cap, Key, Keep, System, Storage, Pos)
           Kind: state | event; Fields: [field(Name, Type)]; Cap: integer;
           Key: list of field names or none; Keep, System: true | false;
-          Storage: set | pool
+          Storage: set(Domain) | pool (layout.pl)
       enum(Values, Pos)
       const(Value, Pos)
       sprite(Frames, Width, Height, Pos)     Frames: list of lists of strings
@@ -42,7 +42,8 @@
             syms_table/2,           % +Syms, -Pairs
             field_category/2,       % +FieldType, -Category
             int_type_range/3,       % +FieldType, -Lo, -Hi
-            sym_kind/2              % +Sym, -KindName
+            sym_kind/2,             % +Sym, -KindName
+            field_domain_size/3     % +Syms, +FieldType, -Size
           ]).
 
 :- use_module(library(assoc)).
@@ -147,8 +148,7 @@ resolve_decls(Decls, syms(Table, EnumVals, Fps, Phases)) -->
     sounds(Decls, Taken, Sounds),
     { findall(N-S, builtin(N, S), Builtins),
       pairs_from_assoc(Consts, ConstPairs),
-      maplist([N-V, N-const(V, P)]>>(get_assoc(N, Taken, n(_, _, P))),
-              ConstPairs, ConstSyms),
+      maplist(const_sym(Taken), ConstPairs, ConstSyms),
       user_enum_syms(Enums, Taken, EnumSyms),
       append([Builtins, ConstSyms, EnumSyms, Facts, Sprites, Sounds], Pairs0),
       list_to_assoc(Pairs0, Table0) },
@@ -156,6 +156,8 @@ resolve_decls(Decls, syms(Table, EnumVals, Fps, Phases)) -->
     { foldl([N-S, T0, T]>>put_assoc(N, T0, S, T), Maps, Table0, Table) }.
 
 pairs_from_assoc(A, Ps) :- assoc_to_list(A, Ps).
+
+const_sym(Taken, N-V, N-const(V, P)) :- get_assoc(N, Taken, n(_, _, P)).
 
 user_enum_syms(Enums, Taken, Syms) :-
     assoc_to_list(Enums, Ps),
@@ -332,7 +334,7 @@ fact_types([fact_type(K, N, Fs, Opts, P)|Ds], Taken, Consts, Enums, [N-Sym|Syms]
     fields(Fs, [], Consts, Enums, Taken, RFs),
     fact_opts(Opts, K, P, RFs, opts(none, none, false), opts(Cap0, Key, Keep)),
     { pairs_keys_values(RFs, Names, Types0),
-      maplist([T, S]>>domain_size(T, Enums, S), Types0, Sizes),
+      maplist(domain_size_in(Enums), Types0, Sizes),
       storage(K, Names, Key, Sizes, Storage) },
     fact_cap(K, N, Cap0, Key, Storage, Sizes, P, Cap),
     { pairs_keys_values(RFs, Names, Types),
@@ -403,6 +405,18 @@ domain_size(bool, _, 2) :- !.
 domain_size(enum(E), Enums, S) :- get_assoc(E, Enums, Vs), !, length(Vs, S).
 domain_size(_, _, none).
 
+domain_size_in(Enums, T, S) :- domain_size(T, Enums, S).
+
+%!  field_domain_size(+Syms, +FieldType, -Size)
+%
+%   The number of values of a range, enum or bool field; none otherwise.
+
+field_domain_size(syms(T, _, _, _), Type, Size) :-
+    (   Type = enum(E), get_assoc(E, T, enum(Vs, _))
+    ->  length(Vs, Size)
+    ;   domain_size(Type, t, Size)
+    ).
+
 fact_opts([], _, _, _, O, O) --> [].
 fact_opts([Opt|Os], K, P, RFs, O0, O) -->
     fact_opt(Opt, K, P, RFs, O0, O1),
@@ -435,8 +449,7 @@ key_fields([F|Fs], RFs, P) -->
 fact_cap(_, _, Cap0, _, _, _, _, Cap) --> { integer(Cap0) }, !, { Cap = Cap0 }.
 fact_cap(event, _, _, _, _, _, _, 4) --> !.
 fact_cap(state, _, _, [], _, _, _, 1) --> !.
-fact_cap(state, _, _, _, set, Sizes, _, Cap) --> !,
-    { foldl([S, A0, A]>>(A is A0 * S), Sizes, 1, Cap) }.
+fact_cap(state, _, _, _, set(Domain), _, _, Domain) --> !.
 fact_cap(state, N, _, _, _, _, P, 1) -->
     err(needs_cap, [N], P).
 

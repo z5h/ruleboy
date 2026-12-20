@@ -12,8 +12,10 @@
 %           examples/*.rboy        -> tests/parse/examples/NAME.expected
 %   check   tests/check/*.rboy     -> tests/check/NAME.expected
 %           examples/*.rboy        -> tests/check/examples/NAME.expected
+%   report  tests/report/*.rboy    -> tests/report/NAME.expected
+%           examples/*.rboy        -> tests/report/examples/NAME.expected
 %
-% A first line `# golden: pos` keeps AST positions in the output.
+% A first line `# golden: pos store_budget=100` passes options (see case_options).
 
 :- use_module('../compiler/ruleboy').
 
@@ -37,7 +39,7 @@ main(Argv) :-
 cases(Cases) :-
     expand_file_name('examples/*.rboy', Es),
     findall(Case,
-            ( member(Suite, [parse, check]),
+            ( member(Suite, [parse, check, report]),
               suite_case(Suite, Es, Case) ),
             Cases).
 
@@ -80,11 +82,24 @@ run_case(Mode, case(Cmd, In, Exp), F0, F) :-
         F is F0 + 1
     ).
 
+%   First line `# golden: pos store_budget=100 cost_limit=50` gives the
+%   options [pos(true), store_budget(100), cost_limit(50)].
 case_options(In, Options) :-
     setup_call_cleanup(open(In, read, S, [encoding(utf8)]),
                        read_line_to_string(S, First),
                        close(S)),
-    (   First == "# golden: pos" -> Options = [pos(true)] ; Options = [] ).
+    (   string_concat("# golden:", Rest, First)
+    ->  split_string(Rest, " ", " ", Words0),
+        exclude(==(""), Words0, Words),
+        maplist(golden_option, Words, Options)
+    ;   Options = []
+    ).
+
+golden_option(W, O) :-
+    (   split_string(W, "=", "", [K, V])
+    ->  atom_string(Key, K), number_string(N, V), O =.. [Key, N]
+    ;   atom_string(Key, W), O =.. [Key, true]
+    ).
 
 show_diff(Want, Got) :-
     split_string(Want, "\n", "", Ws),

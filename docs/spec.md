@@ -358,7 +358,7 @@ The compiler rejects a program with any error below. Each message gives the file
 - A rule body that inserts a system event (`pressed`, `released`, `held`, `started`).
 - Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase named twice; `cap` outside 1…255; a `key` naming a field the type does not have; an enum with more than 256 values; a range bound outside i16, or a range whose low bound is above its high bound; a sound frequency or duration outside 0…65535.
 - Store memory above the budget. The message lists the bytes used by each type.
-- A phase whose worst-case matching cost exceeds the limit. The message lists the cost of each rule (Compilation).
+- A frame whose worst-case matching cost exceeds the limit. The message lists the cost of each rule (Compilation). Until the limit is calibrated on hardware there is no default; it is enforced only when given with `--cost-limit`.
 
 **Warnings**
 
@@ -656,3 +656,4 @@ Points this example shows:
 * **Event lifetime.** “Every phase sees every event once” needs testing with children. The simpler alternative is “events last until the end of the frame”, which makes events produced in the last phase invisible.
 * **Key conflicts.** Dropping the new fact is safe but silent on the device. Replacing the old fact is the alternative.
 * **Arduboy FX.** The external flash could hold large maps and sprite sheets.
+* **Queries in rule bodies (M3).** The cost formula counts guard queries only. A query inside a body expression, such as `number(0, 0, count(coin(_, _)))`, also scans facts but is not counted. Should body queries be further levels, or be costed once per firing?

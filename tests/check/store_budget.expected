@@ -1,0 +1,1 @@
+tests/check/store_budget.rboy: The facts need 157 bytes of memory but only 100 are allowed, so lower some caps or ranges (bytes per type: big 85, wall 28, pressed 14, released 14, held 14, started 2).
