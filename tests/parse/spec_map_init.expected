@@ -1,0 +1,3 @@
+map(level1, [legend(#, wall), legend(c, coin), legend(@, player)], [row("#########"), row("#@..c...#"), row("#########")])
+init([fact(best_level, [int(1)]), fact(level, [int(1)]), fact(game, [name(choosing)])])
+init([load(level1)])

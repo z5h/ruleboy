@@ -1,0 +1,8 @@
+# Strings and characters use SWI-Prolog's quoted-text escapes.
+map m { '#' -> wall, '\'' -> quote, '''' -> quote2, '"' -> dq, ' ' -> space, '\\' -> bs }
+  "#'\" \\#".
+sprite s = art
+  "# #"
+  " # ".
+phase draw:
+  t => text(0, 0, "say \"hi\" \\o/"), text(0, 8, "tab\there"), text(0, 16, "\x41\\102\ ""ok"" \u00e9").

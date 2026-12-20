@@ -1,0 +1,8 @@
+const(tile, int(8))
+enum(mode, [playing, won, lost])
+sound(blip, [note(1200, 40), note(1800, 60)])
+fps(30)
+phases([input, move, collide, draw])
+fact_type(event, got_coin, [], [])
+fact_type(event, hit, [field(x, u8)], [cap(8), key([x])])
+fact_type(state, flag, [field(on, bool)], [key([on])])

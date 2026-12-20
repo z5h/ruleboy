@@ -1,0 +1,12 @@
+# docs/spec.md, Declarations: Sprites
+sprite coin_pic = art
+  ".##."
+  "####"
+  ".##.".
+
+sprite bat_pic = art      # frame 1
+  "#..#"
+  ".##.".
+sprite bat_pic = art      # frame 2
+  ".##."
+  "#..#".

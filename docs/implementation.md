@@ -105,21 +105,26 @@ A naive DCG backtracks and fails silently, which makes useless error messages. T
 
 ### AST
 
-Plain terms, each carrying `pos(L, C)`. Main shapes:
+Plain terms. Every node, expressions included, carries `pos(L, C)` as its last argument, so later passes can point at the exact token. `compiler/ast.pl` documents the full set; the main shapes are:
 
 ```
 program(Decls)
 fact_type(Kind, Name, Fields, Opts, Pos)        % Kind: state | event; Opts: cap(N), key(Fs), keep
-field(Name, Type)                                % Type: i8 | u8 | i16 | u16 | bool | sprite | sound | range(Lo,Hi) | enum(E)
-sprite(Name, Frames, Pos)                        % Frames: list of row lists, consecutive declarations merged
+field(Name, Type, Pos)                           % Type: i8 | u8 | i16 | u16 | bool | sprite | sound | range(Lo,Hi) | enum(E)
+sprite(Name, Frames, Pos)                        % one frame per declaration; resolve merges consecutive frames
 map(Name, Legend, Rows, Pos)
-init(Entries, Pos)                              % fact(T, Args) | load(Map)
-rule(Name, Phase, Heads, Guard, Body, Pos)
+init(Entries, Pos)                              % fact(T, Args, Pos) | load(Map, Pos)
+phase_block(Phase, Rules, Pos)
+rule(Name, Phase, Heads, Guard, Body, Pos)      % Phase = none for a rule outside any phase block
 head(Removed, Type, Args, Pos)                   % Removed: true | false
 % expressions
-int(N)  var(V)  anon  name(N)  bin(Op, A, B)  neg(E)  not(E)
-query(Type, Args)  group(Conds)  count(Group)  call(F, Args)
+int(N, P)  bool(B, P)  var(V, P)  anon(P)  name(N, P)  str(S, P)
+bin(Op, A, B, P)  neg(E, P)  not(E, P)  call(F, Args, P)  count(Group, P)  group(Conds, P)
 ```
+
+The parser does not decide whether `f(…)` is a query, function, insertion or action; resolve does. Some errors the grammar would reject are parsed anyway so that the checker can explain them: a rule outside a phase block, a rule with no heads, and a string in an expression.
+
+`swipl compiler/ruleboy.pl parse file.rboy [--pos]` prints the AST, one declaration per line, without positions unless `--pos` is given. The parse golden tests use this output.
 
 ### Resolution and checks
 
@@ -356,7 +361,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
 
 - [ ] **M0 Toolchain.** Repo skeleton, `CLAUDE.md`, the Makefile, and a hand-written Arduboy sketch that compiles with `arduino-cli` and runs in Ardens.
   - Done when: `make device` builds the hand-written sketch.
-- [ ] **M1 Lexer and parser.** Tokens with positions, the deterministic parser, AST terms, syntax errors.
+- [x] **M1 Lexer and parser.** Tokens with positions, the deterministic parser, AST terms, syntax errors.
   - Done when: `coin_grab.rboy` and the spec’s snippets parse, and the parse golden tests pass, including error positions.
 - [ ] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
   - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
@@ -415,4 +420,11 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - **Faster edit loop.** The interpreter could drive the SDL window directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
 - **Parser error recovery.** Version 1 reports only the first syntax error. Recovering at `.` to report several is a later improvement.
 - **Editor support.** A small syntax-highlighting grammar (TextMate, for VS Code) would help children read rules.
+- **Language server and formatter (later).** Both should reuse this compiler’s lexer, parser, resolve and check passes, not reimplement them. Not needed yet, but these choices keep the door open, and each is a known gap to close before that work starts:
+  - *Pure front end.* Passes take terms and return terms and messages, with no I/O or global state, so a long-running server can call them on every edit. (Already a CLAUDE.md rule.)
+  - *Ranges, not just points.* Nodes carry a start `pos(L, C)`. Diagnostics, hover and go-to-definition need the end too; add end positions to tokens and nodes when the server is built.
+  - *Comments.* The lexer drops comments. A formatter must keep them, so the lexer will need an option to emit comment tokens and the parser to attach them to the nearest declaration or rule.
+  - *Original spelling.* Tokens store decoded values (`0x2A` becomes 42, escapes are decoded). A formatter that preserves the author’s spelling needs the raw source text of each token as well.
+  - *Error recovery.* The parser stops at the first syntax error. A server wants every error plus a partial AST, so recovery at each `.` (see Parser error recovery) becomes required.
+  - *Messages map to diagnostics.* `msg(Severity, Code, Pos, Args)` with the text from `messages.pl` maps directly onto an LSP diagnostic, so keep all text there.
 - **Distribution.** A standalone saved state is enough for home use. A browser IDE running SWI-Prolog in WebAssembly is possible later, but turning C into a `.hex` would still need a server or a local toolchain.

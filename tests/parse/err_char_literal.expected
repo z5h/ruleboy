@@ -1,0 +1,1 @@
+tests/parse/err_char_literal.rboy:1:9: A character is one symbol between single quotes, like `'#'` or `'\''`.

@@ -1,0 +1,2 @@
+const cols = 16.
+state p(x: 0..cols - 1) cap 1.

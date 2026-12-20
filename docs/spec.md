@@ -36,8 +36,9 @@ Source files are UTF-8 with the extension `.rboy`. Identifiers and keywords are 
 - **Names** start with a lowercase letter: `[a-z][A-Za-z0-9_]*`. They name fact types, fields, enums and enum values, constants, sprites, sounds, maps, phases, rules and built-ins.
 - **Variables** start with an uppercase letter: `[A-Z][A-Za-z0-9_]*`. A lone `_` is the anonymous variable; each `_` is distinct.
 - **Integers:** decimal `42`, hexadecimal `0x2A`, binary `0b101010`. There are no negative literals; `-` is an operator.
-- **Characters:** `'#'`, used only in map legends.
-- **Strings:** `"..."` with escapes `\"` and `\\`, used only in sprite and map rows and as the text argument of `text`.
+- **Characters:** one character in single quotes, `'#'`, used only in map legends.
+- **Strings:** `"..."`, used only in sprite and map rows and as the text argument of `text`.
+- **Escapes.** Characters and strings use SWI-Prolog’s quoted-text escapes: `\n \t \\ \' \"`, `\xHH\`, octal `\NNN\`, `\uXXXX` and the rest of SWI-Prolog’s list. A quote can also be doubled: `''''` and `'\''` are both the quote character, and `"say ""hi"""` contains quotes. Quoted text must end on the line where it starts, so a backslash before a line break is not allowed.
 - **Keywords** (reserved): `and art bool cap const count enum event false fps i8 i16 init keep key map not or phase phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
 - **Operators and punctuation:** `=> | @ -> .. , . : = ( ) { } [ ] + - * / % == != < <= > >=`. A `-` directly before a head marks that head as removed; elsewhere `-` is subtraction or negation.
 - Every declaration, rule and initial fact ends with `.`.
@@ -50,7 +51,7 @@ All values are small integers or named values; there are no floats, strings or c
 | --- | --- | --- |
 | `i8`, `u8` | −128…127, 0…255 | 1 byte |
 | `i16`, `u16` | −32768…32767, 0…65535 | 2 bytes |
-| `lo..hi` (range) | lo…hi, constant bounds within i16 | smallest of the above that fits |
+| `lo..hi` (range) | lo…hi; each bound is a whole number or a named constant, optionally negated, within i16 | smallest of the above that fits |
 | `bool` | `true`, `false` | 1 byte |
 | enum | its declared values (≤ 256) | 1 byte |
 | `sprite`, `sound` | declared sprite or sound names | 1 byte |
@@ -469,8 +470,9 @@ fact_decl   = ( "state" | "event" ) name [ "(" field { "," field } ")" ]
               { "cap" int | "key" "(" [ name { "," name } ] ")" | "keep" } "." ;
 field       = name ":" type ;
 type        = "i8" | "u8" | "i16" | "u16" | "bool" | "sprite" | "sound"
-            | [ "-" ] int ".." [ "-" ] int
+            | bound ".." bound
             | name ;                                   (* an enum *)
+bound       = [ "-" ] ( int | name ) ;                (* name: a constant *)
 sprite_decl = "sprite" name "=" "art" string { string } "." ;
 sound_decl  = "sound" name "=" "[" note { "," note } "]" "." ;
 note        = int ":" int ;                           (* Hz : ms *)

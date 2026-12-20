@@ -1,0 +1,10 @@
+phases([p])
+phase_block(p):
+  rule(named, p, [head(false, e, [])], [], [])
+  rule(none, p, [head(false, e, []), head(false, f, [anon, int(-1), bool(true), bool(false), name(k), var('X')])], [], [call(g, [var('X')])])
+  rule(none, p, [head(true, a, []), head(true, b, [])], [], [])
+  rule(none, p, [head(false, e, [])], [], [call(sound, [name(blip)]), call(restart, [])])
+  rule(none, p, [], [], [call(draw, [name(pic), int(0), int(0)])])
+  rule(none, p, [head(false, top, [var('X')])], [], [call(x, [var('X')])])
+phase_block(p):
+  rule(none, p, [head(false, e, [])], [], [call(g, [str("not text")])])

@@ -1,0 +1,4 @@
+map(m, [legend(#, wall), legend('\'', quote), legend('\'', quote2), legend('"', dq), legend(' ', space), legend(\, bs)], [row("#'\" \\#")])
+sprite(s, [[row("# #"), row(" # ")]])
+phase_block(draw):
+  rule(none, draw, [head(false, t, [])], [], [call(text, [int(0), int(0), str("say \"hi\" \\o/")]), call(text, [int(0), int(8), str("tab\there")]), call(text, [int(0), int(16), str("AB \"ok\" é")])])

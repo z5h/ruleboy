@@ -1,0 +1,9 @@
+# docs/spec.md, Declarations
+const tile = 8.
+enum mode = playing | won | lost.
+sound blip = [1200:40, 1800:60].
+fps 30.
+phases input, move, collide, draw.
+event got_coin.
+event hit(x: u8) cap 8 key(x).
+state flag(on: bool) key(on).

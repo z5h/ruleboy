@@ -1,0 +1,1 @@
+tests/parse/err_head_arith.rboy:2:7: A head can't do arithmetic like `+`; use a new variable here and compare it in the guard, like `Z == X + 1`.

@@ -1,0 +1,1 @@
+tests/parse/err_chained_cmp.rboy:2:17: Comparisons can't be chained; write `A < B and B < C` instead.

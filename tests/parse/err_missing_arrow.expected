@@ -1,0 +1,1 @@
+tests/parse/err_missing_arrow.rboy:2:14: Here I expected `=>`, but found `c`.

@@ -1,0 +1,1 @@
+tests/parse/err_bad_type.rboy:1:12: Here I expected a type, such as `u8`, `bool` or `0..15`, but found a string.

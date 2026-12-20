@@ -1,0 +1,1 @@
+tests/parse/err_head_call.rboy:2:6: A head can't contain `f(...)`; use a new variable here and compare it in the guard.

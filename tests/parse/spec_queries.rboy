@@ -1,0 +1,7 @@
+# docs/spec.md, Types, values and expressions: Queries
+phase p:
+  player(X, Y) => got_coin | true.
+  player(X, Y) => count(coin(_, _)) > 3 | true.
+  player(X, Y) => count(ghost(GX, _), GX > 8) == 0 | true.
+  player(X, Y) => ghost(GX, GY), coin(GX, CY), CY > GY | true.
+  player(X, Y) => frame > 10, every(15), random(0, 3) == 1 | true.

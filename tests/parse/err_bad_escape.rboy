@@ -1,0 +1,2 @@
+phase draw:
+  s => text(0, 0, "a\qb").

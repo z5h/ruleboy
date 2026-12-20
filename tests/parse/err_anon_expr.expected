@@ -1,0 +1,1 @@
+tests/parse/err_anon_expr.rboy:2:11: `_` can only stand for an argument of a fact, like `coin(_, Y)`.

@@ -1,0 +1,13 @@
+# docs/spec.md, Declarations: Starting from earlier play
+state best_level(n: u8) key() keep.
+state level(n: u8) key().
+state game(m: mode) key().
+
+phase menu:
+  game(choosing), pressed(up), -level(L), best_level(B) => L < B | level(L + 1).
+  game(choosing), pressed(down), -level(L) => L > 1 | level(L - 1).
+  pressed(a), -game(choosing), level(1) => game(playing), load(level1).
+  pressed(a), -game(choosing), level(2) => game(playing), load(level2).
+
+phase progress:
+  level(L), -best_level(B) => L > B | best_level(L).

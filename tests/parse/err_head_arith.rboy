@@ -1,0 +1,2 @@
+phase p:
+  a(X + 1) => true.

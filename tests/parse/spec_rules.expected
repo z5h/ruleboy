@@ -1,0 +1,6 @@
+phase_block(input):
+  rule(move_left, input, [head(false, pressed, [name(left)]), head(true, player, [var('X'), var('Y')])], [not(call(wall, [bin(-, var('X'), int(1)), var('Y')]))], [call(player, [bin(-, var('X'), int(1)), var('Y')])])
+  rule(none, input, [head(false, game, [name(playing)]), head(false, pressed, [name(left)]), head(true, player, [var('X'), var('Y')])], [not(call(wall, [bin(-, var('X'), int(1)), var('Y')]))], [call(player, [bin(-, var('X'), int(1)), var('Y')])])
+phase_block(draw):
+  rule(none, draw, [head(false, player, [var('X'), var('Y')])], [call(ghost, [var('GX'), var('GY')]), bin(<, bin(+, call(abs, [bin(-, var('GX'), var('X'))]), call(abs, [bin(-, var('GY'), var('Y'))])), int(2))], [call(draw, [name(scared_pic), bin(*, var('X'), name(tile)), bin(*, var('Y'), name(tile))])])
+  rule(none, draw, [head(false, player, [var('X'), var('Y')])], [not(group([call(ghost, [var('GX'), var('GY')]), bin(<, bin(+, call(abs, [bin(-, var('GX'), var('X'))]), call(abs, [bin(-, var('GY'), var('Y'))])), int(2))]))], [call(draw, [name(hero_pic), bin(*, var('X'), name(tile)), bin(*, var('Y'), name(tile))])])

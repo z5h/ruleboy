@@ -1,0 +1,3 @@
+sprite(coin_pic, [[row(".##."), row("####"), row(".##.")]])
+sprite(bat_pic, [[row("#..#"), row(".##.")]])
+sprite(bat_pic, [[row(".##."), row("#..#")]])

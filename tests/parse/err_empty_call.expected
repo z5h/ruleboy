@@ -1,0 +1,1 @@
+tests/parse/err_empty_call.rboy:2:10: Here I expected a value or a condition, but found `)`.

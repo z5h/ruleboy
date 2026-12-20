@@ -1,0 +1,5 @@
+# Comments run to the end of the line.
+fps 30. # after a declaration
+# whole line
+phases # inside a declaration
+  draw.

@@ -1,0 +1,1 @@
+tests/parse/err_underscore_name.rboy:2:5: `_foo` can't start with `_`: names start with a small letter, variables with a capital letter, and `_` stands alone.

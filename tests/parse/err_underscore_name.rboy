@@ -1,0 +1,2 @@
+phase p:
+  s(_foo) => true.

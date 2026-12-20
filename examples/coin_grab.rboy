@@ -1,0 +1,116 @@
+# Coin grab: collect every coin; don't let the ghost catch you.
+
+fps 30.
+const tile = 8.
+
+enum mode = playing | won | lost.
+
+state player(x: 0..15, y: 0..6) key().
+state ghost(x: 0..15, y: 0..6) cap 2.
+state wall(x: 0..15, y: 0..6) key(x, y).
+state coin(x: 0..15, y: 0..6) key(x, y).
+state score(n: u8) key().
+state best(n: u8) key() keep.
+state game(m: mode) key().
+event got_coin.
+event caught.
+
+sprite hero_pic = art
+  "..####.."
+  ".#....#."
+  "#.#..#.#"
+  "#......#"
+  "#.#..#.#"
+  "#..##..#"
+  ".#....#."
+  "..####..".
+sprite scared_pic = art
+  "..####.."
+  ".#....#."
+  "#.#..#.#"
+  "#......#"
+  "#..##..#"
+  "#.#..#.#"
+  ".#....#."
+  "..####..".
+sprite ghost_pic = art      # frame 1
+  "..####.."
+  ".######."
+  "##.##.##"
+  "########"
+  "########"
+  "########"
+  "########"
+  "#.#..#.#".
+sprite ghost_pic = art      # frame 2: the hem ripples
+  "..####.."
+  ".######."
+  "##.##.##"
+  "########"
+  "########"
+  "########"
+  "########"
+  ".#.##.#.".
+sprite coin_pic = art
+  ".##."
+  "####"
+  "####"
+  ".##.".
+
+sound blip = [1200:40, 1800:60].
+sound boom = [300:120, 0:40, 150:200].
+
+map maze { '#' -> wall, 'c' -> coin, '@' -> player, 'g' -> ghost }
+  "################"
+  "#@.....c.......#"
+  "#.###.####.###.#"
+  "#c#.........#c.#"
+  "#.#.##g###..#..#"
+  "#.c.######.c...#"
+  "################".
+
+phases input, ghosts, collide, draw.
+
+init:
+  best(0).            # keep: inserted at power-on only
+  score(0).
+  game(playing).
+  load(maze).
+
+phase input:
+  # One tile per press, unless a wall is in the way.
+  game(playing), pressed(left),  -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
+  game(playing), pressed(right), -player(X, Y) => not wall(X + 1, Y) | player(X + 1, Y).
+  game(playing), pressed(up),    -player(X, Y) => not wall(X, Y - 1) | player(X, Y - 1).
+  game(playing), pressed(down),  -player(X, Y) => not wall(X, Y + 1) | player(X, Y + 1).
+  # When the game is over, A records the best score and starts again.
+  game(M), pressed(a), score(N), -best(B) => M != playing | best(max(B, N)), restart.
+
+phase ghosts:
+  # Twice a second, each ghost steps toward the player.
+  # The first rule that fits removes the old ghost, so each ghost moves once.
+  game(playing), player(PX, _), -ghost(X, Y) => every(15), PX < X, not wall(X - 1, Y) | ghost(X - 1, Y).
+  game(playing), player(PX, _), -ghost(X, Y) => every(15), PX > X, not wall(X + 1, Y) | ghost(X + 1, Y).
+  game(playing), player(_, PY), -ghost(X, Y) => every(15), PY < Y, not wall(X, Y - 1) | ghost(X, Y - 1).
+  game(playing), player(_, PY), -ghost(X, Y) => every(15), PY > Y, not wall(X, Y + 1) | ghost(X, Y + 1).
+
+phase collide:
+  player(X, Y), -coin(X, Y), -score(N) => score(N + 1), got_coin.
+  player(X, Y), ghost(X, Y), -game(playing) => game(lost), caught.
+  -game(playing) => not coin(_, _) | game(won).
+
+phase draw:
+  wall(X, Y)   => fill(X * tile, Y * tile, tile, tile).
+  coin(X, Y)   => draw(coin_pic, X * tile + 2, Y * tile + 2).
+  ghost(X, Y)  => draw(ghost_pic, X * tile, Y * tile).
+  # The hero looks scared when a ghost is next to it.
+  player(X, Y) => ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2
+                  | draw(scared_pic, X * tile, Y * tile).
+  player(X, Y) => not (ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2)
+                  | draw(hero_pic, X * tile, Y * tile).
+  score(N)     => text(0, 56, "Score"), number(36, 56, N).
+  best(B)      => text(72, 56, "Best"), number(102, 56, B).
+  game(won)    => erase(32, 20, 64, 24), text(40, 22, "You win!"), text(40, 32, "A: again").
+  game(lost)   => erase(32, 20, 64, 24), text(40, 22, "Caught!"), text(40, 32, "A: again").
+  got_coin     => sound(blip).
+  caught       => sound(boom).

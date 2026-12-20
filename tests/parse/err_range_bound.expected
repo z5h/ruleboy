@@ -1,0 +1,1 @@
+tests/parse/err_range_bound.rboy:1:15: Here I expected a whole number or a constant, but found `u8`.

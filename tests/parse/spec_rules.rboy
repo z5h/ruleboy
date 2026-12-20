@@ -1,0 +1,10 @@
+# docs/spec.md, Rules and Compilation
+phase input:
+  move_left @ pressed(left), -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
+  game(playing), pressed(left), -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
+
+phase draw:
+  player(X, Y) => ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2
+                  | draw(scared_pic, X * tile, Y * tile).
+  player(X, Y) => not (ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2)
+                  | draw(hero_pic, X * tile, Y * tile).

@@ -1,0 +1,1 @@
+tests/parse/err_missing_dot.rboy:3:3: There should be a `.` before `c`, to end the rule or declaration before it.

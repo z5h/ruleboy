@@ -1,0 +1,1 @@
+tests/parse/err_range_arith.rboy:2:20: A range can't do arithmetic like `-`; make a constant with `const` and use its name here.

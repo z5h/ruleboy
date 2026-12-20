@@ -1,0 +1,11 @@
+# Rule forms the grammar allows, and some the checker rejects later.
+phases p.
+phase p:
+  named @ e => true.
+  e, f(_, -1, true, false, k, X) => g(X).
+  -a, -b => true.
+  e => sound(blip), restart.
+  => draw(pic, 0, 0).
+top(X) => x(X).
+phase p:
+  e => g("not text").

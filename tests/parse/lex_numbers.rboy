@@ -1,0 +1,7 @@
+# Integer literals: decimal, hexadecimal, binary; `-` is an operator.
+const a = 42.
+const b = 0x2A.
+const c = 0b101010.
+const d = 0xfF.
+const e = -5.
+const f = 0.

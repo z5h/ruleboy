@@ -1,0 +1,3 @@
+fact_type(state, p, [field(x, range(int(0, pos(2, 12)), int(15, pos(2, 15))), pos(2, 9))], [key([])], pos(2, 1))
+phase_block(draw, pos(3, 1)):
+  rule(r, draw, [head(true, p, [var('X', pos(4, 10))], pos(4, 7)), head(false, q, [], pos(4, 14))], [bin(>, var('X', pos(4, 19)), int(0, pos(4, 23)), pos(4, 21)), not(call(s, [bin(-, var('X', pos(4, 32)), int(1, pos(4, 36)), pos(4, 34))], pos(4, 30)), pos(4, 26))], [call(p, [bin(-, var('X', pos(5, 10)), int(1, pos(5, 14)), pos(5, 12))], pos(5, 8)), call(text, [int(0, pos(5, 23)), int(0, pos(5, 26)), str("a", pos(5, 29))], pos(5, 18))], pos(4, 3))

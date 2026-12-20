@@ -1,0 +1,1 @@
+tests/parse/err_bad_escape.rboy:2:21: `\q` is not an escape Ruleboy knows; write `\\` for a backslash.

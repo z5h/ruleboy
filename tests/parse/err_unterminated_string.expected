@@ -1,0 +1,1 @@
+tests/parse/err_unterminated_string.rboy:2:19: This string has no closing `"`; end it on the same line.

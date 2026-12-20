@@ -1,0 +1,6 @@
+const(a, int(42))
+const(b, int(42))
+const(c, int(42))
+const(d, int(255))
+const(e, neg(int(5)))
+const(f, int(0))

@@ -1,0 +1,1 @@
+tests/parse/err_sprite_no_art.rboy:1:12: Here I expected `art`, but found a string.

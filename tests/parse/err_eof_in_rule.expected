@@ -1,0 +1,1 @@
+tests/parse/err_eof_in_rule.rboy:2:14: Here I expected `)`, but found the end of the file.

@@ -13,7 +13,7 @@ ARDUINO_LIBS := Arduboy2@6.0.0 ArduboyTones@1.0.3
 # Hand-written sketches that must always build (M0 smoke test).
 DEVICE_SKETCHES := $(wildcard tests/device/*/*.ino)
 
-.PHONY: all setup test difftest device dist clean
+.PHONY: all setup test golden-update difftest device dist clean
 
 all: test
 
@@ -24,6 +24,11 @@ setup:
 
 test:
 	$(SWIPL) -q tests/run_unit.pl
+	$(SWIPL) -q tests/run_golden.pl
+
+# Rewrites every .expected file. Review the git diff by hand before committing.
+golden-update:
+	$(SWIPL) -q tests/run_golden.pl --update
 
 difftest:
 	@echo "difftest: nothing to compare until the interpreter (M4) and codegen (M5) exist."

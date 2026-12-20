@@ -1,0 +1,3 @@
+phase p:
+  a => b
+  c => d.

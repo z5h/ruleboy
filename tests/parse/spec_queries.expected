@@ -1,0 +1,6 @@
+phase_block(p):
+  rule(none, p, [head(false, player, [var('X'), var('Y')])], [name(got_coin)], [])
+  rule(none, p, [head(false, player, [var('X'), var('Y')])], [bin(>, count([call(coin, [anon, anon])]), int(3))], [])
+  rule(none, p, [head(false, player, [var('X'), var('Y')])], [bin(==, count([call(ghost, [var('GX'), anon]), bin(>, var('GX'), int(8))]), int(0))], [])
+  rule(none, p, [head(false, player, [var('X'), var('Y')])], [call(ghost, [var('GX'), var('GY')]), call(coin, [var('GX'), var('CY')]), bin(>, var('CY'), var('GY'))], [])
+  rule(none, p, [head(false, player, [var('X'), var('Y')])], [bin(>, name(frame), int(10)), call(every, [int(15)]), bin(==, call(random, [int(0), int(3)]), int(1))], [])
