@@ -148,10 +148,12 @@ heads([head(Rem, T, Args, P)|Hs], Syms, Sc0, Sc, [head(Rem, T, RArgs, P)|Rs]) --
 %   After an error in a head, its variables are still bound (with an
 %   unknown type), so later uses don't cause follow-on errors.
 bind_unknown(Args, Sc0, Sc) :-
-    foldl([A, S0, S]>>( A = var(V, P), \+ bound(V, S0)
-                      -> bind_var(V, head, err, P, S0, S)
-                      ;  S = S0 ),
-          Args, Sc0, Sc).
+    foldl(bind_unknown_arg, Args, Sc0, Sc).
+
+bind_unknown_arg(var(V, P), S0, S) :-
+    \+ bound(V, S0), !,
+    bind_var(V, head, err, P, S0, S).
+bind_unknown_arg(_, S, S).
 
 hargs([], [], _, Sc, Sc, []) --> [].
 hargs([A|As], [field(_, FT)|Fs], Syms, Sc0, Sc, [R|Rs]) -->
@@ -400,7 +402,7 @@ body_item(N, Args, P, Ctx, Sc, R) -->
 body_sym(fact(_, Fields, _, _, _, System, _, _), N, Args, P, Ctx, Sc, insert(N, RArgs, P)) --> !,
     (   { System == true } -> err(insert_system, [N], P) ; [] ),
     (   { same_length(Args, Fields) }
-    ->  { maplist([field(_, FT), C]>>field_category(FT, C), Fields, Cats) },
+    ->  { maplist(field_cat, Fields, Cats) },
         body_args(Args, Cats, Ctx, Sc, RArgs)
     ;   arity_error(N, Fields, Args, P),
         { RArgs = [] }
@@ -414,6 +416,8 @@ body_sym(action(Types), N, Args, P, Ctx, Sc, action(N, RArgs, P)) --> !,
 body_sym(S, N, _, P, _, _, action(N, [], P)) -->
     { sym_kind(S, K) },
     err(not_insertable, [N, K], P).
+
+field_cat(field(_, FT), C) :- field_category(FT, C).
 
 %   Each argument is its own scope: locals bound by a query inside it
 %   are not visible in the next argument.
@@ -726,7 +730,12 @@ same_fact_heads([T-Args-P|Hs], Earlier) -->
     same_fact_heads(Hs, Earlier).
 
 can_overlap(As, Bs) :-
-    maplist([A, B]>>( const_val(A, VA), const_val(B, VB) -> VA == VB ; true ), As, Bs).
+    maplist(args_overlap, As, Bs).
+
+%   Two head arguments can match the same value unless both are
+%   different constants.
+args_overlap(A, B) :-
+    (   const_val(A, VA), const_val(B, VB) -> VA == VB ; true ).
 
 same_pattern(As, Bs) :-
     abstract(As, X),

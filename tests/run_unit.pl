@@ -10,7 +10,7 @@ main :-
     file_directory_name(Self, Dir),
     directory_file_path(Dir, 'unit/*.pl', Pattern),
     expand_file_name(Pattern, Files),
-    maplist([F]>>load_files(F, []), Files),
+    load_files(Files, []),
     length(Files, N),
     format("Loaded ~d unit test file(s).~n", [N]),
     (   run_tests

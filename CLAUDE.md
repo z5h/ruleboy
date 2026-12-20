@@ -30,9 +30,9 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
   language server and formatter (docs/implementation.md, Open decisions).
   Keep it pure, keep positions on every node, and don't bake in
   CLI-only assumptions.
-- yall lambdas (`[X]>>Goal`) must not use variables from the enclosing
-  clause: SWI shares them only when the lambda is expanded at load time,
-  so results depend on load order. Use a helper predicate instead.
+- No yall lambdas (`[X]>>Goal`) anywhere: their variable sharing depends on
+  whether they were expanded at load time, which has caused real bugs.
+  Use a small named helper predicate with maplist/foldl/include.
 - Prolog style: no global mutable state (no assert/retract) in compiler
   passes; thread state through arguments. Errors are collected, not thrown,
   after parsing.

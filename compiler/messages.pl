@@ -262,15 +262,18 @@ message(same_fact, [T, Rule]) -->
 message(store_budget, [Total, Budget, Rows]) -->
     { findall(B-N, member(row(N, _, _, B), Rows), Ps0),
       sort(1, @>=, Ps0, Ps),
-      maplist([B-N, S]>>format(string(S), "~w ~d", [N, B]), Ps, Ss),
+      maplist(count_text, Ps, Ss),
       atomic_list_concat(Ss, ', ', List) },
     [ "The facts need ~d bytes of memory but only ~d are allowed, so lower some caps or ranges (bytes per type: ~w)."-[Total, Budget, List] ].
 message(cost_limit, [Frame, Limit, PhaseCosts]) -->
     { findall(C-N, ( member(phase(_, _, RCs), PhaseCosts), member(N-C, RCs) ), Ps0),
       sort(1, @>=, Ps0, Ps),
-      maplist([C-N, S]>>format(string(S), "~w ~d", [N, C]), Ps, Ss),
+      maplist(count_text, Ps, Ss),
       atomic_list_concat(Ss, ', ', List) },
     [ "One frame can take ~d checks but the limit is ~d, so make some rules match fewer facts (checks per rule: ~w)."-[Frame, Limit, List] ].
+
+%   Count-Name -> "name 14", for the lists in the limit messages.
+count_text(Count-Name, S) :- format(string(S), "~w ~d", [Name, Count]).
 
 kind_name(fact, "a fact").
 kind_name(enum, "an enum").

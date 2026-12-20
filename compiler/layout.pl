@@ -36,10 +36,12 @@ storage(state, Names, Key, Sizes, set(Domain)) :-
     msort(Key, K),
     msort(Names, K),
     maplist(integer, Sizes),
-    foldl([S, P0, P]>>(P is P0 * S), Sizes, 1, Domain),
+    foldl(multiply, Sizes, 1, Domain),
     set_domain_limit(Max),
     Domain =< Max, !.
 storage(_, _, _, _, pool).
+
+multiply(S, P0, P) :- P is P0 * S.
 
 %!  field_ctype(+FieldType, -CType, -Bytes)
 %
@@ -59,7 +61,11 @@ field_ctype(range(Lo, Hi), CType, Bytes) :- !,
 field_ctype(_, uint8_t, 1).
 
 record_bytes(Fields, Bytes) :-
-    foldl([field(_, T), B0, B]>>(field_ctype(T, _, N), B is B0 + N), Fields, 0, Bytes).
+    foldl(add_field_bytes, Fields, 0, Bytes).
+
+add_field_bytes(field(_, T), B0, B) :-
+    field_ctype(T, _, N),
+    B is B0 + N.
 
 %!  fact_bytes(+FactSym, -Bytes)
 %
@@ -81,7 +87,9 @@ memory_table(Pairs, Rows, Total) :-
             Keyed),
     keysort(Keyed, Sorted),
     pairs_values(Sorted, Rows),
-    foldl([row(_, _, _, B), T0, T]>>(T is T0 + B), Rows, 0, Total).
+    foldl(add_row_bytes, Rows, 0, Total).
+
+add_row_bytes(row(_, _, _, B), T0, T) :- T is T0 + B.
 
 row_order(N, builtin, 0-I-0) :- !,
     nth0(I, [pressed, released, held, started], N).

@@ -40,7 +40,9 @@ phase_cost(Syms, Rules, Ph, phase(Ph, Total, RuleCosts)) :-
               R = rule(Name, Ph, _, _, _, _),
               rule_cost(Syms, R, C) ),
             RuleCosts),
-    foldl([_-C, A0, A]>>(A is A0 + C), RuleCosts, 0, Total).
+    foldl(add_rule_cost, RuleCosts, 0, Total).
+
+add_rule_cost(_-C, A0, A) :- A is A0 + C.
 
 rule_cost(Syms, Rule, Cost) :-
     rule_levels(Syms, Rule, Levels),
@@ -79,7 +81,10 @@ arg_fixed(Bound, var(V, _), F) :- !,
 arg_fixed(_, _, true).
 
 bind_args(Args, Bound0, Bound) :-
-    foldl([A, B0, B]>>( A = bind(V, _) -> B = [V|B0] ; B = B0 ), Args, Bound0, Bound).
+    foldl(bind_arg, Args, Bound0, Bound).
+
+bind_arg(bind(V, _), B0, [V|B0]) :- !.
+bind_arg(_, B, B).
 
 level(Syms, T, Fixed, level(T, S, M)) :-
     sym(Syms, T, fact(_, Fields, Cap, Key, _, _, Storage, _)),

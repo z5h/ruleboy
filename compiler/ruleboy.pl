@@ -117,8 +117,10 @@ report(checked(Syms, _, Rules), Options,
     memory_table(Pairs, Rows, Total),
     option(store_budget(Budget), Options, 600),
     frame_costs(Syms, Rules, PhaseCosts),
-    foldl([phase(_, C, _), A0, A]>>(A is A0 + C), PhaseCosts, 0, Frame),
+    foldl(add_phase_cost, PhaseCosts, 0, Frame),
     option(cost_limit(Limit), Options, none).
+
+add_phase_cost(phase(_, C, _), A0, A) :- A is A0 + C.
 
 limits(report(Rows, Total, Budget, PhaseCosts, Frame, Limit), Msgs) :-
     (   Total > Budget

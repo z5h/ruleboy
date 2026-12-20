@@ -153,7 +153,9 @@ resolve_decls(Decls, syms(Table, EnumVals, Fps, Phases)) -->
       append([Builtins, ConstSyms, EnumSyms, Facts, Sprites, Sounds], Pairs0),
       list_to_assoc(Pairs0, Table0) },
     maps(Decls, Taken, Table0, Maps),
-    { foldl([N-S, T0, T]>>put_assoc(N, T0, S, T), Maps, Table0, Table) }.
+    { foldl(put_sym, Maps, Table0, Table) }.
+
+put_sym(N-S, T0, T) :- put_assoc(N, T0, S, T).
 
 pairs_from_assoc(A, Ps) :- assoc_to_list(A, Ps).
 
@@ -338,11 +340,13 @@ fact_types([fact_type(K, N, Fs, Opts, P)|Ds], Taken, Consts, Enums, [N-Sym|Syms]
       storage(K, Names, Key, Sizes, Storage) },
     fact_cap(K, N, Cap0, Key, Storage, Sizes, P, Cap),
     { pairs_keys_values(RFs, Names, Types),
-      maplist([F, T, field(F, T)]>>true, Names, Types, Fields),
+      maplist(make_field, Names, Types, Fields),
       Sym = fact(K, Fields, Cap, Key, Keep, false, Storage, P) },
     fact_types(Ds, Taken, Consts, Enums, Syms).
 fact_types([_|Ds], Taken, Consts, Enums, Syms) -->
     fact_types(Ds, Taken, Consts, Enums, Syms).
+
+make_field(F, T, field(F, T)).
 
 fields([], _, _, _, _, []) --> [].
 fields([field(F, T, P)|Fs], Seen, Consts, Enums, Taken, RFs) -->
@@ -491,10 +495,14 @@ sprites([sprite(N, Frames, P)|Ds], Taken, [N-Sym|Syms]) -->
       length(F1, H) },
     frames(Frames, N, W, H),
     (   { W > 128 ; H > 64 } -> err(sprite_too_big, [W, H], P) ; [] ),
-    { maplist([Rows, Ss]>>maplist([row(S, _), S]>>true, Rows, Ss), Frames, FrameStrings),
+    { maplist(frame_strings, Frames, FrameStrings),
       Sym = sprite(FrameStrings, W, H, P) },
     sprites(Ds, Taken, Syms).
 sprites([_|Ds], Taken, Syms) --> sprites(Ds, Taken, Syms).
+
+frame_strings(Rows, Strings) :- maplist(row_string, Rows, Strings).
+
+row_string(row(S, _), S).
 
 frames([], _, _, _) --> [].
 frames([Rows|Fs], N, W, H) -->
@@ -550,7 +558,7 @@ maps([], _, _, []) --> [].
 maps([map(N, Legend, Rows, P)|Ds], Taken, Table, [N-map(Pairs, Strings, P)|Syms]) -->
     { winner(Taken, N, map, P) }, !,
     legend(Legend, Table, Pairs),
-    { maplist([row(S, _), S]>>true, Rows, Strings) },
+    { maplist(row_string, Rows, Strings) },
     map_cells(Pairs, Rows, Table),
     maps(Ds, Taken, Table, Syms).
 maps([_|Ds], Taken, Table, Syms) --> maps(Ds, Taken, Table, Syms).
