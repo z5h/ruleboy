@@ -1,8 +1,8 @@
-Memory: 124 of 600 bytes
-  pressed       pool, cap 6            14
-  released      pool, cap 6            14
-  held          pool, cap 6            14
-  started       pool, cap 1             2
+Memory: 99 of 600 bytes
+  pressed       pool, cap 6             8
+  released      pool, cap 6             8
+  held          pool, cap 6             8
+  started       pool, cap 1             1
   player        pool, cap 1             3
   ghost         pool, cap 2             5
   wall          set, domain 112        28
@@ -10,9 +10,9 @@ Memory: 124 of 600 bytes
   score         pool, cap 1             2
   best          pool, cap 1             2
   game          pool, cap 1             2
-  got_coin      pool, cap 4             5
-  caught        pool, cap 4             5
-Matching cost: 434 checks per frame at worst (no limit set)
+  got_coin      set, domain 1           2
+  caught        set, domain 1           2
+Matching cost: 428 checks per frame at worst (no limit set)
   phase input                          45
     input:82                            9
     input:83                            9
@@ -28,7 +28,7 @@ Matching cost: 434 checks per frame at worst (no limit set)
     collide:98                          3
     collide:99                          5
     collide:100                       113
-  phase draw                          244
+  phase draw                          238
     draw:103                          112
     draw:104                          112
     draw:105                            2
@@ -38,5 +38,5 @@ Matching cost: 434 checks per frame at worst (no limit set)
     draw:112                            1
     draw:113                            1
     draw:114                            1
-    draw:115                            4
-    draw:116                            4
+    draw:115                            1
+    draw:116                            1

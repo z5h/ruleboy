@@ -1,2 +1,1 @@
-tests/check/init_event.rboy:6:1: warning: Rules look for `e`, but nothing ever adds one.
-tests/check/init_event.rboy:7:7: `e` is an event, so it can't be an initial fact; events come from rules.
+tests/check/init_event.rboy:6:7: `pressed` is an event, so it can't be an initial fact; events come from the buttons.

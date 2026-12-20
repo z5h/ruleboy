@@ -4,8 +4,7 @@ init: s(0).
 phase p:
   s(X) => number(0, 0, X).
 state t(x: u8) cap 4.
-event tick.
 phase p:
-  s(X), tick => t(X).
-  -s(X) => s(X), t(X), tick.
+  s(X), pressed(a) => t(X).
+  -s(X) => s(X), t(X).
   t(X) => number(0, 8, X).

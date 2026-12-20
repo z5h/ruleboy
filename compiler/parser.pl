@@ -56,7 +56,7 @@ syntax_error(Code, Args, Pos) :-
 %   block. `sound` starts a sound declaration here; inside a rule body it
 %   is the sound action, which never starts a rule.
 item_keyword(K) :-
-    memberchk(K, [const, enum, state, event, sprite, sound, map, fps,
+    memberchk(K, [const, enum, state, sprite, sound, map, fps,
                   phases, init, phase]).
 
 block_end --> peek(T), { block_end_token(T) }.
@@ -83,9 +83,11 @@ item(kw, enum, P, enum(N, [V|Vs], P)) --> !,
     [_], expect_name(N, _), expect_punct(=),
     expect_name(V, _), enum_values(Vs),
     expect_punct('.').
-item(kw, K, P, fact_type(K, N, Fs, Opts, P)) -->
-    { memberchk(K, [state, event]) }, !,
+item(kw, state, P, fact_type(state, N, Fs, Opts, P)) --> !,
     [_], expect_name(N, _), fields(Fs), fact_opts(Opts), expect_punct('.').
+item(name, event, P, _) -->
+    [_, tok(name, N, _)], !,
+    { syntax_error(user_event, [N], P) }.
 item(kw, sprite, P, sprite(N, [Rows], P)) --> !,
     [_], expect_name(N, _), expect_punct(=), expect_kw(art),
     rows(Rows), expect_punct('.').

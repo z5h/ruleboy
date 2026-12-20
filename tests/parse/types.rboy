@@ -3,4 +3,3 @@ const cols = 16.
 state t(a: i8, b: u8, c: i16, d: u16, e: bool, f: sprite, g: sound,
         h: 0..15, i: -8..7, j: -10..-2, k: mode, l: 0..cols, m: -cols..cols) cap 3.
 state s cap 1 keep.
-event ev cap 2.

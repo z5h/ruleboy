@@ -232,7 +232,7 @@ punct(P) :-
                '+', '-', '*', '/', '%', '<', '>']).
 
 keyword(K) :-
-    memberchk(K, [ art, bool, cap, const, count, enum, event, false,
+    memberchk(K, [ art, bool, cap, const, count, enum, false,
                    fps, i8, i16, init, keep, key, map, not, or, phase,
                    phases, sound, sprite, state, true, u8, u16 ]).
 

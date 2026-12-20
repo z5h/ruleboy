@@ -1,5 +1,5 @@
 % The numbers the spec states (docs/implementation.md, M3 done-when):
-% coin grab needs 124 bytes; the Rule code example (input:1) costs 9;
+% coin grab needs 99 bytes (124 before user events were removed); the Rule code example (input:1) costs 9;
 % move_left costs 8.
 
 :- use_module('../../compiler/parser').
@@ -22,11 +22,11 @@ rule_named(checked(Syms, _, Rules), Name, Syms, R) :-
     member(R, Rules),
     R = rule(Name, _, _, _, _, _), !.
 
-test(coin_grab_memory_is_124) :-
+test(coin_grab_memory_is_99) :-
     checked_file('examples/coin_grab.rboy', checked(Syms, _, _)),
     syms_table(Syms, Pairs),
     memory_table(Pairs, _, Total),
-    Total == 124.
+    Total == 99.
 
 test(spec_rule_code_example_costs_9) :-
     checked_file('tests/report/spec_costs.rboy', C),

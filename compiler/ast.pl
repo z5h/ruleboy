@@ -8,7 +8,7 @@
     Declarations
       const(Name, Expr, Pos)
       enum(Name, Values, Pos)                     Values: list of atoms
-      fact_type(Kind, Name, Fields, Opts, Pos)    Kind: state | event
+      fact_type(state, Name, Fields, Opts, Pos)
                                                   Opts: cap(N) | key(Names) | keep
         field(Name, Type, Pos)                    Type: i8 | u8 | i16 | u16 | bool
                                                     | sprite | sound

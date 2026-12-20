@@ -9,7 +9,7 @@
 */
 
 :- module(layout,
-          [ storage/5,              % +Kind, +FieldNames, +Key, +DomainSizes, -Storage
+          [ storage/6,              % +Kind, +FieldNames, +Key, +DomainSizes, +Cap, -Storage
             set_domain_limit/1,     % -Limit
             field_ctype/3,          % +FieldType, -CType, -Bytes
             fact_bytes/2,           % +FactSym, -Bytes
@@ -23,23 +23,25 @@
 
 set_domain_limit(1024).
 
-%!  storage(+Kind, +FieldNames, +Key, +DomainSizes, -Storage)
+%!  storage(+Kind, +FieldNames, +Key, +DomainSizes, +Cap, -Storage)
 %
 %   Storage is set(Domain) or pool. Set storage is used for a state type
 %   whose key covers all of its fields, whose fields are all ranges, enums
-%   or bool (DomainSizes holds an integer for each), and whose domain, the
-%   product of the field domain sizes, is at most 1024. Key is a list of
+%   or bool (DomainSizes holds an integer for each), whose domain, the
+%   product of the field domain sizes, is at most 1024, and whose Cap (an
+%   integer, or none) is not smaller than the domain. Key is a list of
 %   field names, or none.
 
-storage(state, Names, Key, Sizes, set(Domain)) :-
+storage(state, Names, Key, Sizes, Cap, set(Domain)) :-
     Key \== none,
     msort(Key, K),
     msort(Names, K),
     maplist(integer, Sizes),
     foldl(multiply, Sizes, 1, Domain),
     set_domain_limit(Max),
-    Domain =< Max, !.
-storage(_, _, _, _, pool).
+    Domain =< Max,
+    \+ ( integer(Cap), Cap < Domain ), !.
+storage(_, _, _, _, _, pool).
 
 multiply(S, P0, P) :- P is P0 * S.
 
@@ -70,7 +72,7 @@ add_field_bytes(field(_, T), B0, B) :-
 %!  fact_bytes(+FactSym, -Bytes)
 %
 %   Pool: cap x record size, plus ceil(2 x cap / 8) flag bytes, plus cap
-%   birth bytes for events. Set: 2 x ceil(domain / 8).
+%   Set: 2 x ceil(domain / 8).
 
 %!  memory_table(+SymPairs, -Rows, -Total)
 %
@@ -97,8 +99,7 @@ row_order(_, pos(L, C), 1-L-C).
 
 fact_bytes(fact(_, _, _, _, _, _, set(Domain), _), Bytes) :- !,
     Bytes is 2 * ((Domain + 7) // 8).
-fact_bytes(fact(Kind, Fields, Cap, _, _, _, pool, _), Bytes) :-
+fact_bytes(fact(_, Fields, Cap, _, _, _, pool, _), Bytes) :-
     record_bytes(Fields, Rec),
     Flags is (2 * Cap + 7) // 8,
-    (   Kind == event -> Birth = Cap ; Birth = 0 ),
-    Bytes is Cap * Rec + Flags + Birth.
+    Bytes is Cap * Rec + Flags.

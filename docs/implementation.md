@@ -110,7 +110,7 @@ Plain terms. Every node, expressions included, carries `pos(L, C)` as its last a
 
 ```
 program(Decls)
-fact_type(Kind, Name, Fields, Opts, Pos)        % Kind: state | event; Opts: cap(N), key(Fs), keep
+fact_type(state, Name, Fields, Opts, Pos)       % Opts: cap(N), key(Fs), keep
 field(Name, Type, Pos)                           % Type: i8 | u8 | i16 | u16 | bool | sprite | sound | range(Lo,Hi) | enum(E)
 sprite(Name, Frames, Pos)                        % one frame per declaration; resolve merges consecutive frames
 map(Name, Legend, Rows, Pos)
@@ -158,7 +158,7 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 - Each type gets `set` or `pool` storage by the spec’s rule. Set storage needs a key covering all fields, all fields being ranges, enums or `bool`, and a domain of at most 1024.
 - Field C types: the smallest of `int8_t`, `uint8_t`, `int16_t`, `uint16_t` that holds the range. Enums, `bool`, `sprite` and `sound` use `uint8_t`.
 - Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 600).
-- Golden test: `coin_grab.rboy` must report 124 bytes, matching the spec.
+- Golden test: `coin_grab.rboy` must report 99 bytes, matching the spec.
 
 `layout.pl` depends on no other compiler module: it works on the resolved fact symbols, whose storage is `set(Domain)` or `pool`. `memory_table/3` gives the rows of the report, system types first and then user types in declaration order.
 
@@ -185,7 +185,7 @@ Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
 - Each guard group becomes a small `static bool` helper that loops over its queries and returns at the first solution. `not` negates the helper’s result; `count` loops without stopping early.
 - Per-type generated functions: `T_readable(i)`, `T_insert(…)`, `T_remove(i)`, `T_has(…)` for queries, and `T_commit()`. Generating these per type avoids a generic runtime with `void*` records.
 - Arithmetic uses `int32_t` locals. The helpers `rb_add`, `rb_sub` and `rb_mul` wrap `__builtin_*_overflow` and set the error flag. `rb_div` and `rb_rem` return 0 when dividing by zero and set the flag. `rb_sat(v, lo, hi)` saturates a value on insertion.
-- `rb_commit_all()` calls each type’s commit in declaration order. Event expiry uses an 8-bit global step counter.
+- `rb_commit_all()` calls each type’s commit in declaration order. After the last phase, `rb_clear_events()` empties the system event types.
 - `rb_restart()` clears every non-`keep` type, replays `init` (skipping `keep` types), and sets a flag that inserts `started` in the next frame.
 - `#line` directives point C errors back at the `.rboy` line that produced them, which helps when debugging the generator.
 
@@ -256,7 +256,7 @@ The interpreter executes the spec’s operational semantics directly. The headle
 
 - It reuses the front end (lexer through `check.pl`, plus `arith.pl`) and `layout.pl`, because layout decides canonical order. It starts from the checked program. It must not use `ir.pl` or `codegen.pl`; independence from the code generator is the point.
 - It follows the spec section by section: frame, visibility, step, commit, restart. Code comments cite spec headings.
-- **Store:** per type, a map from slot (pool) or value index (set) to fact, plus a born set and event birth steps. New facts take the lowest free slot, and removed slots are free at once, as the spec requires.
+- **Store:** per type, a map from slot (pool) or value index (set) to fact, each marked live or born. New facts take the lowest free slot, and removed slots are free at once, as the spec requires.
 - **Matching:** enumerate head tuples in canonical order with backtracking. After a removal, re-check readability before each further tuple. Groups use `once/1` over their conjunction; `count` uses `aggregate_all(count, …)`.
 - **Integers:** SWI-Prolog’s `//` truncates toward zero (the default `integer_rounding_function`), and `rem` takes the sign of the dividend, matching C. Emulate 32-bit wrap with ((v + 2³¹) mod 2³²) − 2³¹ and set the error flag when it changes the value. Saturate on insertion.
 - **PRNG:** the same xorshift16 as the runtime, with its state threaded through the run.
@@ -268,14 +268,20 @@ One block per step, written after its commit:
 ```
 step 12 frame 3 phase collide
 fire collide:2
-action draw hero_pic 8 8
+action draw hero_pic 0 8 8
 action sound blip
 fact player 2 1
 fact coin 7 1
 error key_conflict coin
+error saturate score n
 ```
 
-- Order: rules fired, then actions, both in execution order; then facts by type in declaration order and in canonical order within each type; then errors.
+- Order: rules fired, then actions, both in execution order; then facts by type (system types first, then declaration order) and in canonical order within each type; then errors in the order they happened.
+- `step` counts steps from 0 across the whole run and `frame` counts frames from 0; neither wraps or resets on restart.
+- `fire` gives the rule name (`phase:line` when unnamed).
+- `action` gives the action name and its evaluated arguments, with values printed as for facts. `draw` prints the sprite, the animation frame index (0 for a sprite with one frame), then x and y. `text` prints x, y and the text as it is, to the end of the line.
+- `fact` lines list every fact visible after the commit. Values are integers, `true`/`false`, or enum, sprite and sound names.
+- `error` lines: `pool_full T` and `key_conflict T` for dropped insertions, `div_zero`, `overflow`, and `saturate T field` for a value saturated on insertion. Saturation does not set the error flag; it is listed so that both producers must agree on it.
 - Names are printed as names, not ids.
 
 ### Input scripts
@@ -289,7 +295,7 @@ R
 RA
 ```
 
-Each line after the header is one frame and lists the buttons held (`L R U D A B`, or `-` for none). `gen_inputs.pl` writes random scripts with fixed seeds, holding each button state for several frames so that presses and releases both occur.
+Each line after the header is one frame and lists the buttons held (`L R U D A B`, or `-` for none). `seed` is optional (default 1; `--seed` overrides it), and seed 0 is replaced by 1 because xorshift never leaves 0. `frames` is optional and defaults to the number of frame lines; frames beyond the last line hold no buttons. `gen_inputs.pl` writes random scripts with fixed seeds, holding each button state for several frames so that presses and releases both occur.
 
 ### Test layers
 
@@ -298,14 +304,14 @@ Each line after the header is one frame and lists the buttons held (`L R U D A B
 | Unit | each compiler module (plunit) | `tests/unit/` |
 | Parse golden | AST or syntax error for each input | `tests/parse/` |
 | Check golden | exact message text, line and column | `tests/check/` |
-| Layout and cost | example memory (124 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
+| Layout and cost | example memory (99 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
 | Semantic corners | small programs whose expected dumps were checked by hand against the spec | `tests/diff/corners/` |
 | Differential | interpreter vs headless C, 20 random scripts × 600 frames per program | `tests/diff/`, `examples/` |
 | Device smoke | `arduino-cli compile` succeeds; flash and RAM within limits; manual run in Ardens | CI plus manual |
 
 The semantic corner tests should cover at least:
 
-- event visibility across phases and frames
+- event visibility across phases, removal of events, and clearing at the end of the frame
 - removal visible within a step
 - the key check at commit, and a full pool
 - slot reuse after removal
@@ -374,7 +380,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
 - [x] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
   - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
 - [x] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
-  - Done when: the example reports 124 bytes, the spec’s `input:1` rule costs 9 and `move_left` costs 8.
+  - Done when: the example reports 99 bytes (124 before user events were removed), the spec’s `input:1` rule costs 9 and `move_left` costs 8.
 - [ ] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
   - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.
 - [ ] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.

@@ -1,12 +1,14 @@
-# Field C types and both layouts: record sizes, flag bytes, birth bytes.
+# Field C types and both layouts: record sizes and flag bytes.
 #   ta: 1+1+2+2 = 6 bytes x cap 3 = 18, + 1 flag byte = 19
 #   tb: 2+2+1+1 = 6 bytes x cap 2 = 12, + 1 = 13
 #   tc: set, domain 32x32 = 1024 -> 2 x 128 = 256
 #   td: domain 2048 is too big for a set -> pool, cap 4 x 2 + 1 = 9
 #   te: no fields, key() -> set, domain 1 -> 2
 #   tf: set, domain 4x2 = 8 -> 2
-#   tg: event, 1 x cap 5 + 2 flag bytes + 5 birth bytes = 12
-#   th: event, 0 x cap 4 + 1 + 4 = 5
+#   tg: 1 x cap 5 + 2 flag bytes = 7
+#   th: no fields, cap 4 -> 0 + 1 = 1
+#   ti: key covers all fields, but cap 4 < domain 16 -> pool, 4 x 2 + 1 = 9
+#   tj: same with cap 16 -> set, domain 16 -> 4
 enum dir = n | e | s | w.
 state ta(x: i8, y: u8, z: i16, w: u16) cap 3.
 state tb(x: -200..200, y: 0..300, d: dir, f: bool) cap 2.
@@ -14,10 +16,12 @@ state tc(x: 0..31, y: 0..31) key(x, y).
 state td(x: 0..63, y: 0..31) key(x, y) cap 4.
 state te key().
 state tf(d: dir, on: bool) key(d, on).
-event tg(x: u8) cap 5.
-event th.
+state tg(x: u8) cap 5.
+state th cap 4.
+state ti(x: 0..3, y: 0..3) key(x, y) cap 4.
+state tj(x: 0..3, y: 0..3) key(x, y) cap 16.
 phases p.
 init: ta(1, 2, 3, 4). tb(1, 2, n, true). tc(1, 2). td(1, 2). te. tf(n, true).
 phase p:
-  -te => tg(1), th.
-  ta(X, Y, Z, W), tb(X, Y, D, F), tc(X, Y), td(X, Y), tf(D, F), tg(X), th => true.
+  -te => tg(1), th, ti(0, 0), tj(0, 0).
+  ta(X, Y, Z, W), tb(X, Y, D, F), tc(X, Y), td(X, Y), tf(D, F), tg(X), th, ti(X, Y), tj(X, Y) => true.

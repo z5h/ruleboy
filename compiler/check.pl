@@ -630,14 +630,11 @@ map_facts(Legend, Rows, Syms, Facts) :-
 %   Reports each kind of failure once per type and load.
 load_facts([], _, _, _, St, St, _) --> [].
 load_facts([T-Vals0|Fs], M, P, Syms, St0, St, Reported) -->
-    { sym(Syms, T, fact(Kind, [field(_, TX), field(_, TY)], _, _, _, _, _, _)),
+    { sym(Syms, T, fact(_, [field(_, TX), field(_, TY)], _, _, _, _, _, _)),
       Vals0 = [X0, Y0],
       saturate_value(TX, X0, X),
       saturate_value(TY, Y0, Y) },
-    (   { Kind == event }
-    ->  { St1 = St0, Status = event }
-    ;   { init_try(T, [X, Y], Syms, St0, St1, Status) }
-    ),
+    { init_try(T, [X, Y], Syms, St0, St1, Status) },
     (   { Status == ok ; memberchk(T-Status, Reported) }
     ->  { R1 = Reported }
     ;   load_status(Status, M, T, P),
@@ -647,7 +644,6 @@ load_facts([T-Vals0|Fs], M, P, Syms, St0, St, Reported) -->
 
 load_status(cap(Cap), M, T, P) --> err(load_cap, [M, T, Cap], P).
 load_status(key, M, T, P) --> err(load_key, [M, T], P).
-load_status(event, M, T, P) --> err(load_event, [M, T], P).
 
 % ---------------------------------------------------------------------
 % Warnings: fact types never inserted or never matched

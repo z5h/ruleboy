@@ -1,0 +1,1 @@
+tests/parse/err_user_event.rboy:2:1: Only the buttons make events; declare `got_coin` with `state` and remove it with `-` where it is used.

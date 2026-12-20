@@ -12,8 +12,8 @@ state coin(x: 0..15, y: 0..6) key(x, y).
 state score(n: u8) key().
 state best(n: u8) key() keep.
 state game(m: mode) key().
-event got_coin.
-event caught.
+state got_coin key().
+state caught key().
 
 sprite hero_pic = art
   "..####.."
@@ -112,5 +112,5 @@ phase draw:
   best(B)      => text(72, 56, "Best"), number(102, 56, B).
   game(won)    => erase(32, 20, 64, 24), text(40, 22, "You win!"), text(40, 32, "A: again").
   game(lost)   => erase(32, 20, 64, 24), text(40, 22, "Caught!"), text(40, 32, "A: again").
-  got_coin     => sound(blip).
-  caught       => sound(boom).
+  -got_coin    => sound(blip).
+  -caught      => sound(boom).

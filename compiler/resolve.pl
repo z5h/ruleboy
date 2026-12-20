@@ -337,7 +337,7 @@ fact_types([fact_type(K, N, Fs, Opts, P)|Ds], Taken, Consts, Enums, [N-Sym|Syms]
     fact_opts(Opts, K, P, RFs, opts(none, none, false), opts(Cap0, Key, Keep)),
     { pairs_keys_values(RFs, Names, Types0),
       maplist(domain_size_in(Enums), Types0, Sizes),
-      storage(K, Names, Key, Sizes, Storage) },
+      storage(K, Names, Key, Sizes, Cap0, Storage) },
     fact_cap(K, N, Cap0, Key, Storage, Sizes, P, Cap),
     { pairs_keys_values(RFs, Names, Types),
       maplist(make_field, Names, Types, Fields),
@@ -437,9 +437,8 @@ fact_opt(key(Fs), _, P, RFs, opts(C, Ky, Kp), opts(C, Ky1, Kp)) -->
     ;   key_fields(Fs, RFs, P),
         { Ky1 = Fs }
     ).
-fact_opt(keep, K, P, _, opts(C, Ky, Kp), opts(C, Ky, true)) -->
+fact_opt(keep, _, P, _, opts(C, Ky, Kp), opts(C, Ky, true)) -->
     (   { Kp == true } -> err(option_twice, [keep], P)
-    ;   { K == event } -> err(keep_event, [], P)
     ;   []
     ).
 
@@ -448,10 +447,9 @@ key_fields([F|Fs], RFs, P) -->
     (   { memberchk(F-_, RFs) } -> [] ; err(key_field, [F], P) ),
     key_fields(Fs, RFs, P).
 
-%   cap: given; else key() implies 1, set storage implies the domain size;
-%   events default to 4 (spec, Declarations: Fact types).
+%   cap: given; else key() implies 1, set storage implies the domain size
+%   (spec, Declarations: Fact types).
 fact_cap(_, _, Cap0, _, _, _, _, Cap) --> { integer(Cap0) }, !, { Cap = Cap0 }.
-fact_cap(event, _, _, _, _, _, _, 4) --> !.
 fact_cap(state, _, _, [], _, _, _, 1) --> !.
 fact_cap(state, _, _, _, set(Domain), _, _, Domain) --> !.
 fact_cap(state, N, _, _, _, _, P, 1) -->

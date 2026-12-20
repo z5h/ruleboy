@@ -3,7 +3,4 @@ state s(x: u8) key().
 init: s(0).
 phase p:
   s(X) => number(0, 0, X).
-event e.
-init: e.
-phase p:
-  e => fill(0, 0, 1, 1).
+init: pressed(a).

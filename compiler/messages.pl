@@ -140,8 +140,6 @@ message(cap_range, [N]) -->
     [ "`cap` must be between 1 and 255, not ~d."-[N] ].
 message(key_field, [F]) -->
     [ "This fact has no field called `~w`, so it can't be part of the key."-[F] ].
-message(keep_event, []) -->
-    [ "Only `state` facts can be `keep`, because events always go away."-[] ].
 message(needs_cap, [N]) -->
     [ "Add `cap N` to say how many `~w` facts can exist at once."-[N] ].
 message(fps_range, [N]) -->
@@ -212,6 +210,8 @@ message(enum_unknown_type, [V]) -->
     [ "I can't tell what kind of value `~w` is here; compare it with a variable, like `M == ~w`."-[V, V] ].
 message(action_in_expr, [N]) -->
     [ "`~w` is an action, so it can only be used on its own in a rule body."-[N] ].
+message(user_event, [N]) -->
+    [ "Only the buttons make events; declare `~w` with `state` and remove it with `-` where it is used."-[N] ].
 message(insert_system, [N]) -->
     [ "`~w` is made by the game system, so a rule can't add it."-[N] ].
 message(not_insertable, [N, Kind]) -->
@@ -222,14 +222,14 @@ message(text_needs_string, []) -->
 message(string_not_allowed, []) -->
     [ "A string can only be the text of `text(x, y, \"...\")`, or a sprite or map row."-[] ].
 message(state_growth, [T]) -->
-    [ "This rule removes nothing, so it would add a `~w` every frame; remove a fact with `-`, or start the rule with an event."-[T] ].
+    [ "This rule removes nothing, so it would add a `~w` every frame; remove a fact with `-`, or match an event such as `pressed(a)`."-[T] ].
 message(guard_false, []) -->
     [ "This condition is always false, so the rule never fires."-[] ].
 
 % ---- init
 
 message(init_event, [T]) -->
-    [ "`~w` is an event, so it can't be an initial fact; events come from rules."-[T] ].
+    [ "`~w` is an event, so it can't be an initial fact; events come from the buttons."-[T] ].
 message(init_nonconst, []) -->
     [ "Initial facts can only use fixed values, like numbers, constants and enum values."-[] ].
 message(init_cap, [T, Cap]) -->
@@ -245,8 +245,6 @@ message(load_cap, [M, T, Cap]) -->
     [ "Loading `~w` here adds too many `~w` facts, because there is room for only ~w."-[M, T, F] ].
 message(load_key, [M, T]) -->
     [ "Loading `~w` here adds two `~w` facts with the same key, so one would be dropped."-[M, T] ].
-message(load_event, [M, T]) -->
-    [ "Loading `~w` here would add the event `~w`, but initial facts can't be events."-[M, T] ].
 
 % ---- usage warnings
 
