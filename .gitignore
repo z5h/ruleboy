@@ -1,0 +1,5 @@
+# Project-local Arduino libraries (make setup)
+/.arduino/
+# Build output
+/out/
+/ruleboy

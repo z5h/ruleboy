@@ -1,0 +1,418 @@
+# Ruleboy implementation plan
+
+Dec 19, 2026 · @Mark
+
+How to build the Ruleboy compiler, runtime and tools described in Doc. The compiler is written in SWI-Prolog; it emits plain C++ that builds with the Arduino toolchain for the device and with a C compiler for the desktop.
+
+## Approach
+
+The whole project consists of four pieces: a Prolog compiler, a small hand-written C runtime, a Prolog reference interpreter, and the tests that tie them together.
+
+**Why SWI-Prolog.** The language is still changing, and this is the fastest way to change the compiler.
+
+- DCGs map almost directly onto the spec’s EBNF.
+- The AST is plain terms, so name resolution, type checking, scope rules, layout and the cost formula are short relational code.
+- Code generation is template-driven C, written with `format/2`.
+- SWI-Prolog has native Apple Silicon builds, installs with one command on every platform, and can produce a saved state or run in WebAssembly if it ever needs to ship.
+
+**What gets built**
+
+| Piece | Language | Purpose |
+| --- | --- | --- |
+| Compiler (`ruleboy`) | SWI-Prolog | `.rboy` → Arduino sketch folder; checks, memory and cost reports |
+| Runtime | C/C++ | Platform layer: screen, buttons, sound, sprites, PRNG, error flag, trace hooks |
+| Reference interpreter | SWI-Prolog | Executes the spec’s operational semantics directly; the test oracle |
+| Desktop runner | C + SDL2 | The generated code plus a desktop platform layer and a store viewer |
+
+**Principles**
+
+- **The spec is the source of truth.** When it is ambiguous, record the question in the spec’s Open questions instead of guessing.
+- **Two independent implementations of the semantics.** The interpreter is written from the spec, not from the code generator. They share only the front end and the layout decisions.
+- **Generated code is boring.** Plain C with nested loops and fixed arrays, readable enough to debug in the Ardens emulator.
+- **Same code everywhere.** The device and the desktop runner compile the same generated C, and differ only in the platform layer.
+- **Errors are for children.** Every compiler message names a line and says what to do, in one plain sentence.
+
+## Architecture
+
+*Diagram: One generated C program runs everywhere; an independent interpreter checks it (build pipeline · compiler, three builds, test oracle)*
+
+The code generator and the interpreter share only the front end and the layout decisions, so they agree on canonical order but are otherwise independent until difftest compares their dumps.
+
+## Repository layout
+
+```
+ruleboy/
+  CLAUDE.md                 instructions for Claude Code (see below)
+  docs/
+    spec.md                 exported language spec
+    implementation.md       this document
+  compiler/                 SWI-Prolog
+    ruleboy.pl              CLI entry point (check, build, interp, report)
+    lexer.pl                characters -> tokens with positions
+    parser.pl               tokens -> AST, syntax errors
+    ast.pl                  AST term definitions and accessors
+    resolve.pl              name resolution, enum typing, scopes
+    check.pl                type checks and the spec's static errors/warnings
+    layout.pl               set vs pool storage, slot sizes, memory report
+    cost.pl                 worst-case matching cost per rule and frame
+    ir.pl                   rules -> loop-nest plans
+    codegen.pl              IR -> C++ sketch
+    assets.pl               sprites, sounds, maps -> PROGMEM data
+    messages.pl             all user-facing message texts
+  interp/
+    interp.pl               reference interpreter (spec semantics)
+    dump.pl                 canonical store dump format
+  runtime/
+    rb_platform.h           the platform interface the generated code calls
+    rb_common.c             PRNG, error flag, integer helpers
+    platform_arduboy.cpp    Arduboy2 + ArduboyTones
+    platform_sdl.c          desktop window, keyboard, sound, store viewer
+    platform_headless.c     no window: scripted input, dumps to stdout
+  examples/
+    coin_grab.rboy
+  tests/
+    parse/                  inputs + expected AST or syntax error
+    check/                  inputs + expected messages (golden files)
+    diff/                   programs + input scripts for differential tests
+    unit/                   plunit tests per compiler module
+  tools/
+    difftest.pl             runs interpreter vs headless build, compares dumps
+    gen_inputs.pl           random input scripts with fixed seeds
+```
+
+The compiler writes a self-contained sketch folder, for example `out/coin_grab/`, holding `coin_grab.ino` plus copies of the runtime files. The Arduino toolchain needs nothing else, and the folder can be zipped and shared.
+
+## Compiler front end
+
+The front end turns source text into a checked AST, reporting every error with a line and column.
+
+### Lexer
+
+- Read the file with `read_file_to_codes/3` and tokenize with a DCG over codes, tracking line and column.
+- Tokens are `tok(Kind, Value, pos(Line, Col))`. Kinds: `name`, `var`, `anon`, `int`, `char`, `string`, `kw`, `punct`, `eof`.
+- Comments and whitespace are dropped here. Keywords are recognized after scanning a name.
+- Lexical errors (bad character, unterminated string) throw `rb_error(lex(What), Pos)`.
+
+### Parser
+
+A naive DCG backtracks and fails silently, which makes useless error messages. The parser is therefore deterministic over the token list:
+
+- Each production commits with a cut once its first token identifies it.
+- `expect(Kind, Value)//` consumes the expected token or throws `rb_error(syntax(expected(What), found(Tok)), Pos)`.
+- Expression precedence follows the spec, lowest first: `,` (only in guards and groups), `or`, `and`, `not`, comparisons, `+ -`, `* / %`, unary `-`.
+- A guard is found by scanning for a top-level `|` after `=>`, counting brackets.
+- Parse errors stop at the first error. That is acceptable for syntax, because later errors are usually consequences of the first.
+
+### AST
+
+Plain terms, each carrying `pos(L, C)`. Main shapes:
+
+```
+program(Decls)
+fact_type(Kind, Name, Fields, Opts, Pos)        % Kind: state | event; Opts: cap(N), key(Fs), keep
+field(Name, Type)                                % Type: i8 | u8 | i16 | u16 | bool | sprite | sound | range(Lo,Hi) | enum(E)
+sprite(Name, Frames, Pos)                        % Frames: list of row lists, consecutive declarations merged
+map(Name, Legend, Rows, Pos)
+init(Entries, Pos)                              % fact(T, Args) | load(Map)
+rule(Name, Phase, Heads, Guard, Body, Pos)
+head(Removed, Type, Args, Pos)                   % Removed: true | false
+% expressions
+int(N)  var(V)  anon  name(N)  bin(Op, A, B)  neg(E)  not(E)
+query(Type, Args)  group(Conds)  count(Group)  call(F, Args)
+```
+
+### Resolution and checks
+
+These run in two passes over the AST and collect *all* errors into a list instead of stopping at the first. Each error is `msg(Severity, Code, Pos, Args)`.
+
+1. **Resolve:** build the symbol table; classify each `name(N)` and `call(F, Args)` as a constant, enum value, fact type (a query), function or action; type enum values by their expected type; merge consecutive sprite frames.
+2. **Scope:** bind head variables left to right; walk guard groups left to right, binding query-local variables at bare argument positions. Then apply the scope rules: `not` and each `or` operand are their own scope, locals are not visible in the body, and locals may bind only at bare arguments.
+3. **Types:** infer expression types; check field types, comparisons and the `bool` contexts.
+4. **Spec rules:** every error and warning listed in the spec’s Static checks, except the memory and cost limits, which are checked after layout.
+
+### Messages
+
+All texts live in `messages.pl` as `message(Code, Args) --> …` rules, so their wording is easy to revise and to test. Each message is one sentence a child can act on. Example:
+
+```
+coin_grab.rboy:42:31: Z is used here, but no head gives it a value.
+```
+
+## Layout, cost and C code generation
+
+After checking, the compiler decides storage, prices every rule, lowers rules to loop-nest plans and prints C.
+
+### Layout (`layout.pl`)
+
+- The built-in system types (`pressed`, `released`, `held`, `started`) are added to the symbol table before layout, so they are handled like user types.
+- Each type gets `set` or `pool` storage by the spec’s rule. Set storage needs a key covering all fields, all fields being ranges, enums or `bool`, and a domain of at most 1024.
+- Field C types: the smallest of `int8_t`, `uint8_t`, `int16_t`, `uint16_t` that holds the range. Enums, `bool`, `sprite` and `sound` use `uint8_t`.
+- Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 600).
+- Golden test: `coin_grab.rboy` must report 124 bytes, matching the spec.
+
+### Cost (`cost.pl`)
+
+- Compute s\_i and m\_i for each level, heads first and then guard queries in written order, as defined in the spec’s Compilation section. Report the cost per rule, per phase and per frame.
+- Fail when a frame exceeds `--cost-limit` (to be calibrated; see Open decisions).
+- Golden tests: the spec’s Rule code example (`input:1`, `game(playing), pressed(left), -player(X, Y) => not wall(X - 1, Y) | …`) costs 9 (1 + 6 + 1 + 1), and the `move_left` rule from the spec’s Rules section, which has no `game` head, costs 8 (6 + 1 + 1).
+
+### IR (`ir.pl`)
+
+Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
+
+- `Levels` holds one `scan(Type, Access, Tests, Binds)` per head, in written order. `Access` is `pool`, `set_point` (all fields fixed: one bit test) or `set_range` (loop over the unfixed fields). `Tests` are the equality checks for constants and already-bound variables.
+- `Guard` is a tree of comparisons, `not`, `or`, `and`, groups, queries and `count`.
+- `Body` is a list of `insert(Type, Exprs)` and `action(Name, Exprs)`.
+- `Removed` records which levels are removed heads. After a firing that removes the fact at level k, control continues at level k’s next candidate.
+
+### C output (`codegen.pl`)
+
+- One `static void step_<phase>(void)` per phase, which runs that phase’s rules in source order.
+- Head levels become nested `for` loops. A removal at level k jumps to a label at the end of level k’s loop body, so no deeper level runs on a removed fact.
+- Each guard group becomes a small `static bool` helper that loops over its queries and returns at the first solution. `not` negates the helper’s result; `count` loops without stopping early.
+- Per-type generated functions: `T_readable(i)`, `T_insert(…)`, `T_remove(i)`, `T_has(…)` for queries, and `T_commit()`. Generating these per type avoids a generic runtime with `void*` records.
+- Arithmetic uses `int32_t` locals. The helpers `rb_add`, `rb_sub` and `rb_mul` wrap `__builtin_*_overflow` and set the error flag. `rb_div` and `rb_rem` return 0 when dividing by zero and set the flag. `rb_sat(v, lo, hi)` saturates a value on insertion.
+- `rb_commit_all()` calls each type’s commit in declaration order. Event expiry uses an 8-bit global step counter.
+- `rb_restart()` clears every non-`keep` type, replays `init` (skipping `keep` types), and sets a flag that inserts `started` in the next frame.
+- `#line` directives point C errors back at the `.rboy` line that produced them, which helps when debugging the generator.
+
+```
+// guard helper for: ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2
+static bool g_draw_4(int32_t X, int32_t Y) {
+  for (uint8_t i = 0; i < GHOST_CAP; i++) {
+    if (!ghost_readable(i)) continue;
+    int32_t GX = ghost[i].x, GY = ghost[i].y;
+    if (rb_abs(rb_sub(GX, X)) + rb_abs(rb_sub(GY, Y)) < 2) return true;
+  }
+  return false;
+}
+```
+
+### Assets (`assets.pl`)
+
+- **Sprites:** stored in the Arduboy2 `Sprites` format: width, height, then one byte per column per 8-pixel page, least significant bit at the top. All of an animated sprite’s frames go in one array, and `draw` passes the frame index (`frame` / p) mod n to `Sprites::drawSelfMasked`.
+- **Sounds:** an ArduboyTones `uint16_t` array of frequency/duration pairs ending with `TONES_END`, with frequency 0 as a rest.
+- **Maps:** a PROGMEM list of `(type id, x, y)` triples in row-major order, which `rb_load(map)` inserts one by one.
+- **Strings:** PROGMEM, printed with the `F()` macro.
+
+## Runtime and platform layers
+
+Generated code calls only the functions in `rb_platform.h`. Each platform implements them once; everything else is generated or shared.
+
+### Shared code (`rb_common.c`)
+
+- **Frame driver:** turns the platform’s button bitmask into `pressed`, `released` and `held` events by comparing it with the previous frame. This is done here, not per platform, so that every platform derives the events the same way.
+- **PRNG:** xorshift16 with the shifts 7, 9, 8 (`x ^= x << 7; x ^= x >> 9; x ^= x << 8;`), seed never 0. `random(lo, hi)` is `lo + x % (hi - lo + 1)`. The interpreter implements the identical algorithm.
+- Integer helpers, the error flag, the `frame` counter and the step counter.
+
+### Platform interface (`rb_platform.h`)
+
+| Group | Functions |
+| --- | --- |
+| Lifecycle | `rb_plat_init(fps)`, `rb_plat_frame_ready()`, `rb_plat_buttons()`, `rb_plat_seed()` |
+| Screen | `rb_plat_clear()`, `rb_plat_display()`, `rb_draw_sprite(img, frame, x, y)`, `rb_fill`, `rb_erase`, `rb_rect`, `rb_line`, `rb_pixel`, `rb_text(x, y, pstr)`, `rb_number(x, y, v)` |
+| Sound | `rb_sound(tones)` |
+| Trace | `rb_trace_step(frame, phase)`, `rb_trace_fire(rule)`, `rb_trace_action(…)`, `rb_trace_fact(…)`, `rb_trace_error(code)` |
+
+On desktop, `PROGMEM` is defined as nothing and `pgm_read_*` as plain reads, so asset data compiles unchanged. On the device the trace functions are empty inlines, which the compiler removes.
+
+### Arduboy (`platform_arduboy.cpp`)
+
+- Uses `Arduboy2` (not `Arduboy2Base`, because `text` needs `print`), `Sprites` and `ArduboyTones`.
+- `setFrameRate(fps)` and `nextFrame()` pace the frames. Buttons come from `buttonsState()`.
+- With `-DRB_DEBUG`, a set error flag blinks a 3×3 marker in the top-right corner.
+
+### Desktop (`platform_sdl.c`)
+
+- A 128×64 framebuffer scaled 6×. Arrow keys are the D-pad; Z and X are A and B.
+- Sound is a square wave queued through SDL audio.
+- Runner keys: P pauses, N advances one frame, D dumps the store, T toggles rule tracing.
+- Version 1 prints dumps and traces to the terminal. An in-window store panel can come later.
+
+### Headless (`platform_headless.c`)
+
+- Reads an input script, runs a fixed number of frames with a given seed, and writes the canonical dump (see the testing section) to stdout.
+- It has no screen; drawing actions are logged as trace lines instead of rendered.
+- This build is what the differential tests run.
+
+## Reference interpreter and testing
+
+The interpreter executes the spec’s operational semantics directly. The headless build of the generated C must produce exactly the same dump for the same program, inputs and seed.
+
+### Interpreter (`interp/interp.pl`)
+
+- It reuses the front end and `layout.pl`, because layout decides canonical order. It must not use `ir.pl` or `codegen.pl`; independence from the code generator is the point.
+- It follows the spec section by section: frame, visibility, step, commit, restart. Code comments cite spec headings.
+- **Store:** per type, a map from slot (pool) or value index (set) to fact, plus a born set and event birth steps. New facts take the lowest free slot, and removed slots are free at once, as the spec requires.
+- **Matching:** enumerate head tuples in canonical order with backtracking. After a removal, re-check readability before each further tuple. Groups use `once/1` over their conjunction; `count` uses `aggregate_all(count, …)`.
+- **Integers:** SWI-Prolog’s `//` truncates toward zero (the default `integer_rounding_function`), and `rem` takes the sign of the dividend, matching C. Emulate 32-bit wrap with ((v + 2³¹) mod 2³²) − 2³¹ and set the error flag when it changes the value. Saturate on insertion.
+- **PRNG:** the same xorshift16 as the runtime, with its state threaded through the run.
+
+### Dump format
+
+One block per step, written after its commit:
+
+```
+step 12 frame 3 phase collide
+fire collide:2
+action draw hero_pic 8 8
+action sound blip
+fact player 2 1
+fact coin 7 1
+error key_conflict coin
+```
+
+- Order: rules fired, then actions, both in execution order; then facts by type in declaration order and in canonical order within each type; then errors.
+- Names are printed as names, not ids.
+
+### Input scripts
+
+```
+seed 4242
+frames 600
+R
+R
+-
+RA
+```
+
+Each line after the header is one frame and lists the buttons held (`L R U D A B`, or `-` for none). `gen_inputs.pl` writes random scripts with fixed seeds, holding each button state for several frames so that presses and releases both occur.
+
+### Test layers
+
+| Layer | What it checks | Where |
+| --- | --- | --- |
+| Unit | each compiler module (plunit) | `tests/unit/` |
+| Parse golden | AST or syntax error for each input | `tests/parse/` |
+| Check golden | exact message text, line and column | `tests/check/` |
+| Layout and cost | example memory (124 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
+| Semantic corners | small programs whose expected dumps were checked by hand against the spec | `tests/diff/corners/` |
+| Differential | interpreter vs headless C, 20 random scripts × 600 frames per program | `tests/diff/`, `examples/` |
+| Device smoke | `arduino-cli compile` succeeds; flash and RAM within limits; manual run in Ardens | CI plus manual |
+
+The semantic corner tests should cover at least:
+
+- event visibility across phases and frames
+- removal visible within a step
+- the key check at commit, and a full pool
+- slot reuse after removal
+- saturation, division by zero and overflow
+- restart with `keep`
+- the animation frame index
+- guard groups with joins, `not` and `count`
+- two rules competing to remove the same fact
+
+`difftest.pl` stops at the first differing line and prints the step plus the dumps around it. Every bug it finds becomes a corner test.
+
+## Toolchain and commands
+
+**Install (macOS)**
+
+```
+brew install swi-prolog arduino-cli sdl2
+make setup        # AVR core, plus Arduboy2 and ArduboyTones in .arduino/
+```
+
+The Makefile sets `ARDUINO_DIRECTORIES_USER` to the project’s `.arduino/`, so the Arduino libraries are pinned per project and nothing is installed in the user’s sketchbook. Device builds use `out/build/` as the build folder. To call `arduino-cli` by hand with the same libraries, set `ARDUINO_DIRECTORIES_USER=$PWD/.arduino` first.
+
+On Apple Silicon, the Arduino AVR toolchain still needs Rosetta 2 (`softwareupdate --install-rosetta`).
+
+**Compiler CLI**
+
+```
+swipl compiler/ruleboy.pl check  game.rboy                 # errors and warnings only
+swipl compiler/ruleboy.pl report game.rboy                 # memory table and cost per rule
+swipl compiler/ruleboy.pl build  game.rboy -o out/         # writes out/game/game.ino + runtime
+swipl compiler/ruleboy.pl run    game.rboy                 # builds and starts the SDL runner
+swipl compiler/ruleboy.pl interp game.rboy --inputs s.txt  # interpreter dump to stdout
+```
+
+Options: `--store-budget N`, `--cost-limit N`, `--seed N`, `--debug` (error marker and traces).
+
+**Device**
+
+```
+arduino-cli compile --fqbn arduino:avr:leonardo out/game --output-dir out/game/build
+arduino-cli board list                                     # find the port
+arduino-cli upload -p <port> --fqbn arduino:avr:leonardo out/game
+```
+
+The `.hex` file in `out/game/build/` (the one without `with_bootloader` in its name) loads directly into Ardens.
+
+**Desktop:** `run` compiles the generated sketch as C++ with `-DRB_PLATFORM_SDL`, together with the runtime and `sdl2-config --cflags --libs`. The headless build uses `-DRB_PLATFORM_HEADLESS` and needs no SDL.
+
+**Make targets**
+
+| Target | Runs |
+| --- | --- |
+| `make test` | plunit plus parse, check, and layout/cost golden tests |
+| `make difftest` | semantic corners plus the differential tests |
+| `make device` | `arduino-cli compile` for every example |
+| `make dist` | a standalone compiler (`swipl -o ruleboy -c compiler/ruleboy.pl`) |
+
+## Milestones
+
+Build in this order. Each milestone ends with tests passing and a working command, so every step can be checked before the next begins.
+
+- [ ] **M0 Toolchain.** Repo skeleton, `CLAUDE.md`, the Makefile, and a hand-written Arduboy sketch that compiles with `arduino-cli` and runs in Ardens.
+  - Done when: `make device` builds the hand-written sketch.
+- [ ] **M1 Lexer and parser.** Tokens with positions, the deterministic parser, AST terms, syntax errors.
+  - Done when: `coin_grab.rboy` and the spec’s snippets parse, and the parse golden tests pass, including error positions.
+- [ ] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
+  - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
+- [ ] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
+  - Done when: the example reports 124 bytes, the spec’s `input:1` rule costs 9 and `move_left` costs 8.
+- [ ] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
+  - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.
+- [ ] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.
+  - Done when: `make difftest` passes on the corner tests and on `coin_grab` with 20 random scripts.
+- [ ] **M6 Device.** The Arduboy platform: sprites, text, sound, buttons, the debug error marker.
+  - Done when: `coin_grab` plays correctly in Ardens, its RAM and flash are recorded, and the store budget and cost limit are calibrated.
+- [ ] **M7 Desktop runner.** SDL platform with pause, step, dump and trace keys; `ruleboy run`.
+  - Done when: `coin_grab` plays on the desktop with the same behaviour as in Ardens.
+- [ ] **M8 Polish.** Review message wording with a child, write two or three more example games, and `make dist`.
+
+M4 comes before M5 on purpose. Once the oracle exists, every code generator bug shows up as a dump difference, not as a puzzling game on the device.
+
+## Working with Claude Code
+
+Put the exported spec and this plan in `docs/`, and start the repository with this `CLAUDE.md`. Work one milestone per session, and ask for the milestone’s “done when” check at the end.
+
+```markdown
+# Ruleboy
+
+A rule language for Arduboy games, compiled by SWI-Prolog to C++.
+
+## Sources of truth
+- docs/spec.md defines the language. docs/implementation.md defines the build.
+- If the spec is ambiguous or seems wrong, stop and ask. Do not guess;
+  record the question under "Open questions" in docs/spec.md.
+
+## Commands
+- make test       unit + golden tests (run before every commit)
+- make difftest   interpreter vs generated C
+- make device     arduino-cli compile of all examples
+- swipl compiler/ruleboy.pl <check|report|build|run|interp> file.rboy
+
+## Rules
+- interp/ must not import compiler/ir.pl or compiler/codegen.pl.
+  It may use the front end and layout.pl only.
+- Generated C: fixed arrays, nested loops, no malloc, no C++ STL.
+- All user-facing text lives in compiler/messages.pl. One plain sentence a
+  child can act on, with file:line:col.
+- Every bug fix adds a test: a golden test for compiler bugs, a semantic
+  corner test for runtime differences.
+- Keep the dump format stable; change it only together with both producers.
+- Prolog style: no global mutable state (no assert/retract) in compiler
+  passes; thread state through arguments. Errors are collected, not thrown,
+  after parsing.
+```
+
+## Open decisions
+
+- **Budgets (M6).** Measure the RAM Arduboy2 and the stack leave free, and the cycles per tuple check at 16 MHz. Use the results to set the default `--store-budget` and `--cost-limit`.
+- **Board package.** Generic `arduino:avr:leonardo` works for the original Arduboy. The community Arduboy board package would be needed for Arduboy FX flash features.
+- **Faster edit loop.** The interpreter could drive the SDL window directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
+- **Parser error recovery.** Version 1 reports only the first syntax error. Recovering at `.` to report several is a later improvement.
+- **Editor support.** A small syntax-highlighting grammar (TextMate, for VS Code) would help children read rules.
+- **Distribution.** A standalone saved state is enough for home use. A browser IDE running SWI-Prolog in WebAssembly is possible later, but turning C into a `.hex` would still need a server or a local toolchain.

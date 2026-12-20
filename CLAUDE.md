@@ -1,0 +1,28 @@
+# Ruleboy
+
+A rule language for Arduboy games, compiled by SWI-Prolog to C++.
+
+## Sources of truth
+- docs/spec.md defines the language. docs/implementation.md defines the build.
+- If the spec is ambiguous or seems wrong, stop and ask. Do not guess;
+  record the question under "Open questions" in docs/spec.md.
+
+## Commands
+- make setup      AVR core + Arduboy libraries into .arduino/ (once)
+- make test       unit + golden tests (run before every commit)
+- make difftest   interpreter vs generated C
+- make device     arduino-cli compile of all examples
+- swipl compiler/ruleboy.pl <check|report|build|run|interp> file.rboy
+
+## Rules
+- interp/ must not import compiler/ir.pl or compiler/codegen.pl.
+  It may use the front end and layout.pl only.
+- Generated C: fixed arrays, nested loops, no malloc, no C++ STL.
+- All user-facing text lives in compiler/messages.pl. One plain sentence a
+  child can act on, with file:line:col.
+- Every bug fix adds a test: a golden test for compiler bugs, a semantic
+  corner test for runtime differences.
+- Keep the dump format stable; change it only together with both producers.
+- Prolog style: no global mutable state (no assert/retract) in compiler
+  passes; thread state through arguments. Errors are collected, not thrown,
+  after parsing.
