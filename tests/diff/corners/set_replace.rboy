@@ -1,0 +1,9 @@
+# A set fact removed and inserted again in one step passes the key check;
+# new set facts become visible in value order (spec, Step: Commit).
+phases p.
+state c(x: 0..3) key(x).
+start: go.
+  -go => c(2).
+p:
+  pressed(a), -c(X) => c(X).
+  pressed(a) => c(3), c(0).

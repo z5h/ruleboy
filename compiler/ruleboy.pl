@@ -6,7 +6,10 @@
       parse   print the AST (developer command; --pos keeps positions)
       check   errors and warnings
       report  check, then the memory table and the cost of every rule
-      build, run, interp   (later milestones)
+      interp  run the reference interpreter and print the dump
+              (--inputs script.txt, --seed N, --frames N); errors and
+              warnings go to stderr
+      build, run   (later milestones)
 
     Options: --store-budget N (default 600 bytes), --cost-limit N (no
     default until calibrated in M6).
@@ -26,6 +29,9 @@
 :- use_module(layout).
 :- use_module(cost).
 :- use_module(messages).
+:- use_module('../interp/interp').
+:- use_module('../interp/inputs').
+:- use_module('../interp/dump').
 :- use_module(library(pairs)).
 :- use_module(library(apply)).
 
@@ -68,8 +74,21 @@ run_command(report, File, Options, Out, Status) :- !,
         print_report(Out, Report)
     ;   true
     ).
+run_command(interp, File, Options, Out, Status) :- !,
+    option(msg_stream(Err), Options, user_error),
+    checked_file(File, Options, Err, Checked, Status0),
+    (   Status0 == 0
+    ->  (   script(Options, Script, Status1),
+            Status1 == 0
+        ->  run(Checked, Script, Options, Blocks),
+            write_blocks(Out, Blocks),
+            Status = 0
+        ;   Status = 2
+        )
+    ;   Status = Status0
+    ).
 run_command(Cmd, _, _, Out, 2) :-
-    memberchk(Cmd-M, [interp-'M4', build-'M5', run-'M7']), !,
+    memberchk(Cmd-M, [build-'M5', run-'M7']), !,
     format(Out, "`~w` is not available yet (milestone ~w).~n", [Cmd, M]).
 run_command(Cmd, _, _, Out, 2) :-
     format(Out, "Unknown command `~w`.~n", [Cmd]).
@@ -138,6 +157,29 @@ limits(report(Rows, Total, Budget, PhaseCosts, Frame, Limit, _), Msgs) :-
 opt_type(pos, pos, boolean).
 opt_type(store_budget, store_budget, nonneg).
 opt_type(cost_limit, cost_limit, nonneg).
+opt_type(inputs, inputs, file).
+opt_type(seed, seed, nonneg).
+opt_type(frames, frames, nonneg).
+
+%!  script(+Options, -Script, -Status)
+%
+%   The input script named by --inputs, or an empty one (no buttons).
+
+script(Options, Script, Status) :-
+    (   option(inputs(File), Options)
+    ->  (   exists_file(File)
+        ->  catch(( read_script(File, Script), Status = 0 ),
+                  error(domain_error(_, What), _),
+                  ( bad_script(File, What), Status = 2 ))
+        ;   print_msgs(user_error, File, [msg(error, inputs_not_found, none, [])]),
+            Status = 2
+        )
+    ;   Script = script(none, none, []),
+        Status = 0
+    ).
+
+bad_script(File, What) :-
+    print_msgs(user_error, File, [msg(error, bad_script, none, [What])]).
 
 %!  sort_msgs(+Msgs, -Sorted)
 %

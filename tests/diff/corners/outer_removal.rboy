@@ -1,0 +1,12 @@
+# A firing that removes an outer head's fact resumes at that loop's next
+# candidate; different heads match different facts (spec, Step;
+# Compilation: Rule code).
+phases p.
+state u(n: u8) cap 3.
+state w(n: u8) cap 3.
+state pair(x: u8, y: u8) cap 9.
+start: go.
+  -go => u(1), u(2), w(1), w(2).
+p:
+  pressed(a), -u(X), w(Y) => pair(X, Y).
+  pressed(a), w(X), w(Y) => pair(X, Y).

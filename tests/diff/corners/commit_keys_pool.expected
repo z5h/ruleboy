@@ -1,0 +1,31 @@
+step 0 frame 0 phase start
+fire start:8
+fact k 1 10
+fact k 2 20
+fact c 1
+step 1 frame 0 phase restart
+fact k 1 10
+fact k 2 20
+fact c 1
+step 2 frame 0 phase p
+fire p:10
+fire p:11
+fact pressed a
+fact held a
+fact k 1 10
+fact k 2 20
+fact c 1
+fact c 2
+error pool_full k
+error pool_full k
+error key_conflict c
+error key_conflict k
+error key_conflict c
+step 3 frame 0 phase q
+fire q:13
+fact pressed a
+fact held a
+fact k 4 40
+fact k 2 20
+fact c 1
+fact c 2

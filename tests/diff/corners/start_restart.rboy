@@ -1,0 +1,15 @@
+# golden: frames=3
+# start runs once, then restart. restart clears and refills with -all and
+# a grid in the same step; facts no rule removes carry over; flags last
+# one phase and are never dumped (spec, Power-on, Restart, Phase blocks).
+phases p.
+state best(n: u8) key().
+state wall(x: 0..2, y: 0..1) key(x, y).
+state tries(n: u8) key().
+start: first.
+  -first => best(7), tries(0).
+restart: again, spare.
+  -all{wall} => grid { '#' -> wall } "#.#" ".#.".
+  -again, -tries(N) => tries(N + 1).
+p:
+  tries(N) => N < 3 | restart.

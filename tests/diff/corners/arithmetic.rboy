@@ -1,0 +1,10 @@
+# golden: frames=3
+# Saturation on insertion, division by zero, 32-bit overflow, random
+# numbers from seed 1, and every (spec, Arithmetic and Storing).
+phases p.
+state v(n: 0..15) cap 8.
+const big = 2147483647.
+start: go.
+  -go => v(20), v(-3), v(7 / 0), v(7 % 0), v(big + 1 - big), v(random(0, 9)), v(random(0, 9)).
+p:
+  v(15) => every(2) | number(0, 0, frame).

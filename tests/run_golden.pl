@@ -14,6 +14,11 @@
 %           examples/*.rboy        -> tests/check/examples/NAME.expected
 %   report  tests/report/*.rboy    -> tests/report/NAME.expected
 %           examples/*.rboy        -> tests/report/examples/NAME.expected
+%   interp  tests/diff/corners/*.rboy -> tests/diff/corners/NAME.expected,
+%           with the input script NAME.inputs if there is one. These are
+%           the semantic corner tests: their expected dumps are written
+%           and checked by hand against the spec, so never --update them
+%           blindly.
 %
 % A first line `# golden: pos store_budget=100` passes options (see case_options).
 
@@ -41,7 +46,14 @@ cases(Cases) :-
     findall(Case,
             ( member(Suite, [parse, check, report]),
               suite_case(Suite, Es, Case) ),
-            Cases).
+            Cases0),
+    expand_file_name('tests/diff/corners/*.rboy', Cs),
+    findall(case(interp, In, Exp),
+            ( member(In, Cs),
+              file_name_extension(Base, rboy, In),
+              file_name_extension(Base, expected, Exp) ),
+            Cases1),
+    append(Cases0, Cases1, Cases).
 
 %   Suite tests/<suite>/*.rboy, plus every example with its expected output
 %   in tests/<suite>/examples/.
@@ -58,10 +70,19 @@ suite_case(Suite, Examples, case(Suite, In, Exp)) :-
     ).
 
 run_case(Mode, case(Cmd, In, Exp), F0, F) :-
-    case_options(In, Options),
-    with_output_to(string(Got),
-                   ( current_output(Out),
-                     run_command(Cmd, In, Options, Out, _) )),
+    case_options(In, Options0),
+    file_name_extension(Base, rboy, In),
+    file_name_extension(Base, inputs, Inputs),
+    (   Cmd == interp, exists_file(Inputs)
+    ->  Options = [inputs(Inputs)|Options0]
+    ;   Options = Options0
+    ),
+    setup_call_cleanup(
+        open_null_stream(Null),
+        with_output_to(string(Got),
+                       ( current_output(Out),
+                         run_command(Cmd, In, [msg_stream(Null)|Options], Out, _) )),
+        close(Null)),
     (   Mode == update
     ->  file_directory_name(Exp, Dir),
         make_directory_path(Dir),

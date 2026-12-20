@@ -30,8 +30,11 @@ test:
 golden-update:
 	$(SWIPL) -q tests/run_golden.pl --update
 
+# The semantic corner tests (tests/diff/corners) already run in `make test`
+# as interpreter goldens. From M5 on, this compares the interpreter with
+# the headless C build.
 difftest:
-	@echo "difftest: nothing to compare until the interpreter (M4) and codegen (M5) exist."
+	@echo "difftest: the C side comes with codegen (M5); corner tests run in make test."
 
 # Compile every hand-written sketch for the device.
 # From M5 on, this also builds and compiles every examples/*.rboy.

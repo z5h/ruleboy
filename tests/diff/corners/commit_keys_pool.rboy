@@ -1,0 +1,13 @@
+# Commit drops a new fact whose key is taken, a full pool drops the
+# insertion, and a freed slot is reused at once (spec, Step: Commit and
+# Canonical order).
+phases p, q.
+state k(id: u8, v: u8) key(id) cap 3.
+state c(x: 0..3) key(x).
+start: go.
+  -go => k(1, 10), k(2, 20), c(1).
+p:
+  pressed(a), k(1, V) => k(1, V + 1), k(3, 30), k(3, 31).
+  pressed(a) => c(1), c(2), c(2).
+q:
+  pressed(a), -k(1, _) => k(4, 40).

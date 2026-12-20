@@ -1,0 +1,51 @@
+step 0 frame 0 phase start
+fire start:8
+fact v 15
+fact v 0
+fact v 0
+fact v 0
+fact v 1
+fact v 3
+fact v 9
+error saturate v n
+error saturate v n
+error div_zero
+error div_zero
+error overflow
+error overflow
+step 1 frame 0 phase restart
+fact v 15
+fact v 0
+fact v 0
+fact v 0
+fact v 1
+fact v 3
+fact v 9
+step 2 frame 0 phase p
+fire p:10
+action number 0 0 0
+fact v 15
+fact v 0
+fact v 0
+fact v 0
+fact v 1
+fact v 3
+fact v 9
+step 3 frame 1 phase p
+fact v 15
+fact v 0
+fact v 0
+fact v 0
+fact v 1
+fact v 3
+fact v 9
+step 4 frame 2 phase p
+fire p:10
+action number 0 0 2
+fact v 15
+fact v 0
+fact v 0
+fact v 0
+fact v 1
+fact v 3
+fact v 9

@@ -1,0 +1,16 @@
+# golden: frames=5
+# draw gives the animation frame (frame / p) mod n, with p = max(1, fps / n)
+# (spec, Declarations: Sprites).
+fps 4.
+phases p.
+sprite bat = art "#".
+sprite bat = art ".".
+sprite spin = art "#".
+sprite spin = art ".".
+sprite spin = art " ".
+sprite dot = art "#".
+state on key().
+start: go.
+  -go => on.
+p:
+  on => draw(bat, 0, 0), draw(spin, 1, 0), draw(dot, 2, 0).

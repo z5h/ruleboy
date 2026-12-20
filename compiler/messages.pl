@@ -234,6 +234,13 @@ message(state_growth, [T]) -->
 message(guard_false, []) -->
     [ "This condition is always false, so the rule never fires."-[] ].
 
+% ---- interpreter input scripts
+
+message(inputs_not_found, []) -->
+    [ "I can't find this input script."-[] ].
+message(bad_script, [What]) -->
+    [ "`~w` is not a button line; use the letters L R U D A B, or `-` for none."-[What] ].
+
 % ---- grids and lists
 
 message(legend_twice, [Ch]) -->

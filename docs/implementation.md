@@ -382,7 +382,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
   - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
 - [x] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
   - Done when: the example reports 100 bytes (124 with the original event model), the spec’s `input:1` rule costs 9 and `move_left` costs 8.
-- [ ] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
+- [x] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
   - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.
 - [ ] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.
   - Done when: `make difftest` passes on the corner tests and on `coin_grab` with 20 random scripts.

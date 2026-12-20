@@ -14,6 +14,7 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - make device     arduino-cli compile of all examples
 - make golden-update  rewrite .expected files; review the diff by hand
 - swipl compiler/ruleboy.pl <check|report|build|run|interp> file.rboy
+- swipl compiler/ruleboy.pl interp file.rboy --inputs s.txt [--seed N] [--frames N]
 - swipl compiler/ruleboy.pl parse file.rboy [--pos]   AST dump (golden tests)
 
 ## Rules
@@ -25,6 +26,9 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
   child can act on, with file:line:col.
 - Every bug fix adds a test: a golden test for compiler bugs, a semantic
   corner test for runtime differences.
+- Corner tests (tests/diff/corners) have dumps written by hand from the
+  spec. Never fix one by running golden-update: if the interpreter
+  disagrees, find out which side is wrong.
 - Keep the dump format stable; change it only together with both producers.
 - The front end (lexer, parser, resolve, check) will also serve a future
   language server and formatter (docs/implementation.md, Open decisions).

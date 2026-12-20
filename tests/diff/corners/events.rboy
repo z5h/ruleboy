@@ -1,0 +1,10 @@
+# Input events: every phase sees an event until a rule removes it, and
+# all are cleared at the end of the frame (spec, Visibility).
+phases one, two, three.
+one:
+  pressed(a) => number(1, 0, 0).
+two:
+  -pressed(a) => number(2, 0, 0).
+three:
+  pressed(a) => number(3, 0, 0).
+  held(a) => number(3, 1, 0).
