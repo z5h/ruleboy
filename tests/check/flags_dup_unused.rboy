@@ -1,0 +1,10 @@
+phases p, q.
+state s(x: u8) key().
+start: go.
+  -go => s(0).
+p:
+  s(X) => number(0, 0, X).
+state go key().
+q: unused.
+p:
+  go => true.

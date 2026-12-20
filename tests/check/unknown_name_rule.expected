@@ -1,3 +1,3 @@
-tests/check/unknown_name_rule.rboy:6:3: I don't know what `ghost` is; check the spelling, or declare it.
-tests/check/unknown_name_rule.rboy:7:11: I don't know what `wall` is; check the spelling, or declare it.
-tests/check/unknown_name_rule.rboy:8:11: I don't know what `boom` is; check the spelling, or declare it.
+tests/check/unknown_name_rule.rboy:7:3: I don't know what `ghost` is; check the spelling, or declare it.
+tests/check/unknown_name_rule.rboy:8:11: I don't know what `wall` is; check the spelling, or declare it.
+tests/check/unknown_name_rule.rboy:9:11: I don't know what `boom` is; check the spelling, or declare it.

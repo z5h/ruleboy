@@ -1,9 +1,9 @@
 phases p.
 state s(x: u8) key().
-init: s(0).
-phase p:
+start: go.
+  -go => s(0), g(1, 2).
+p:
   s(X) => number(0, 0, X).
 state g(x: u8, y: u8) cap 2.
-init: g(1, 2).
-phase p:
+p:
   s(X) => g(GX, GY), GX > X | number(0, 8, X).

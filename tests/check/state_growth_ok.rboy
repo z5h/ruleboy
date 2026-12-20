@@ -1,10 +1,11 @@
 phases p.
 state s(x: u8) key().
-init: s(0).
-phase p:
+start: go.
+  -go => s(0).
+p:
   s(X) => number(0, 0, X).
 state t(x: u8) cap 4.
-phase p:
+p:
   s(X), pressed(a) => t(X).
   -s(X) => s(X), t(X).
   t(X) => number(0, 8, X).

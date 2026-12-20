@@ -1,28 +1,29 @@
-/*  Check: rules, scopes, types, init, and the warnings.
+/*  Check: rules, scopes, types, grids and lists, and the warnings.
 
-    Spec: docs/spec.md, "Types, values and expressions", "Rules",
-    "Declarations: Initial facts" and "Static checks".
+    Spec: docs/spec.md, "Types, values and expressions", "Rules" and
+    "Static checks".
 
     check(+Program, +Syms, -Checked, -Msgs) classifies every name, checks
     types and scopes, and returns the resolved program for later passes.
     Checked is meaningful only when Msgs has no errors.
 
-    Checked = checked(Syms, Init, Rules)
-      Init   list of ifact(Type, Values, Pos) | iload(Map, Pos), in source
-             order. Values are plain Prolog values: integers (saturated to
-             the field), true/false, enum values, sprite and sound names.
+    Checked = checked(Syms, Rules)
       Rules  list of rule(Name, Phase, Heads, Guard, Body, Pos), in source
-             order. Name is the rule's name or 'phase:line'.
+             order. Name is the rule's name or 'phase:line'. Phase is a
+             declared phase, start or restart.
 
     Resolved terms (all keep their position):
       head(Removed, Type, Args, Pos)
         Args: bind(V, P) first occurrence | var(V, P) equality | anon(P)
               | a constant below
+      all(Types, Pos)  the head -all{...}
       Guard: list of expressions (a group)
       Body:  insert(Type, Args, P) | action(Name, Args, P)
+             | place(Facts, P)  a grid or list: Facts is a list of
+               Type-[X, Y] (grid) or Type-[X] (list), in row-major order
       Expressions:
         int(N, P)  bool(B, P)  enum(E, V, P)  sprite(S, P)  sound(S, P)
-        map(M, P)  str(S, P) (text only)  frame(P)
+        str(S, P) (text only)  frame(P)
         var(V, P)  head variable or local in scope
         bind(V, P) a query argument that binds a new local
         anon(P)    a query argument `_`
@@ -43,13 +44,12 @@
 :- use_module(resolve).
 :- use_module(arith).
 
-check(program(Decls), Syms, checked(Syms, Init, Rules), Msgs) :-
-    phrase(check_decls(Decls, Syms, Init, Rules), Msgs).
+check(program(Decls), Syms, checked(Syms, Rules), Msgs) :-
+    phrase(check_decls(Decls, Syms, Rules), Msgs).
 
-check_decls(Decls, Syms, Init, Rules) -->
+check_decls(Decls, Syms, Rules) -->
     rule_decls(Decls, Syms, Rules),
-    init_decls(Decls, Syms, Init),
-    usage_warnings(Syms, Init, Rules),
+    usage_warnings(Syms, Rules),
     same_fact_warnings(Rules).
 
 err(Code, Args, Pos) --> [msg(error, Code, Pos, Args)].
@@ -64,9 +64,12 @@ pos_of(E, P) :-
 % Rules
 
 rule_decls([], _, []) --> [].
-rule_decls([phase_block(Ph, Rs, P)|Ds], Syms, Rules) --> !,
+rule_decls([phase_block(Ph, _, Rs, P)|Ds], Syms, Rules) --> !,
     { syms_phases(Syms, Phases) },
-    (   { Phases == [] ; memberchk(Ph, Phases) } -> [] ; err(unknown_phase, [Ph], P) ),
+    (   { Phases == [] ; memberchk(Ph, Phases) ; builtin_phase(Ph) }
+    ->  []
+    ;   err(unknown_phase, [Ph], P)
+    ),
     check_rules(Rs, Syms, Rules1),
     rule_decls(Ds, Syms, Rules2),
     { append(Rules1, Rules2, Rules) }.
@@ -87,11 +90,12 @@ check_rule(rule(N0, Ph, Hs, G, B, P), Syms, rule(Name, Ph, RHs, RG, RB, P)) -->
     { rule_name(N0, Ph, P, Name) },
     (   { Hs == [] } -> err(no_heads, [], P) ; [] ),
     heads(Hs, Syms, sc(0, [], []), Sc, RHs),
+    all_overlap(RHs),
     group(G, ctx(Syms, guard, []), Sc, _, RG),
     { findall(V, ( sub_term(S, RG), nonvar(S), S = bind(V, _) ), Vs0),
       sort(Vs0, Locals) },
     body(B, ctx(Syms, body, Locals), Sc, RB),
-    state_growth(RHs, RB, Syms),
+    state_growth(Ph, RHs, RB, Syms),
     guard_warnings(RG),
     fold_list(RB).
 
@@ -133,8 +137,11 @@ unused_locals([b(V, _, _, _, P, U)|Bs]) -->
 % ---- heads
 
 heads([], _, Sc, Sc, []) --> [].
+heads([all(Ts, P)|Hs], Syms, Sc0, Sc, [all(Ts1, P)|Rs]) --> !,
+    all_types(Ts, Syms, P, Ts1),
+    heads(Hs, Syms, Sc0, Sc, Rs).
 heads([head(Rem, T, Args, P)|Hs], Syms, Sc0, Sc, [head(Rem, T, RArgs, P)|Rs]) -->
-    (   { sym(Syms, T, fact(_, Fields, _, _, _, _, _, _)) }
+    (   { sym(Syms, T, fact(_, Fields, _, _, _, _)) }
     ->  (   { same_length(Args, Fields) }
         ->  hargs(Args, Fields, Syms, Sc0, Sc1, RArgs)
         ;   arity_error(T, Fields, Args, P),
@@ -144,6 +151,25 @@ heads([head(Rem, T, Args, P)|Hs], Syms, Sc0, Sc, [head(Rem, T, RArgs, P)|Rs]) --
         { bind_unknown(Args, Sc0, Sc1), RArgs = [] }
     ),
     heads(Hs, Syms, Sc1, Sc, Rs).
+
+%   The types of -all{...}: each must be a fact type; each is kept once.
+all_types([], _, _, []) --> [].
+all_types([T|Ts], Syms, P, Out) -->
+    (   { sym(Syms, T, fact(_, _, _, _, _, _)) }
+    ->  { Out = [T|Out1] }
+    ;   not_a_fact(Syms, T, P),
+        { Out = Out1 }
+    ),
+    all_types(Ts, Syms, P, Out1).
+
+%   A type that -all{...} clears may not also be matched by another head.
+all_overlap(Hs) -->
+    (   { member(all(Ts, P), Hs),
+          member(T, Ts),
+          memberchk(head(_, T, _, _), Hs) }
+    ->  err(all_overlap, [T], P)
+    ;   []
+    ).
 
 %   After an error in a head, its variables are still bound (with an
 %   unknown type), so later uses don't cause follow-on errors.
@@ -188,8 +214,8 @@ constant_term(sound(_, _)).
 % ---- guard groups and expressions
 %
 %   ex(+Expr, +Expected, +Ctx, +Sc0, -Sc, -Resolved, -Type)//
-%   Ctx = ctx(Syms, Mode, GuardLocals), Mode: guard | body | init | head.
-%   Types: int | bool | enum(E) | sprite | sound | map | err.
+%   Ctx = ctx(Syms, Mode, GuardLocals), Mode: guard | body | head.
+%   Types: int | bool | enum(E) | sprite | sound | err.
 %   Expected is a type or any.
 
 group(Cs, Ctx, Sc0, Sc, RCs) -->
@@ -227,10 +253,7 @@ ex(bool(B, P), Exp, _, Sc, Sc, bool(B, P), T) --> !, expect(Exp, bool, P, T).
 ex(str(S, P), _, _, Sc, Sc, str(S, P), err) --> !, err(string_not_allowed, [], P).
 ex(anon(P), _, _, Sc, Sc, anon(P), err) --> !, err(anon_not_arg, [], P).
 ex(var(V, P), Exp, Ctx, Sc0, Sc, var(V, P), T) --> !,
-    (   { Ctx = ctx(_, init, _) }
-    ->  { Sc = Sc0, T = err },
-        err(init_nonconst, [], P)
-    ;   { use_var(V, Sc0, Sc, Cat) }
+    (   { use_var(V, Sc0, Sc, Cat) }
     ->  expect(Exp, Cat, P, T)
     ;   { Sc = Sc0, T = err },
         unbound(V, Ctx, Sc0, P)
@@ -314,13 +337,12 @@ sym_value(const(V, _), _, P, int(V, P), int) --> !.
 sym_value(value(frame), _, P, frame(P), int) --> !.
 sym_value(value(width), _, P, int(128, P), int) --> !.
 sym_value(value(height), _, P, int(64, P), int) --> !.
-sym_value(fact(_, [], _, _, _, _, _, _), N, P, query(N, [], P), bool) --> !.
-sym_value(fact(_, Fs, _, _, _, _, _, _), N, P, name(N, P), err) --> !,
+sym_value(fact(_, [], _, _, _, _), N, P, query(N, [], P), bool) --> !.
+sym_value(fact(_, Fs, _, _, _, _), N, P, name(N, P), err) --> !,
     { length(Fs, W) },
     err(arity, [N, W, 0], P).
 sym_value(sprite(_, _, _, _), N, P, sprite(N, P), sprite) --> !.
 sym_value(sound(_, _), N, P, sound(N, P), sound) --> !.
-sym_value(map(_, _, _), N, P, map(N, P), map) --> !.
 sym_value(function(A), N, P, name(N, P), err) --> !,
     err(arity, [N, A, 0], P).
 sym_value(S, N, P, name(N, P), err) -->
@@ -333,7 +355,7 @@ enum_elsewhere(N, _, any, P, err) --> !,
     err(enum_unknown_type, [N], P).
 enum_elsewhere(_, [E|_], _, _, enum(E)) --> [].
 
-call_sym(fact(_, Fields, _, _, _, _, _, _), F, Args, P, Ctx, Sc0, Sc, query(F, RArgs, P), bool) --> !,
+call_sym(fact(_, Fields, _, _, _, _), F, Args, P, Ctx, Sc0, Sc, query(F, RArgs, P), bool) --> !,
     (   { same_length(Args, Fields) }
     ->  qargs(Args, Fields, Ctx, Sc0, Sc, RArgs)
     ;   arity_error(F, Fields, Args, P),
@@ -365,9 +387,8 @@ qargs([A|As], [field(_, FT)|Fs], Ctx, Sc0, Sc, [R|Rs]) -->
 
 %   A variable not yet bound, as a bare query argument, binds a local.
 qarg(anon(P), _, _, Sc, Sc, anon(P)) --> !.
-qarg(var(V, P), Exp, Ctx, Sc0, Sc, bind(V, P)) -->
-    { Ctx \= ctx(_, init, _),
-      \+ bound(V, Sc0) }, !,
+qarg(var(V, P), Exp, _, Sc0, Sc, bind(V, P)) -->
+    { \+ bound(V, Sc0) }, !,
     { exp_of(Cat, Exp) -> true ; Cat = Exp },
     { bind_var(V, local, Cat, P, Sc0, Sc) }.
 qarg(A, Exp, Ctx, Sc0, Sc, R) -->
@@ -387,8 +408,17 @@ not_a_fact(Syms, T, P) -->
 % ---- body
 
 body([], _, _, []) --> [].
-body([call(N, Args, P)|Is], Ctx, Sc, [R|Rs]) -->
+body([call(N, Args, P)|Is], Ctx, Sc, [R|Rs]) --> !,
     body_item(N, Args, P, Ctx, Sc, R),
+    body(Is, Ctx, Sc, Rs).
+body([grid(Ls, Rows, P)|Is], Ctx, Sc, [place(Facts, P)|Rs]) --> !,
+    { Ctx = ctx(Syms, _, _) },
+    placement(grid, Ls, Rows, Syms, Facts),
+    body(Is, Ctx, Sc, Rs).
+body([list(Ls, Rows, P)|Is], Ctx, Sc, [place(Facts, P)|Rs]) -->
+    { Ctx = ctx(Syms, _, _) },
+    (   { Rows = [_, row(_, P2)|_] } -> err(list_rows, [], P2) ; [] ),
+    placement(list, Ls, Rows, Syms, Facts),
     body(Is, Ctx, Sc, Rs).
 
 body_item(N, Args, P, Ctx, Sc, R) -->
@@ -399,8 +429,8 @@ body_item(N, Args, P, Ctx, Sc, R) -->
         err(unknown_name, [N], P)
     ).
 
-body_sym(fact(_, Fields, _, _, _, System, _, _), N, Args, P, Ctx, Sc, insert(N, RArgs, P)) --> !,
-    (   { System == true } -> err(insert_system, [N], P) ; [] ),
+body_sym(fact(Kind, Fields, _, _, _, _), N, Args, P, Ctx, Sc, insert(N, RArgs, P)) --> !,
+    insertable(Kind, N, P),
     (   { same_length(Args, Fields) }
     ->  { maplist(field_cat, Fields, Cats) },
         body_args(Args, Cats, Ctx, Sc, RArgs)
@@ -419,6 +449,11 @@ body_sym(S, N, _, P, _, _, action(N, [], P)) -->
 
 field_cat(field(_, FT), C) :- field_category(FT, C).
 
+%   Only state facts can be inserted; events come from the system.
+insertable(state, _, _) --> [].
+insertable(input, N, P) --> err(insert_system, [N], P).
+insertable(flag, N, P) --> err(insert_flag, [N], P).
+
 %   Each argument is its own scope: locals bound by a query inside it
 %   are not visible in the next argument.
 body_args([], [], _, _, []) --> [].
@@ -435,17 +470,28 @@ body_args([A|As], [T|Ts], Ctx, Sc, [R|Rs]) -->
     body_args(As, Ts, Ctx, Sc, Rs).
 
 % ---- state-growth restriction (spec, Rules)
+%
+%   A rule that matches no event and removes no matched fact may insert
+%   only the types its -all{...} heads clear. start and restart run once,
+%   so they are exempt.
 
-state_growth(Hs, Body, Syms) -->
-    (   { Hs \== [],
+state_growth(Ph, Hs, Body, Syms) -->
+    (   { \+ builtin_phase(Ph),
+          Hs \== [],
           \+ memberchk(head(true, _, _, _), Hs),
           \+ ( member(head(_, T, _, _), Hs),
-               sym(Syms, T, fact(event, _, _, _, _, _, _, _)) ),
-          member(insert(T2, _, P2), Body),
-          sym(Syms, T2, fact(state, _, _, _, _, _, _, _)) }
+               sym(Syms, T, fact(Kind, _, _, _, _, _)),
+               Kind \== state ),
+          findall(C, ( member(all(Cs, _), Hs), member(C, Cs) ), Cleared),
+          inserted_type(Body, T2, P2),
+          sym(Syms, T2, fact(state, _, _, _, _, _)),
+          \+ memberchk(T2, Cleared) }
     ->  err(state_growth, [T2], P2)
     ;   []
     ).
+
+inserted_type(Body, T, P) :- member(insert(T, _, P), Body).
+inserted_type(Body, T, P) :- member(place(Facts, P), Body), member(T-_, Facts).
 
 % ---------------------------------------------------------------------
 % Constant folding: overflow warnings and always-false guards.
@@ -469,9 +515,9 @@ fold(bool(B, _), c(B)) --> !.
 fold(enum(_, V, _), c(V)) --> !.
 fold(sprite(S, _), c(S)) --> !.
 fold(sound(S, _), c(S)) --> !.
-fold(map(M, _), c(M)) --> !.
 fold(insert(_, As, _), nc) --> !, fold_list(As).
 fold(action(_, As, _), nc) --> !, fold_list(As).
+fold(place(_, _), nc) --> !.
 fold(query(_, As, _), nc) --> !, fold_list(As).
 fold(count(Cs, _), nc) --> !, fold_list(Cs).
 fold(group(Cs, _), V) --> !,
@@ -524,80 +570,108 @@ overflow(overflow, P) --> !, warn(const_overflow, [], P).
 overflow(_, _) --> [].
 
 % ---------------------------------------------------------------------
-% Init (spec, Declarations: Initial facts)
+% Grids and lists (spec, Rules: Grids and lists)
 %
-%   St: assoc Type -> n(Count, KeyTuples) over the facts inserted so far.
+%   placement(+Shape, +Legend, +Rows, +Syms, -Facts)//
+%   Shape: grid | list. Facts: Type-[X, Y] or Type-[X] in row-major order,
+%   leaving out cells whose legend entry or position has an error.
 
-init_decls(Decls, Syms, Init) -->
-    { findall(E, ( member(init(Es, _), Decls), member(E, Es) ), Entries),
-      empty_assoc(St0) },
-    init_entries(Entries, Syms, St0, Init).
+placement(Shape, Legend, Rows, Syms, Facts) -->
+    legend(Legend, Shape, Syms, [], Pairs),
+    { cells(Shape, Rows, Pairs, Cells) },
+    cell_ranges(Pairs, Shape, Cells, Syms, InRange),
+    { empty_assoc(St0) },
+    place_limits(InRange, Shape, Syms, St0, [], Facts).
 
-init_entries([], _, _, []) --> [].
-init_entries([E|Es], Syms, St0, Init) -->
-    init_entry(E, Syms, St0, St1, I1),
-    init_entries(Es, Syms, St1, I2),
-    { append(I1, I2, Init) }.
-
-init_entry(fact(T, Args, P), Syms, St0, St, Out) -->
-    (   { sym(Syms, T, fact(Kind, Fields, _, _, _, _, _, _)) }
-    ->  (   { Kind == event }
-        ->  err(init_event, [T], P),
-            { St = St0, Out = [] }
-        ;   { \+ same_length(Args, Fields) }
-        ->  arity_error(T, Fields, Args, P),
-            { St = St0, Out = [] }
-        ;   init_args(Args, Fields, Syms, Vals, Ok),
-            (   { Ok == true }
-            ->  { init_try(T, Vals, Syms, St0, St1, Status) },
-                init_status(Status, T, P),
-                { Status == ok -> St = St1, Out = [ifact(T, Vals, P)] ; St = St0, Out = [] }
-            ;   { St = St0, Out = [] }
-            )
+legend([], _, _, _, []) --> [].
+legend([legend(Ch, T, P)|Ls], Shape, Syms, Seen, Pairs) -->
+    (   { memberchk(Ch, Seen) }
+    ->  err(legend_twice, [Ch], P),
+        { Pairs = Pairs1 }
+    ;   { sym(Syms, T, fact(Kind, Fields, _, _, _, _)) }
+    ->  (   { Kind \== state }
+        ->  insertable(Kind, T, P),
+            { Pairs = Pairs1 }
+        ;   { shape_fields(Shape, N), length(Fields, N),
+              maplist(int_field, Fields) }
+        ->  { Pairs = [Ch-T|Pairs1] }
+        ;   { shape_fields(Shape, N) },
+            err(legend_fields, [T, Shape, N], P),
+            { Pairs = Pairs1 }
         )
     ;   not_a_fact(Syms, T, P),
-        { St = St0, Out = [] }
-    ).
-init_entry(load(M, P), Syms, St0, St, Out) -->
-    (   { sym(Syms, M, map(Legend, Rows, _)) }
-    ->  { map_facts(Legend, Rows, Syms, Facts) },
-        load_facts(Facts, M, P, Syms, St0, St, []),
-        { Out = [iload(M, P)] }
-    ;   { sym(Syms, M, S) }
-    ->  { sym_kind(S, K), St = St0, Out = [] },
-        err(not_a_map, [M, K], P)
-    ;   { St = St0, Out = [] },
-        err(unknown_name, [M], P)
-    ).
-
-init_args([], [], _, [], true) --> [].
-init_args([A|As], [field(_, FT)|Fs], Syms, [V|Vs], Ok) -->
-    { field_category(FT, Cat), exp_of(Cat, Exp) },
-    ex(A, Exp, ctx(Syms, init, []), sc(0, [], []), _, R, T),
-    fold(R, FV),
-    (   { T == err }
-    ->  { Ok1 = false, V = 0 }
-    ;   { FV = c(V0) }
-    ->  { saturate_value(FT, V0, V), Ok1 = true }
-    ;   { pos_of(R, PA), Ok1 = false, V = 0 },
-        err(init_nonconst, [], PA)
+        { Pairs = Pairs1 }
     ),
-    init_args(As, Fs, Syms, Vs, Ok2),
-    { Ok1 == true, Ok2 == true -> Ok = true ; Ok = false }.
+    legend(Ls, Shape, Syms, [Ch|Seen], Pairs1).
 
-saturate_value(FT, V0, V) :-
-    (   int_type_range(FT, Lo, Hi), integer(V0)
-    ->  saturate(V0, Lo, Hi, V)
-    ;   V = V0
+shape_fields(grid, 2).
+shape_fields(list, 1).
+
+int_field(field(_, T)) :- int_type_range(T, _, _).
+
+%   cell(Type, Values, Pos): one per legend character, row-major. A list
+%   uses its first row only.
+cells(Shape, Rows0, Pairs, Cells) :-
+    (   Shape == list, Rows0 = [R|_] -> Rows = [R] ; Rows = Rows0 ),
+    findall(cell(T, Vals, pos(L, Col)),
+            ( nth0(Y, Rows, row(S, pos(L, C))),
+              string_chars(S, Cs),
+              nth0(X, Cs, Ch),
+              memberchk(Ch-T, Pairs),
+              Col is C + 1 + X,
+              shape_values(Shape, X, Y, Vals) ),
+            Cells).
+
+shape_values(grid, X, Y, [X, Y]).
+shape_values(list, X, _, [X]).
+
+%   Reports the first out-of-range cell of each legend type.
+cell_ranges([], _, Cells, _, Cells) --> [].
+cell_ranges([_-T|Ps], Shape, Cells0, Syms, Cells) -->
+    { sym(Syms, T, fact(_, Fields, _, _, _, _)) },
+    (   { member(cell(T, Vals, P), Cells0),
+          out_of_range(Fields, Vals, F, Lo, Hi) }
+    ->  { nth0(0, Vals, X) },
+        err(cell_range, [T, X, F, Lo, Hi], P)
+    ;   []
+    ),
+    { exclude(bad_cell(T, Fields), Cells0, Cells1) },
+    cell_ranges(Ps, Shape, Cells1, Syms, Cells).
+
+out_of_range([field(F, FT)|Fs], [V|Vs], Fo, Lo, Hi) :-
+    int_type_range(FT, L, H),
+    (   \+ between(L, H, V)
+    ->  Fo = F, Lo = L, Hi = H
+    ;   out_of_range(Fs, Vs, Fo, Lo, Hi)
     ).
 
-%!  init_try(+Type, +Values, +Syms, +St0, -St, -Status)
-%
-%   Status: ok | cap(Cap) | key. A fact that fails is not inserted, as at
-%   run time (spec, Operational semantics: Commit).
+bad_cell(T, Fields, cell(T, Vals, _)) :-
+    out_of_range(Fields, Vals, _, _, _).
 
-init_try(T, Vals, Syms, St0, St, Status) :-
-    sym(Syms, T, fact(_, Fields, Cap, Key, _, _, _, _)),
+%   Facts beyond a type's cap, or with a key already placed by this grid,
+%   can never be inserted: reported once per type and problem.
+place_limits([], _, _, _, _, []) --> [].
+place_limits([cell(T, Vals, P)|Cs], Shape, Syms, St0, Reported, Facts) -->
+    { place_try(T, Vals, Syms, St0, St1, Status) },
+    (   { Status == ok }
+    ->  { Facts = [T-Vals|Facts1], R1 = Reported }
+    ;   { memberchk(T-Status, Reported) }
+    ->  { Facts = Facts1, R1 = Reported }
+    ;   place_status(Status, Shape, T, P),
+        { Facts = Facts1, R1 = [T-Status|Reported] }
+    ),
+    place_limits(Cs, Shape, Syms, St1, R1, Facts1).
+
+place_status(cap(Cap), Shape, T, P) --> err(place_cap, [Shape, T, Cap], P).
+place_status(key, Shape, T, P) --> err(place_key, [Shape, T], P).
+
+%!  place_try(+Type, +Values, +Syms, +St0, -St, -Status)
+%
+%   St: assoc Type -> n(Count, KeyTuples) over the facts placed so far.
+%   Status: ok | cap(Cap) | key.
+
+place_try(T, Vals, Syms, St0, St, Status) :-
+    sym(Syms, T, fact(_, Fields, Cap, Key, _, _)),
     (   get_assoc(T, St0, n(Count, Tuples)) -> true ; Count = 0, Tuples = [] ),
     key_tuple(Key, Fields, Vals, Tuple),
     (   Count >= Cap
@@ -613,46 +687,14 @@ key_tuple(none, _, _, none) :- !.
 key_tuple(Key, Fields, Vals, Tuple) :-
     findall(V, ( member(F, Key), nth0(I, Fields, field(F, _)), nth0(I, Vals, V) ), Tuple).
 
-init_status(ok, _, _) --> [].
-init_status(cap(Cap), T, P) --> err(init_cap, [T, Cap], P).
-init_status(key, T, P) --> err(init_key, [T], P).
-
-%   Facts a map places, in row-major order: Type-[X, Y].
-map_facts(Legend, Rows, Syms, Facts) :-
-    findall(T-[X, Y],
-            ( nth0(Y, Rows, Row),
-              string_chars(Row, Cs),
-              nth0(X, Cs, Ch),
-              memberchk(Ch-T, Legend),
-              sym(Syms, T, fact(_, _, _, _, _, _, _, _)) ),
-            Facts).
-
-%   Reports each kind of failure once per type and load.
-load_facts([], _, _, _, St, St, _) --> [].
-load_facts([T-Vals0|Fs], M, P, Syms, St0, St, Reported) -->
-    { sym(Syms, T, fact(_, [field(_, TX), field(_, TY)], _, _, _, _, _, _)),
-      Vals0 = [X0, Y0],
-      saturate_value(TX, X0, X),
-      saturate_value(TY, Y0, Y) },
-    { init_try(T, [X, Y], Syms, St0, St1, Status) },
-    (   { Status == ok ; memberchk(T-Status, Reported) }
-    ->  { R1 = Reported }
-    ;   load_status(Status, M, T, P),
-        { R1 = [T-Status|Reported] }
-    ),
-    load_facts(Fs, M, P, Syms, St1, St, R1).
-
-load_status(cap(Cap), M, T, P) --> err(load_cap, [M, T, Cap], P).
-load_status(key, M, T, P) --> err(load_key, [M, T], P).
-
 % ---------------------------------------------------------------------
 % Warnings: fact types never inserted or never matched
 
-usage_warnings(Syms, Init, Rules) -->
+usage_warnings(Syms, Rules) -->
     { findall(T, used_type(Rules, T), Used0), sort(Used0, Used),
-      findall(T, made_type(Syms, Init, Rules, T), Made0), sort(Made0, Made),
+      findall(T, made_type(Syms, Rules, T), Made0), sort(Made0, Made),
       syms_table(Syms, Pairs),
-      findall(P-T, ( member(T-fact(_, _, _, _, _, false, _, P), Pairs) ), Ts0),
+      findall(P-T, ( member(T-fact(Kind, _, _, _, _, P), Pairs), Kind \== input ), Ts0),
       msort(Ts0, Ts) },
     usage(Ts, Used, Made).
 
@@ -672,14 +714,13 @@ used_type(Rules, T) :-
     ;   sub_term(S, G-B), nonvar(S), S = query(T, _, _)
     ).
 
-made_type(_, Init, _, T) :- member(ifact(T, _, _), Init).
-made_type(Syms, _, _, T) :-
+%   Flags are made by their phase headers.
+made_type(Syms, _, T) :-
     syms_table(Syms, Pairs),
-    member(_-map(Legend, _, _), Pairs),
-    member(_-T, Legend).
-made_type(_, _, Rules, T) :-
+    member(T-fact(flag, _, _, _, _, _), Pairs).
+made_type(_, Rules, T) :-
     member(rule(_, _, _, _, B, _), Rules),
-    member(insert(T, _, _), B).
+    inserted_type(B, T, _).
 
 % ---------------------------------------------------------------------
 % Warning: two rules in one phase that can remove the same fact with

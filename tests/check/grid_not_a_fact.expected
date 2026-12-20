@@ -1,0 +1,2 @@
+tests/check/grid_not_a_fact.rboy:9:27: `mode` is an enum, not a fact.
+tests/check/grid_not_a_fact.rboy:9:40: I don't know what `nothing` is; check the spelling, or declare it.

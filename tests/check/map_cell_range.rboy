@@ -1,7 +1,0 @@
-phases p.
-state s(x: u8) key().
-init: s(0).
-phase p:
-  s(X) => number(0, 0, X).
-state t(x: 0..3, y: 0..3) key(x, y).
-map m { '#' -> t } "....#".

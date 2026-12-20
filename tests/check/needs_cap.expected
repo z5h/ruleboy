@@ -1,2 +1,2 @@
-tests/check/needs_cap.rboy:6:1: Add `cap N` to say how many `t` facts can exist at once.
-tests/check/needs_cap.rboy:7:1: Add `cap N` to say how many `t2` facts can exist at once.
+tests/check/needs_cap.rboy:7:1: Add `cap N` to say how many `t` facts can exist at once.
+tests/check/needs_cap.rboy:8:1: Add `cap N` to say how many `t2` facts can exist at once.

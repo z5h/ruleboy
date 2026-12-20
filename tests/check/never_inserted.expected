@@ -1,1 +1,1 @@
-tests/check/never_inserted.rboy:6:1: warning: Rules look for `t`, but nothing ever adds one.
+tests/check/never_inserted.rboy:7:1: warning: Rules look for `t`, but nothing ever adds one.

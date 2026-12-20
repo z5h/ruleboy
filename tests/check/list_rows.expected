@@ -1,0 +1,1 @@
+tests/check/list_rows.rboy:9:38: A list has only one row; use `grid` for more rows.

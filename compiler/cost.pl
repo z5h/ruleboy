@@ -10,7 +10,8 @@
       m_i  maximum matches: 1 if the type's key fields are all fixed,
            else s_i.
     A field is fixed by a constant, or by a variable bound at an earlier
-    level. cost(r) = sum_i s_i * prod_{j<i} m_j.
+    level. An -all{...} head is a level with s the sum of its types' caps
+    (the clearing scan) and m = 1. cost(r) = sum_i s_i * prod_{j<i} m_j.
 
     Works on the checked program (check.pl).
 */
@@ -18,7 +19,8 @@
 :- module(cost,
           [ rule_cost/3,            % +Syms, +Rule, -Cost
             rule_levels/3,          % +Syms, +Rule, -Levels
-            frame_costs/3           % +Syms, +Rules, -PhaseCosts
+            frame_costs/3,          % +Syms, +Rules, -PhaseCosts
+            once_costs/3            % +Syms, +Rules, -PhaseCosts
           ]).
 
 :- use_module(library(apply)).
@@ -32,6 +34,15 @@
 
 frame_costs(Syms, Rules, PhaseCosts) :-
     syms_phases(Syms, Phases),
+    maplist(phase_cost(Syms, Rules), Phases, PhaseCosts).
+
+%!  once_costs(+Syms, +Rules, -PhaseCosts)
+%
+%   The same for start and restart, which run between frames; only those
+%   that have rules.
+
+once_costs(Syms, Rules, PhaseCosts) :-
+    findall(Ph, ( builtin_phase(Ph), memberchk(rule(_, Ph, _, _, _, _), Rules) ), Phases),
     maplist(phase_cost(Syms, Rules), Phases, PhaseCosts).
 
 phase_cost(Syms, Rules, Ph, phase(Ph, Total, RuleCosts)) :-
@@ -62,6 +73,8 @@ rule_levels(Syms, rule(_, _, Heads, Guard, _, _), Levels) :-
     foldl(query_level(Syms), Queries, QLevels, Bound, _),
     append(HLevels, QLevels, Levels).
 
+head_level(Syms, all(Ts, _), level(all, S, 1), Bound, Bound) :- !,
+    foldl(add_cap(Syms), Ts, 0, S).
 head_level(Syms, head(_, T, Args, _), Level, Bound0, Bound) :-
     maplist(arg_fixed(Bound0), Args, Fixed),
     level(Syms, T, Fixed, Level),
@@ -80,6 +93,10 @@ arg_fixed(Bound, var(V, _), F) :- !,
     ( memberchk(V, Bound) -> F = true ; F = false ).
 arg_fixed(_, _, true).
 
+add_cap(Syms, T, S0, S) :-
+    sym(Syms, T, fact(_, _, Cap, _, _, _)),
+    S is S0 + Cap.
+
 bind_args(Args, Bound0, Bound) :-
     foldl(bind_arg, Args, Bound0, Bound).
 
@@ -87,7 +104,7 @@ bind_arg(bind(V, _), B0, [V|B0]) :- !.
 bind_arg(_, B, B).
 
 level(Syms, T, Fixed, level(T, S, M)) :-
-    sym(Syms, T, fact(_, Fields, Cap, Key, _, _, Storage, _)),
+    sym(Syms, T, fact(_, Fields, Cap, Key, Storage, _)),
     (   Storage = set(_)
     ->  foldl(unfixed_size(Syms), Fields, Fixed, 1, S)
     ;   S = Cap

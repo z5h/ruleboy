@@ -1,2 +1,2 @@
-phase p:
+p:
   a(X) => 0 < X < 5 | true.

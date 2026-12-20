@@ -9,7 +9,7 @@
       const(Name, Expr, Pos)
       enum(Name, Values, Pos)                     Values: list of atoms
       fact_type(state, Name, Fields, Opts, Pos)
-                                                  Opts: cap(N) | key(Names) | keep
+                                                  Opts: cap(N) | key(Names)
         field(Name, Type, Pos)                    Type: i8 | u8 | i16 | u16 | bool
                                                     | sprite | sound
                                                     | range(Lo, Hi) | enum(E)
@@ -23,23 +23,27 @@
         row(String, Pos)
       sound(Name, Notes, Pos)
         note(Hz, Ms, Pos)
-      map(Name, Legend, Rows, Pos)
-        legend(Char, Type, Pos)                   Char: one-character atom
       fps(N, Pos)
       phases(Names, Pos)
-      init(Entries, Pos)
-        fact(Type, Args, Pos)                     Args: expressions
-        load(Map, Pos)
-      phase_block(Phase, Rules, Pos)
+      phase_block(Phase, Flags, Rules, Pos)
+        flag(Name, Pos)
       rule(Name, Phase, Heads, Guard, Body, Pos)  Also a top-level declaration,
                                                   with Phase = none, when it is
                                                   outside any phase block.
                                                   Name: atom | none
                                                   Guard: list of expressions
                                                   (a group; [] means true)
-                                                  Body: list of call/3 ([] = true)
+                                                  Body: list of body items
+                                                  ([] = true or empty)
         head(Removed, Type, Args, Pos)            Removed: true | false
                                                   Args: var | anon | int | bool | name
+        all(Types, Pos)                           the head -all{T, ...}
+
+    Body items
+      call(F, Args, Pos)           insertion or action; resolve decides which
+      grid(Legend, Rows, Pos)      Rows: list of row(String, Pos)
+      list(Legend, Rows, Pos)      one row, unless the checker reports more
+        legend(Char, Type, Pos)    Char: one-character atom
 
     Expressions
       int(N, Pos)  bool(B, Pos)  var(V, Pos)  anon(Pos)  name(N, Pos)
@@ -90,7 +94,8 @@ is_pos(P) :- compound(P), P = pos(_, _).
 
 %!  write_program(+Stream, +Program, +Options)
 %
-%   One declaration per line; each rule of a phase block on its own line.
+%   One declaration per line; each rule of a phase block on its own line,
+%   after a header line with the phase and its flags.
 %   Options: pos(true) keeps positions (default false).
 
 write_program(Out, program(Decls), Options) :-
@@ -101,8 +106,9 @@ write_program(Out, program(Decls), Options) :-
     forall(member(D, Ds), write_decl(Out, D)).
 
 write_decl(Out, D) :-
-    D =.. [phase_block, Phase, Rules | Rest], !,
-    format(Out, "phase_block(~q", [Phase]),
+    D =.. [phase_block, Phase, Flags, Rules | Rest], !,
+    format(Out, "phase_block(~q, ", [Phase]),
+    write_t(Out, Flags),
     forall(member(R, Rest), (write(Out, ', '), write_t(Out, R))),
     format(Out, "):~n", []),
     forall(member(R, Rules),

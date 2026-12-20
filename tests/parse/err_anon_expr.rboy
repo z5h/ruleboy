@@ -1,2 +1,2 @@
-phase p:
+p:
   a(X) => _ > X | true.

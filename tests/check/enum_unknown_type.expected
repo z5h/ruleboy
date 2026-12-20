@@ -1,2 +1,2 @@
-tests/check/enum_unknown_type.rboy:8:11: I can't tell what kind of value `on` is here; compare it with a variable, like `M == on`.
-tests/check/enum_unknown_type.rboy:8:17: I can't tell what kind of value `off` is here; compare it with a variable, like `M == off`.
+tests/check/enum_unknown_type.rboy:9:11: I can't tell what kind of value `on` is here; compare it with a variable, like `M == on`.
+tests/check/enum_unknown_type.rboy:9:17: I can't tell what kind of value `off` is here; compare it with a variable, like `M == off`.

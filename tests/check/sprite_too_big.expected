@@ -1,1 +1,1 @@
-tests/check/sprite_too_big.rboy:6:1: A sprite can be at most 128 wide and 64 tall, but this one is 129 by 1.
+tests/check/sprite_too_big.rboy:7:1: A sprite can be at most 128 wide and 64 tall, but this one is 129 by 1.

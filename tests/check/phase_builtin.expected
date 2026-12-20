@@ -1,0 +1,1 @@
+tests/check/phase_builtin.rboy:1:1: `start` runs by itself, so don't list it in `phases`.

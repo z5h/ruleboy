@@ -1,4 +1,4 @@
-phase_block(p):
+phase_block(p, []):
   rule(none, p, [head(false, player, [var('X'), var('Y')])], [name(got_coin)], [])
   rule(none, p, [head(false, player, [var('X'), var('Y')])], [bin(>, count([call(coin, [anon, anon])]), int(3))], [])
   rule(none, p, [head(false, player, [var('X'), var('Y')])], [bin(==, count([call(ghost, [var('GX'), anon]), bin(>, var('GX'), int(8))]), int(0))], [])

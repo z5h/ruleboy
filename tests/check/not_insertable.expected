@@ -1,1 +1,1 @@
-tests/check/not_insertable.rboy:8:11: `k` is a constant; a rule body can only add facts and do actions.
+tests/check/not_insertable.rboy:9:11: `k` is a constant; a rule body can only add facts and do actions.

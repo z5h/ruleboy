@@ -1,1 +1,2 @@
-map m { 'ab' -> wall } "a".
+start: go.
+  -go => grid { 'ab' -> wall } "a".

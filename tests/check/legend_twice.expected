@@ -1,0 +1,2 @@
+tests/check/legend_twice.rboy:8:1: warning: Rules look for `c`, but nothing ever adds one.
+tests/check/legend_twice.rboy:10:34: `'#'` is already in this legend; give each character one meaning.

@@ -1,0 +1,2 @@
+tests/check/flags_dup_unused.rboy:7:1: `go` is already declared on line 3; pick a different name.
+tests/check/flags_dup_unused.rboy:8:4: warning: `unused` facts are added, but no rule ever looks for them.

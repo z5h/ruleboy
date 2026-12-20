@@ -1,1 +1,0 @@
-tests/check/init_event.rboy:6:7: `pressed` is an event, so it can't be an initial fact; events come from the buttons.

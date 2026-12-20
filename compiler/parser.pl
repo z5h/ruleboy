@@ -9,6 +9,7 @@
     Some things the grammar forbids are still parsed, so that the checker
     can report them with a clearer message (spec, "Static checks"):
       - a rule outside a phase block (its phase is `none`),
+      - a list with more than one row,
       - a rule with no heads (`=> ...`),
       - a string anywhere in an expression (str(S, Pos)).
 */
@@ -52,17 +53,21 @@ expected(What) -->
 syntax_error(Code, Args, Pos) :-
     throw(rb_error(msg(error, Code, Pos, Args))).
 
-%   Keywords that start a top-level item. They also end an init or phase
-%   block. `sound` starts a sound declaration here; inside a rule body it
-%   is the sound action, which never starts a rule.
+%   Keywords that start a top-level item. They also end a phase block.
+%   `sound` starts a sound declaration here; inside a rule body it is the
+%   sound action, which never starts a rule.
 item_keyword(K) :-
-    memberchk(K, [const, enum, state, sprite, sound, map, fps,
-                  phases, init, phase]).
+    memberchk(K, [const, enum, state, sprite, sound, fps, phases]).
 
-block_end --> peek(T), { block_end_token(T) }.
+%   A phase block ends at the end of the file, at a declaration, or at the
+%   next phase header `name :`.
+block_end --> peek(T), { block_end_token(T) }, !.
+block_end --> header_ahead.
 
 block_end_token(tok(eof, _, _)).
 block_end_token(tok(kw, K, _)) :- item_keyword(K).
+
+header_ahead --> peek2(tok(name, _, _), tok(punct, :, _)).
 
 % ---------------------------------------------------------------------
 % Items
@@ -85,9 +90,6 @@ item(kw, enum, P, enum(N, [V|Vs], P)) --> !,
     expect_punct('.').
 item(kw, state, P, fact_type(state, N, Fs, Opts, P)) --> !,
     [_], expect_name(N, _), fields(Fs), fact_opts(Opts), expect_punct('.').
-item(name, event, P, _) -->
-    [_, tok(name, N, _)], !,
-    { syntax_error(user_event, [N], P) }.
 item(kw, sprite, P, sprite(N, [Rows], P)) --> !,
     [_], expect_name(N, _), expect_punct(=), expect_kw(art),
     rows(Rows), expect_punct('.').
@@ -95,18 +97,13 @@ item(kw, sound, P, sound(N, [Note|Notes], P)) --> !,
     [_], expect_name(N, _), expect_punct(=), expect_punct('['),
     note(Note), notes(Notes),
     expect_punct(']'), expect_punct('.').
-item(kw, map, P, map(N, [L|Ls], Rows, P)) --> !,
-    [_], expect_name(N, _), expect_punct('{'),
-    legend(L), legends(Ls),
-    expect_punct('}'), rows(Rows), expect_punct('.').
 item(kw, fps, P, fps(N, P)) --> !,
     [_], expect_int(N), expect_punct('.').
 item(kw, phases, P, phases([N|Ns], P)) --> !,
     [_], expect_name(N, _), names(Ns), expect_punct('.').
-item(kw, init, P, init(Es, P)) --> !,
-    [_], expect_punct(:), init_entries(Es).
-item(kw, phase, P, phase_block(N, Rules, P)) --> !,
-    [_], expect_name(N, _), expect_punct(:), rules(N, Rules).
+item(name, N, P, phase_block(N, Flags, Rules, P)) -->
+    header_ahead, !,
+    [_, _], flags(Flags), rules(N, Rules).
 item(name, _, _, R) -->
     remaining(Ts), { rule_ahead(Ts) }, !,
     rule(none, R).
@@ -135,6 +132,8 @@ scan_item([T|Ts], D, Want) :-
     ;   T = tok(eof, _, _)
     ->  fail
     ;   T = tok(kw, K, _), K \== sound, item_keyword(K)
+    ->  fail
+    ;   T = tok(punct, :, _), D =:= 0
     ->  fail
     ;   T = tok(punct, B, _), memberchk(B, ['(', '[', '{'])
     ->  D1 is D + 1,
@@ -180,6 +179,9 @@ type(_, _) --> expected(type).
 
 peek2(T2, [T1, T2|S], [T1, T2|S]).
 
+%   peek2(T1, T2)//: the next two tokens, not consumed.
+peek2(T1, T2, [T1, T2|S], [T1, T2|S]).
+
 range(range(Lo, Hi)) --> bound(Lo), expect_punct('..'), bound(Hi).
 
 %   A range bound is a whole number or a constant, optionally negated:
@@ -217,9 +219,8 @@ fact_opt(key(Fs)) -->
     ;   { Fs = [] }
     ),
     expect_punct(')').
-fact_opt(keep) --> [tok(kw, keep, _)].
 
-% ---- sprites, sounds, maps
+% ---- sprites, sounds, grids and lists
 
 rows([row(S, P)|Rs]) -->
     (   [tok(string, S, P)] -> more_rows(Rs) ; expected(string) ).
@@ -237,32 +238,36 @@ legend(legend(Ch, T, P)) -->
     (   [tok(char, Ch, P)] -> [] ; expected(char) ),
     expect_punct('->'), expect_name(T, _).
 
-legends([L|Ls]) --> punct(','), !, legend(L), legends(Ls).
-legends([]) --> [].
+legends(Ls) --> expect_punct('{'), legend(L), more_legends(Ls1), expect_punct('}'),
+    { Ls = [L|Ls1] }.
 
-% ---- init
+more_legends([L|Ls]) --> punct(','), !, legend(L), more_legends(Ls).
+more_legends([]) --> [].
 
-%   An entry containing `=>` is a rule, so it ends the init block; the
-%   checker then reports it as a rule outside a phase.
-init_entries(Es) -->
-    (   ( block_end ; remaining(Ts), { rule_ahead(Ts) } )
-    ->  { Es = [] }
-    ;   init_entry(E), expect_punct('.'),
-        { Es = [E|Es1] },
-        init_entries(Es1)
+% ---- phase headers
+
+%   Flags: bare names separated by commas and ending with `.`, before the
+%   first rule. Anything else is parsed as a rule, so that a rule with a
+%   missing `=>` gets that error.
+flags(Fs) -->
+    (   \+ header_ahead,
+        remaining(Ts), { flags_ahead(Ts) }
+    ->  flag(F), more_flags(Fs1), expect_punct('.'),
+        { Fs = [F|Fs1] }
+    ;   { Fs = [] }
     ).
 
-init_entry(E) -->
-    (   [tok(name, N, P)] -> [] ; expected(init_entry) ),
-    (   punct('(')
-    ->  expr(A), exprs(As), expect_punct(')'),
-        { Args = [A|As] }
-    ;   { Args = [] }
-    ),
-    { (   N == load, Args = [name(M, _)]
-      ->  E = load(M, P)
-      ;   E = fact(N, Args, P)
-      ) }.
+flags_ahead([tok(name, _, _), T|Ts]) :-
+    (   T = tok(punct, '.', _)
+    ->  true
+    ;   T = tok(punct, ',', _),
+        flags_ahead(Ts)
+    ).
+
+flag(flag(N, P)) --> expect_name(N, P).
+
+more_flags([F|Fs]) --> punct(','), !, flag(F), more_flags(Fs).
+more_flags([]) --> [].
 
 exprs([E|Es]) --> punct(','), !, expr(E), exprs(Es).
 exprs([]) --> [].
@@ -307,6 +312,10 @@ heads(Hs) -->
 more_heads([H|Hs]) --> punct(','), !, head(H), more_heads(Hs).
 more_heads([]) --> [].
 
+head(all(Ts, P)) -->
+    [tok(punct, '-', P), tok(kw, all, _)], !,
+    expect_punct('{'), expect_name(T, _), names(Ts1), expect_punct('}'),
+    { Ts = [T|Ts1] }.
 head(head(Removed, T, Args, P)) -->
     (   [tok(punct, '-', P)]
     ->  { Removed = true }
@@ -345,6 +354,8 @@ no_head_arith(A) -->
 body(B) -->
     (   [tok(kw, true, _)]
     ->  { B = [] }
+    ;   peek(tok(punct, '.', _))
+    ->  { B = [] }
     ;   body_item(I), body_items(Is),
         { B = [I|Is] }
     ).
@@ -353,6 +364,10 @@ body_items([I|Is]) --> punct(','), !, body_item(I), body_items(Is).
 body_items([]) --> [].
 
 %   `sound` is a keyword but also names the sound action.
+body_item(grid(Ls, Rows, P)) -->
+    [tok(kw, grid, P)], !, legends(Ls), rows(Rows).
+body_item(list(Ls, Rows, P)) -->
+    [tok(kw, list, P)], !, legends(Ls), rows(Rows).
 body_item(call(N, Args, P)) -->
     (   [tok(name, N, P)]
     ->  []

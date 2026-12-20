@@ -1,0 +1,11 @@
+# Phase headers, with and without flags. A flag list has no `=>`; an
+# empty block ends at the next header.
+p:
+  a => true.
+start: go, again.
+  -go => s(0).
+  s(X) => t(X).
+draw:
+input: f.
+ghosts:
+  -f => .

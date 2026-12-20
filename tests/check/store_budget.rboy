@@ -2,6 +2,7 @@
 state wall(x: 0..15, y: 0..6) key(x, y).
 state big(x: u16, y: u16) cap 20.
 phases p.
-init: wall(0, 0). big(1, 2).
-phase p:
+start: go.
+  -go => wall(0, 0), big(1, 2).
+p:
   wall(X, Y), big(A, B) => fill(X, Y, A, B).

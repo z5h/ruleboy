@@ -4,26 +4,30 @@
 
     resolve(+Program, -Syms, -Msgs) builds the symbol table and reports the
     errors that concern declarations alone: names declared twice, built-in
-    names, constants, enums, fact types, fps, phases, sprites, sounds and
-    maps. Rules and init are checked by check.pl.
+    names, constants, enums, fact types, flags, fps, phases, sprites and
+    sounds. Rules are checked by check.pl.
 
-    Syms = syms(Table, EnumValues, Fps, Phases)
+    Syms = syms(Table, EnumValues, Fps, Phases, Flags)
       Table       assoc Name -> Sym (built-ins and user declarations;
                   phases and rule names are not values, so they are not here)
       EnumValues  assoc Value -> list of enum names that have the value
       Fps         integer
-      Phases      list of phase names, in order
+      Phases      list of the frame's phase names, in order (not start or
+                  restart)
+      Flags       list of Phase-FlagNames, one per phase that has flags,
+                  flags in header order
 
     Sym is one of
-      fact(Kind, Fields, Cap, Key, Keep, System, Storage, Pos)
-          Kind: state | event; Fields: [field(Name, Type)]; Cap: integer;
-          Key: list of field names or none; Keep, System: true | false;
-          Storage: set(Domain) | pool (layout.pl)
+      fact(Kind, Fields, Cap, Key, Storage, Pos)
+          Kind: state (declared) | input (pressed, released, held)
+                | flag (named in a phase header; no fields);
+          Fields: [field(Name, Type)]; Cap: integer;
+          Key: list of field names or none;
+          Storage: set(Domain) | pool (layout.pl); Pos: builtin for inputs
       enum(Values, Pos)
       const(Value, Pos)
       sprite(Frames, Width, Height, Pos)     Frames: list of lists of strings
-      sound(Notes, Pos)                      Notes: [Hz-Ms]
-      map(Legend, Rows, Pos)                 Legend: [Char-Type]; Rows: strings
+      sound(Notes, Pos)
       value(Name)                            frame, width, height
       function(Arity)
       action(ArgTypes)
@@ -39,6 +43,8 @@
             enum_values/3,          % +Syms, +Enum, -Values
             syms_phases/2,          % +Syms, -Phases
             syms_fps/2,             % +Syms, -Fps
+            syms_flags/3,           % +Syms, +Phase, -FlagNames
+            builtin_phase/1,        % ?Phase
             syms_table/2,           % +Syms, -Pairs
             field_category/2,       % +FieldType, -Category
             int_type_range/3,       % +FieldType, -Lo, -Hi
@@ -56,15 +62,22 @@
 % ---------------------------------------------------------------------
 % Accessors
 
-sym(syms(T, _, _, _), Name, Sym) :- get_assoc(Name, T, Sym).
+sym(syms(T, _, _, _, _), Name, Sym) :- get_assoc(Name, T, Sym).
 
-value_enums(syms(_, EV, _, _), V, Es) :- get_assoc(V, EV, Es).
+value_enums(syms(_, EV, _, _, _), V, Es) :- get_assoc(V, EV, Es).
 
 enum_values(Syms, E, Vs) :- sym(Syms, E, enum(Vs, _)).
 
-syms_phases(syms(_, _, _, Ps), Ps).
-syms_fps(syms(_, _, F, _), F).
-syms_table(syms(T, _, _, _), Pairs) :- assoc_to_list(T, Pairs).
+syms_phases(syms(_, _, _, Ps, _), Ps).
+syms_fps(syms(_, _, F, _, _), F).
+syms_table(syms(T, _, _, _, _), Pairs) :- assoc_to_list(T, Pairs).
+
+syms_flags(syms(_, _, _, _, Fl), Ph, Fs) :-
+    (   memberchk(Ph-Fs0, Fl) -> Fs = Fs0 ; Fs = [] ).
+
+%   The phases that are not listed in `phases` (spec, Declarations: Phases).
+builtin_phase(start).
+builtin_phase(restart).
 
 %!  field_category(+FieldType, -Category)
 %
@@ -84,12 +97,11 @@ int_type_range(i16, -32768, 32767).
 int_type_range(u16, 0, 65535).
 int_type_range(range(Lo, Hi), Lo, Hi).
 
-sym_kind(fact(_, _, _, _, _, _, _, _), fact).
+sym_kind(fact(_, _, _, _, _, _), fact).
 sym_kind(enum(_, _), enum).
 sym_kind(const(_, _), const).
 sym_kind(sprite(_, _, _, _), sprite).
 sym_kind(sound(_, _), sound).
-sym_kind(map(_, _, _), map).
 sym_kind(value(_), value).
 sym_kind(function(_), function).
 sym_kind(action(_), action).
@@ -97,10 +109,9 @@ sym_kind(action(_), action).
 % ---------------------------------------------------------------------
 % Built-ins (spec, "Built-ins")
 
-builtin(pressed, fact(event, [field(b, enum(button))], 6, [b], false, true, pool, builtin)).
-builtin(released, fact(event, [field(b, enum(button))], 6, [b], false, true, pool, builtin)).
-builtin(held, fact(event, [field(b, enum(button))], 6, [b], false, true, pool, builtin)).
-builtin(started, fact(event, [], 1, none, false, true, pool, builtin)).
+builtin(pressed, fact(input, [field(b, enum(button))], 6, [b], pool, builtin)).
+builtin(released, fact(input, [field(b, enum(button))], 6, [b], pool, builtin)).
+builtin(held, fact(input, [field(b, enum(button))], 6, [b], pool, builtin)).
 builtin(button, enum([left, right, up, down, a, b], builtin)).
 builtin(frame, value(frame)).
 builtin(width, value(width)).
@@ -119,11 +130,12 @@ builtin(pixel, action([int, int])).
 builtin(text, action([int, int, str])).
 builtin(number, action([int, int, int])).
 builtin(sound, action([sound])).
-builtin(load, action([map])).
 builtin(restart, action([])).
 
-%   The button values are reserved too (spec, Static checks).
+%   The button values and the built-in phases are reserved too (spec,
+%   Static checks).
 builtin_name(N) :- builtin(N, _), !.
+builtin_name(N) :- builtin_phase(N), !.
 builtin_name(N) :- memberchk(N, [left, right, up, down, a, b]).
 
 % ---------------------------------------------------------------------
@@ -133,9 +145,13 @@ resolve(program(Decls0), Syms, Msgs) :-
     merge_sprites(Decls0, Decls),
     phrase(resolve_decls(Decls, Syms), Msgs).
 
-resolve_decls(Decls, syms(Table, EnumVals, Fps, Phases)) -->
+resolve_decls(Decls, syms(Table, EnumVals, Fps, Phases, Flags)) -->
     { first_phases(Decls, PhasesDecl),
-      foldl(decl_names(PhasesDecl), Decls, Names, []),
+      foldl(decl_names(PhasesDecl), Decls, Names0, []),
+      first_flags(Decls, FlagDecls),
+      flag_names(FlagDecls, FlagNames),
+      append(Names0, FlagNames, Names1),
+      by_position(Names1, Names),
       empty_assoc(Taken0) },
     declare(Names, Taken0, Taken),
     consts(Decls, Taken, Consts),
@@ -150,12 +166,10 @@ resolve_decls(Decls, syms(Table, EnumVals, Fps, Phases)) -->
       pairs_from_assoc(Consts, ConstPairs),
       maplist(const_sym(Taken), ConstPairs, ConstSyms),
       user_enum_syms(Enums, Taken, EnumSyms),
-      append([Builtins, ConstSyms, EnumSyms, Facts, Sprites, Sounds], Pairs0),
-      list_to_assoc(Pairs0, Table0) },
-    maps(Decls, Taken, Table0, Maps),
-    { foldl(put_sym, Maps, Table0, Table) }.
-
-put_sym(N-S, T0, T) :- put_assoc(N, T0, S, T).
+      flag_syms(FlagDecls, Taken, FlagSyms),
+      append([Builtins, ConstSyms, EnumSyms, Facts, FlagSyms, Sprites, Sounds], Pairs),
+      list_to_assoc(Pairs, Table),
+      phase_flags(Decls, Flags) }.
 
 pairs_from_assoc(A, Ps) :- assoc_to_list(A, Ps).
 
@@ -201,10 +215,9 @@ decl_names(_, enum(N, _, P)) --> !, [n(N, enum, P)].
 decl_names(_, fact_type(_, N, _, _, P)) --> !, [n(N, fact, P)].
 decl_names(_, sprite(N, _, P)) --> !, [n(N, sprite, P)].
 decl_names(_, sound(N, _, P)) --> !, [n(N, sound, P)].
-decl_names(_, map(N, _, _, P)) --> !, [n(N, map, P)].
 decl_names(First, D) --> { D = phases(Ns, P), D == First }, !,
     phase_names(Ns, P).
-decl_names(_, phase_block(_, Rules, _)) --> !, rule_names(Rules).
+decl_names(_, phase_block(_, _, Rules, _)) --> !, rule_names(Rules).
 decl_names(_, R) --> { R = rule(_, _, _, _, _, _) }, !, rule_names([R]).
 decl_names(_, _) --> [].
 
@@ -334,14 +347,14 @@ fact_types([], _, _, _, []) --> [].
 fact_types([fact_type(K, N, Fs, Opts, P)|Ds], Taken, Consts, Enums, [N-Sym|Syms]) -->
     { winner(Taken, N, fact, P) }, !,
     fields(Fs, [], Consts, Enums, Taken, RFs),
-    fact_opts(Opts, K, P, RFs, opts(none, none, false), opts(Cap0, Key, Keep)),
+    fact_opts(Opts, P, RFs, opts(none, none), opts(Cap0, Key)),
     { pairs_keys_values(RFs, Names, Types0),
       maplist(domain_size_in(Enums), Types0, Sizes),
       storage(K, Names, Key, Sizes, Cap0, Storage) },
     fact_cap(K, N, Cap0, Key, Storage, Sizes, P, Cap),
     { pairs_keys_values(RFs, Names, Types),
       maplist(make_field, Names, Types, Fields),
-      Sym = fact(K, Fields, Cap, Key, Keep, false, Storage, P) },
+      Sym = fact(K, Fields, Cap, Key, Storage, P) },
     fact_types(Ds, Taken, Consts, Enums, Syms).
 fact_types([_|Ds], Taken, Consts, Enums, Syms) -->
     fact_types(Ds, Taken, Consts, Enums, Syms).
@@ -415,31 +428,27 @@ domain_size_in(Enums, T, S) :- domain_size(T, Enums, S).
 %
 %   The number of values of a range, enum or bool field; none otherwise.
 
-field_domain_size(syms(T, _, _, _), Type, Size) :-
+field_domain_size(syms(T, _, _, _, _), Type, Size) :-
     (   Type = enum(E), get_assoc(E, T, enum(Vs, _))
     ->  length(Vs, Size)
     ;   domain_size(Type, t, Size)
     ).
 
-fact_opts([], _, _, _, O, O) --> [].
-fact_opts([Opt|Os], K, P, RFs, O0, O) -->
-    fact_opt(Opt, K, P, RFs, O0, O1),
-    fact_opts(Os, K, P, RFs, O1, O).
+fact_opts([], _, _, O, O) --> [].
+fact_opts([Opt|Os], P, RFs, O0, O) -->
+    fact_opt(Opt, P, RFs, O0, O1),
+    fact_opts(Os, P, RFs, O1, O).
 
-fact_opt(cap(N), _, P, _, opts(C, Ky, Kp), opts(C1, Ky, Kp)) -->
+fact_opt(cap(N), P, _, opts(C, Ky), opts(C1, Ky)) -->
     (   { C \== none } -> err(option_twice, [cap], P), { C1 = C }
     ;   { N >= 1, N =< 255 } -> { C1 = N }
     ;   err(cap_range, [N], P), { C1 = 1 }
     ).
-fact_opt(key(Fs), _, P, RFs, opts(C, Ky, Kp), opts(C, Ky1, Kp)) -->
+fact_opt(key(Fs), P, RFs, opts(C, Ky), opts(C, Ky1)) -->
     (   { Ky \== none }
     ->  err(option_twice, [key], P), { Ky1 = Ky }
     ;   key_fields(Fs, RFs, P),
         { Ky1 = Fs }
-    ).
-fact_opt(keep, _, P, _, opts(C, Ky, Kp), opts(C, Ky, true)) -->
-    (   { Kp == true } -> err(option_twice, [keep], P)
-    ;   []
     ).
 
 key_fields([], _, _) --> [].
@@ -467,6 +476,9 @@ fps(Decls, Fps) -->
         twice(More, fps_twice)
     ).
 
+listed_builtin([], _) --> [].
+listed_builtin([N|Ns], P) --> err(phase_builtin, [N], P), listed_builtin(Ns, P).
+
 twice([], _) --> [].
 twice([_-P|Xs], Code) --> err(Code, [], P), twice(Xs, Code).
 
@@ -476,8 +488,11 @@ phases(Decls, Phases) -->
     ->  err(phases_missing, [], none),
         { Phases = [] }
     ;   { Ps = [Ns-P|More] },
-        { list_to_set(Ns, Phases), length(Phases, Count) },
+        { list_to_set(Ns, Phases0), length(Phases0, Count),
+          exclude(builtin_phase, Phases0, Phases),
+          include(builtin_phase, Phases0, Builtin) },
         (   { Count > 16 } -> err(phases_too_many, [Count], P) ; [] ),
+        listed_builtin(Builtin, P),
         twice(More, phases_twice)
     ).
 
@@ -549,55 +564,50 @@ notes([note(Hz, Ms, P)|Ns], [Hz-Ms|Ps]) -->
 note_value(V, P) -->
     (   { V =< 65535 } -> [] ; err(sound_range, [V], P) ).
 
+%   Names in source order, so that the later of two declarations is the
+%   one reported (flags are collected separately from the other names).
+by_position(Names, Sorted) :-
+    map_list_to_pairs(name_pos, Names, Keyed),
+    keysort(Keyed, SortedPairs),
+    pairs_values(SortedPairs, Sorted).
+
+name_pos(n(_, _, P), P).
+
 % ---------------------------------------------------------------------
-% Maps
+% Flags (spec, Rules: Phase blocks). Naming a flag in a phase header
+% declares it; the first header that names it gives its position.
 
-maps([], _, _, []) --> [].
-maps([map(N, Legend, Rows, P)|Ds], Taken, Table, [N-map(Pairs, Strings, P)|Syms]) -->
-    { winner(Taken, N, map, P) }, !,
-    legend(Legend, Table, Pairs),
-    { maplist(row_string, Rows, Strings) },
-    map_cells(Pairs, Rows, Table),
-    maps(Ds, Taken, Table, Syms).
-maps([_|Ds], Taken, Table, Syms) --> maps(Ds, Taken, Table, Syms).
+first_flags(Decls, Flags) :-
+    findall(N-P, ( member(phase_block(_, Fs, _, _), Decls),
+                   member(flag(N, P), Fs) ), All),
+    first_of_each(All, Flags).
 
-%   Legend pairs keep only types that can be placed, so later checks
-%   (map cells, init) see only valid entries.
-legend([], _, []) --> [].
-legend([legend(Ch, T, P)|Ls], Table, Pairs) -->
-    (   { get_assoc(T, Table, Sym) }
-    ->  (   { Sym = fact(_, Fields, _, _, _, _, _, _) }
-        ->  (   { Fields = [field(_, FX), field(_, FY)],
-                  int_type_range(FX, _, _),
-                  int_type_range(FY, _, _) }
-            ->  { Pairs = [Ch-T|Pairs1] }
-            ;   err(map_legend_fields, [T], P),
-                { Pairs = Pairs1 }
-            )
-        ;   { sym_kind(Sym, Kind) },
-            err(not_a_fact, [T, Kind], P),
-            { Pairs = Pairs1 }
-        )
-    ;   err(unknown_name, [T], P),
-        { Pairs = Pairs1 }
+first_of_each([], []).
+first_of_each([N-P|Xs], [N-P|Ys]) :-
+    exclude(same_key(N), Xs, Xs1),
+    first_of_each(Xs1, Ys).
+
+same_key(K, K-_).
+
+flag_names([], []).
+flag_names([N-P|Fs], [n(N, fact, P)|Ns]) :- flag_names(Fs, Ns).
+
+flag_syms([], _, []).
+flag_syms([N-P|Fs], Taken, Syms) :-
+    (   winner(Taken, N, fact, P)
+    ->  Syms = [N-fact(flag, [], 1, [], set(1), P)|Syms1]
+    ;   Syms = Syms1
     ),
-    legend(Ls, Table, Pairs1).
+    flag_syms(Fs, Taken, Syms1).
 
-%   Reports the first out-of-range cell of each legend type.
-map_cells([], _, _) --> [].
-map_cells([Ch-T|Ls], Rows, Table) -->
-    { get_assoc(T, Table, fact(_, [field(FX, TX), field(FY, TY)], _, _, _, _, _, _)),
-      int_type_range(TX, XLo, XHi),
-      int_type_range(TY, YLo, YHi),
-      atom_codes(Ch, [Code]) },
-    (   { nth0(Y, Rows, row(S, pos(L, C))),
-          string_codes(S, Cs),
-          nth0(X, Cs, Code),
-          (   \+ between(XLo, XHi, X) -> Bad = [T, X, Y, FX, XLo, XHi]
-          ;   \+ between(YLo, YHi, Y) -> Bad = [T, X, Y, FY, YLo, YHi]
-          ) }
-    ->  { Col is C + 1 + X },
-        err(map_cell_range, Bad, pos(L, Col))
-    ;   []
-    ),
-    map_cells(Ls, Rows, Table).
+%   Phase-Flags for each phase with flags, its blocks' flags in source
+%   order, each flag once.
+phase_flags(Decls, PhaseFlags) :-
+    findall(Ph, member(phase_block(Ph, [_|_], _, _), Decls), Phs0),
+    list_to_set(Phs0, Phs),
+    maplist(flags_of_phase(Decls), Phs, PhaseFlags).
+
+flags_of_phase(Decls, Ph, Ph-Flags) :-
+    findall(N, ( member(phase_block(Ph, Fs, _, _), Decls),
+                 member(flag(N, _), Fs) ), Ns),
+    list_to_set(Ns, Flags).

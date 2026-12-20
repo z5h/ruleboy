@@ -1,1 +1,1 @@
-tests/check/const_nonconst.rboy:6:13: A constant can only use numbers, other constants, `width`, `height` and `+ - * / %`.
+tests/check/const_nonconst.rboy:7:13: A constant can only use numbers, other constants, `width`, `height` and `+ - * / %`.

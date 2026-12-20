@@ -10,7 +10,7 @@ state ghost(x: 0..15, y: 0..6) cap 2.
 state wall(x: 0..15, y: 0..6) key(x, y).
 state coin(x: 0..15, y: 0..6) key(x, y).
 state score(n: u8) key().
-state best(n: u8) key() keep.
+state best(n: u8) key().
 state game(m: mode) key().
 state got_coin key().
 state caught key().
@@ -60,24 +60,24 @@ sprite coin_pic = art
 sound blip = [1200:40, 1800:60].
 sound boom = [300:120, 0:40, 150:200].
 
-map maze { '#' -> wall, 'c' -> coin, '@' -> player, 'g' -> ghost }
-  "################"
-  "#@.....c.......#"
-  "#.###.####.###.#"
-  "#c#.........#c.#"
-  "#.#.##g###..#..#"
-  "#.c.######.c...#"
-  "################".
-
 phases input, ghosts, collide, draw.
 
-init:
-  best(0).            # keep: inserted at power-on only
-  score(0).
-  game(playing).
-  load(maze).
+start: first.
+  -first => best(0).
 
-phase input:
+restart:
+  -all{score, game, wall, coin, player, ghost} =>
+    score(0), game(playing),
+    grid { '#' -> wall, 'c' -> coin, '@' -> player, 'g' -> ghost }
+      "################"
+      "#@.....c.......#"
+      "#.###.####.###.#"
+      "#c#.........#c.#"
+      "#.#.##g###..#..#"
+      "#.c.######.c...#"
+      "################".
+
+input:
   # One tile per press, unless a wall is in the way.
   game(playing), pressed(left),  -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
   game(playing), pressed(right), -player(X, Y) => not wall(X + 1, Y) | player(X + 1, Y).
@@ -86,7 +86,7 @@ phase input:
   # When the game is over, A records the best score and starts again.
   game(M), pressed(a), score(N), -best(B) => M != playing | best(max(B, N)), restart.
 
-phase ghosts:
+ghosts:
   # Twice a second, each ghost steps toward the player.
   # The first rule that fits removes the old ghost, so each ghost moves once.
   game(playing), player(PX, _), -ghost(X, Y) => every(15), PX < X, not wall(X - 1, Y) | ghost(X - 1, Y).
@@ -94,12 +94,12 @@ phase ghosts:
   game(playing), player(_, PY), -ghost(X, Y) => every(15), PY < Y, not wall(X, Y - 1) | ghost(X, Y - 1).
   game(playing), player(_, PY), -ghost(X, Y) => every(15), PY > Y, not wall(X, Y + 1) | ghost(X, Y + 1).
 
-phase collide:
+collide:
   player(X, Y), -coin(X, Y), -score(N) => score(N + 1), got_coin.
   player(X, Y), ghost(X, Y), -game(playing) => game(lost), caught.
   -game(playing) => not coin(_, _) | game(won).
 
-phase draw:
+draw:
   wall(X, Y)   => fill(X * tile, Y * tile, tile, tile).
   coin(X, Y)   => draw(coin_pic, X * tile + 2, Y * tile + 2).
   ghost(X, Y)  => draw(ghost_pic, X * tile, Y * tile).

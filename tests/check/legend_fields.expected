@@ -1,0 +1,4 @@
+tests/check/legend_fields.rboy:7:1: warning: Rules look for `t`, but nothing ever adds one.
+tests/check/legend_fields.rboy:8:1: warning: Rules look for `u`, but nothing ever adds one.
+tests/check/legend_fields.rboy:10:24: A grid can't place `t`, because it needs exactly two number fields, for x and y.
+tests/check/legend_fields.rboy:10:47: A list can't place `u`, because it needs exactly one number field, for x.

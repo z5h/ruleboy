@@ -108,21 +108,23 @@ analyse(Program, Options, Checked, Msgs) :-
 %!  report(+Checked, +Options, -Report)
 %
 %   Report = report(MemoryRows, MemoryTotal, Budget, PhaseCosts,
-%                   FrameCost, CostLimit). CostLimit is none until the
-%   limit is calibrated (M6), unless --cost-limit is given.
+%                   FrameCost, CostLimit, OnceCosts). CostLimit is none
+%   until the limit is calibrated (M6), unless --cost-limit is given.
+%   OnceCosts are start and restart, which are not part of a frame.
 
-report(checked(Syms, _, Rules), Options,
-       report(Rows, Total, Budget, PhaseCosts, Frame, Limit)) :-
+report(checked(Syms, Rules), Options,
+       report(Rows, Total, Budget, PhaseCosts, Frame, Limit, OnceCosts)) :-
     syms_table(Syms, Pairs),
     memory_table(Pairs, Rows, Total),
     option(store_budget(Budget), Options, 600),
     frame_costs(Syms, Rules, PhaseCosts),
     foldl(add_phase_cost, PhaseCosts, 0, Frame),
-    option(cost_limit(Limit), Options, none).
+    option(cost_limit(Limit), Options, none),
+    once_costs(Syms, Rules, OnceCosts).
 
 add_phase_cost(phase(_, C, _), A0, A) :- A is A0 + C.
 
-limits(report(Rows, Total, Budget, PhaseCosts, Frame, Limit), Msgs) :-
+limits(report(Rows, Total, Budget, PhaseCosts, Frame, Limit, _), Msgs) :-
     (   Total > Budget
     ->  Msgs1 = [msg(error, store_budget, none, [Total, Budget, Rows])]
     ;   Msgs1 = []

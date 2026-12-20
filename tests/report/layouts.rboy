@@ -9,6 +9,7 @@
 #   th: no fields, cap 4 -> 0 + 1 = 1
 #   ti: key covers all fields, but cap 4 < domain 16 -> pool, 4 x 2 + 1 = 9
 #   tj: same with cap 16 -> set, domain 16 -> 4
+#   go: a flag, set, domain 1 -> 2
 enum dir = n | e | s | w.
 state ta(x: i8, y: u8, z: i16, w: u16) cap 3.
 state tb(x: -200..200, y: 0..300, d: dir, f: bool) cap 2.
@@ -21,7 +22,8 @@ state th cap 4.
 state ti(x: 0..3, y: 0..3) key(x, y) cap 4.
 state tj(x: 0..3, y: 0..3) key(x, y) cap 16.
 phases p.
-init: ta(1, 2, 3, 4). tb(1, 2, n, true). tc(1, 2). td(1, 2). te. tf(n, true).
-phase p:
+start: go.
+  -go => ta(1, 2, 3, 4), tb(1, 2, n, true), tc(1, 2), td(1, 2), te, tf(n, true).
+p:
   -te => tg(1), th, ti(0, 0), tj(0, 0).
   ta(X, Y, Z, W), tb(X, Y, D, F), tc(X, Y), td(X, Y), tf(D, F), tg(X), th, ti(X, Y), tj(X, Y) => true.

@@ -1,6 +1,7 @@
-state s(x: u8) key().
-init: s(0).
 s(X) => number(0, 8, X).
+state s(x: u8) key().
+start: go.
+  -go => s(0).
 phases p.
-phase p:
+p:
   s(X) => number(0, 0, X).

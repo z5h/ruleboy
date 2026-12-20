@@ -1,0 +1,11 @@
+phases p.
+state s(x: u8) key().
+start: go.
+  -go => s(0).
+p:
+  s(X) => number(0, 0, X).
+state t(x: 0..3, y: 0..3) key(x, y).
+restart:
+  -all{t} => grid { '#' -> t } "...#" "....#".
+p:
+  t(X, Y) => number(X, Y, 0).

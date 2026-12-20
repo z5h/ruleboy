@@ -1,9 +1,0 @@
-phases p.
-state s(x: u8) key().
-init: s(0).
-phase p:
-  s(X) => number(0, 0, X).
-state t(x: 0..15) key().
-init: t(300).
-phase p:
-  t(X) => number(0, 8, X).

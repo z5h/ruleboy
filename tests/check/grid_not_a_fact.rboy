@@ -1,0 +1,9 @@
+phases p.
+state s(x: u8) key().
+start: go.
+  -go => s(0).
+p:
+  s(X) => number(0, 0, X).
+enum mode = on | off.
+restart:
+  -all{s} => s(1), grid { '#' -> mode, '@' -> nothing } "#@".

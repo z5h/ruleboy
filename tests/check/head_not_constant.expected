@@ -1,1 +1,1 @@
-tests/check/head_not_constant.rboy:9:5: A head can only hold variables, numbers and fixed names, so `frame` can't go here.
+tests/check/head_not_constant.rboy:10:5: A head can only hold variables, numbers and fixed names, so `frame` can't go here.

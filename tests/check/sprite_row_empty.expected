@@ -1,1 +1,1 @@
-tests/check/sprite_row_empty.rboy:6:18: A sprite row can't be empty; use `.` for an unlit pixel.
+tests/check/sprite_row_empty.rboy:7:18: A sprite row can't be empty; use `.` for an unlit pixel.

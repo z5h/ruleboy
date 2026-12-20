@@ -58,7 +58,7 @@ ruleboy/
     cost.pl                 worst-case matching cost per rule and frame
     ir.pl                   rules -> loop-nest plans
     codegen.pl              IR -> C++ sketch
-    assets.pl               sprites, sounds, maps -> PROGMEM data
+    assets.pl               sprites, sounds, grids, lists -> PROGMEM data
     messages.pl             all user-facing message texts
   interp/
     interp.pl               reference interpreter (spec semantics)
@@ -110,14 +110,15 @@ Plain terms. Every node, expressions included, carries `pos(L, C)` as its last a
 
 ```
 program(Decls)
-fact_type(state, Name, Fields, Opts, Pos)       % Opts: cap(N), key(Fs), keep
+fact_type(state, Name, Fields, Opts, Pos)       % Opts: cap(N), key(Fs)
 field(Name, Type, Pos)                           % Type: i8 | u8 | i16 | u16 | bool | sprite | sound | range(Lo,Hi) | enum(E)
 sprite(Name, Frames, Pos)                        % one frame per declaration; resolve merges consecutive frames
-map(Name, Legend, Rows, Pos)
-init(Entries, Pos)                              % fact(T, Args, Pos) | load(Map, Pos)
-phase_block(Phase, Rules, Pos)
+phase_block(Phase, Flags, Rules, Pos)            % Flags: flag(Name, Pos)
 rule(Name, Phase, Heads, Guard, Body, Pos)      % Phase = none for a rule outside any phase block
 head(Removed, Type, Args, Pos)                   % Removed: true | false
+all(Types, Pos)                                  % the head -all{T, ...}
+% body items
+call(F, Args, Pos)  grid(Legend, Rows, Pos)  list(Legend, Rows, Pos)   % legend(Char, Type, Pos), row(S, Pos)
 % expressions
 int(N, P)  bool(B, P)  var(V, P)  anon(P)  name(N, P)  str(S, P)
 bin(Op, A, B, P)  neg(E, P)  not(E, P)  call(F, Args, P)  count(Group, P)  group(Conds, P)
@@ -136,7 +137,7 @@ These run in two passes over the AST and collect *all* errors into a list instea
 3. **Types:** infer expression types; check field types, comparisons and the `bool` contexts.
 4. **Spec rules:** every error and warning listed in the spec’s Static checks, except the memory and cost limits, which are checked after layout.
 
-In the code, `resolve.pl` does step 1 plus every check that concerns declarations alone, and `check.pl` does steps 2–4 for rules and `init`, where name resolution and type inference are interleaved (an enum value is typed by where it appears). `check` returns a *checked program* for the later passes: `checked(Syms, Init, Rules)`, with every name classified (query, function, insertion, action, enum value, constant inlined), every head argument marked as a binding, an equality test or a constant, and every query argument that binds a local marked `bind(V, P)`. Its exact shape is documented at the top of `check.pl`. The interpreter and the IR both start from it.
+In the code, `resolve.pl` does step 1 plus every check that concerns declarations alone, and `check.pl` does steps 2–4 for rules, where name resolution and type inference are interleaved (an enum value is typed by where it appears). `check` returns a *checked program* for the later passes: `checked(Syms, Rules)`, with every name classified (query, function, insertion, action, enum value, constant inlined), every head argument marked as a binding, an equality test or a constant, and every query argument that binds a local marked `bind(V, P)`. Its exact shape is documented at the top of `check.pl`. The interpreter and the IR both start from it.
 
 `ruleboy check` prints errors and warnings sorted by position and exits with status 1 if there is any error. Each error and warning has a golden test in `tests/check/`; the examples must check clean (`tests/check/examples/`).
 
@@ -154,11 +155,11 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 
 ### Layout (`layout.pl`)
 
-- The built-in system types (`pressed`, `released`, `held`, `started`) are added to the symbol table before layout, so they are handled like user types.
+- The built-in input event types (`pressed`, `released`, `held`) and the flags are added to the symbol table before layout, so they are handled like user types.
 - Each type gets `set` or `pool` storage by the spec’s rule. Set storage needs a key covering all fields, all fields being ranges, enums or `bool`, and a domain of at most 1024.
 - Field C types: the smallest of `int8_t`, `uint8_t`, `int16_t`, `uint16_t` that holds the range. Enums, `bool`, `sprite` and `sound` use `uint8_t`.
 - Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 600).
-- Golden test: `coin_grab.rboy` must report 99 bytes, matching the spec.
+- Golden test: `coin_grab.rboy` must report 100 bytes, matching the spec.
 
 `layout.pl` depends on no other compiler module: it works on the resolved fact symbols, whose storage is `set(Domain)` or `pool`. `memory_table/3` gives the rows of the report, system types first and then user types in declaration order.
 
@@ -186,7 +187,7 @@ Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
 - Per-type generated functions: `T_readable(i)`, `T_insert(…)`, `T_remove(i)`, `T_has(…)` for queries, and `T_commit()`. Generating these per type avoids a generic runtime with `void*` records.
 - Arithmetic uses `int32_t` locals. The helpers `rb_add`, `rb_sub` and `rb_mul` wrap `__builtin_*_overflow` and set the error flag. `rb_div` and `rb_rem` return 0 when dividing by zero and set the flag. `rb_sat(v, lo, hi)` saturates a value on insertion.
 - `rb_commit_all()` calls each type’s commit in declaration order. After the last phase, `rb_clear_events()` empties the system event types.
-- `rb_restart()` clears every non-`keep` type, replays `init` (skipping `keep` types), and sets a flag that inserts `started` in the next frame.
+- `run_start()` and `run_restart()` run the built-in phases like any other phase: add the flags, step, commit, clear the flags. `setup()` calls both; `loop()` calls `run_restart()` after a frame in which a rule called `restart`.
 - `#line` directives point C errors back at the `.rboy` line that produced them, which helps when debugging the generator.
 
 ```
@@ -205,7 +206,7 @@ static bool g_draw_4(int32_t X, int32_t Y) {
 
 - **Sprites:** stored in the Arduboy2 `Sprites` format: width, height, then one byte per column per 8-pixel page, least significant bit at the top. All of an animated sprite’s frames go in one array, and `draw` passes the frame index (`frame` / p) mod n to `Sprites::drawSelfMasked`.
 - **Sounds:** an ArduboyTones `uint16_t` array of frequency/duration pairs ending with `TONES_END`, with frequency 0 as a rest.
-- **Maps:** a PROGMEM list of `(type id, x, y)` triples in row-major order, which `rb_load(map)` inserts one by one.
+- **Grids and lists:** a PROGMEM list of `(type id, x, y)` triples (or `(type id, x)`) in row-major order, inserted one by one.
 - **Strings:** PROGMEM, printed with the `F()` macro.
 
 ## Runtime and platform layers
@@ -255,15 +256,15 @@ The interpreter executes the spec’s operational semantics directly. The headle
 ### Interpreter (`interp/interp.pl`)
 
 - It reuses the front end (lexer through `check.pl`, plus `arith.pl`) and `layout.pl`, because layout decides canonical order. It starts from the checked program. It must not use `ir.pl` or `codegen.pl`; independence from the code generator is the point.
-- It follows the spec section by section: frame, visibility, step, commit, restart. Code comments cite spec headings.
+- It follows the spec section by section: power-on, frame, visibility, step, commit, restart. Code comments cite spec headings.
 - **Store:** per type, a map from slot (pool) or value index (set) to fact, each marked live or born. New facts take the lowest free slot, and removed slots are free at once, as the spec requires.
 - **Matching:** enumerate head tuples in canonical order with backtracking. After a removal, re-check readability before each further tuple. Groups use `once/1` over their conjunction; `count` uses `aggregate_all(count, …)`.
 - **Integers:** SWI-Prolog’s `//` truncates toward zero (the default `integer_rounding_function`), and `rem` takes the sign of the dividend, matching C. Emulate 32-bit wrap with ((v + 2³¹) mod 2³²) − 2³¹ and set the error flag when it changes the value. Saturate on insertion.
-- **PRNG:** the same xorshift16 as the runtime, with its state threaded through the run.
+- **PRNG:** the same xorshift16 as the runtime, with its state threaded through the run. `random(lo, hi)` evaluates lo and hi, advances the generator, then returns `rb_add(lo, rb_rem(x, rb_add(rb_sub(hi, lo), 1)))`, so every flag those helpers set is part of the result. `every(n)` is `rb_rem(frame, n) == 0`.
 
 ### Dump format
 
-One block per step, written after its commit:
+One block per step (every phase run, including `start` and `restart`), written after the phase has run: its step, its commit, and the clearing of its flags.
 
 ```
 step 12 frame 3 phase collide
@@ -277,10 +278,10 @@ error saturate score n
 ```
 
 - Order: rules fired, then actions, both in execution order; then facts by type (system types first, then declaration order) and in canonical order within each type; then errors in the order they happened.
-- `step` counts steps from 0 across the whole run and `frame` counts frames from 0; neither wraps or resets on restart.
+- `step` counts steps from 0 across the whole run. `frame` is the frame count when the phase runs, without wrapping: power-on `start` and `restart` show 0, and a `restart` after frame f shows f + 1.
 - `fire` gives the rule name (`phase:line` when unnamed).
 - `action` gives the action name and its evaluated arguments, with values printed as for facts. `draw` prints the sprite, the animation frame index (0 for a sprite with one frame), then x and y. `text` prints x, y and the text as it is, to the end of the line.
-- `fact` lines list every fact visible after the commit. Values are integers, `true`/`false`, or enum, sprite and sound names.
+- `fact` lines list every fact in the store once the phase has run, so a phase's flags never appear; input events appear until the last phase of their frame. Values are integers, `true`/`false`, or enum, sprite and sound names.
 - `error` lines: `pool_full T` and `key_conflict T` for dropped insertions, `div_zero`, `overflow`, and `saturate T field` for a value saturated on insertion. Saturation does not set the error flag; it is listed so that both producers must agree on it.
 - Names are printed as names, not ids.
 
@@ -304,7 +305,7 @@ Each line after the header is one frame and lists the buttons held (`L R U D A B
 | Unit | each compiler module (plunit) | `tests/unit/` |
 | Parse golden | AST or syntax error for each input | `tests/parse/` |
 | Check golden | exact message text, line and column | `tests/check/` |
-| Layout and cost | example memory (99 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
+| Layout and cost | example memory (100 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
 | Semantic corners | small programs whose expected dumps were checked by hand against the spec | `tests/diff/corners/` |
 | Differential | interpreter vs headless C, 20 random scripts × 600 frames per program | `tests/diff/`, `examples/` |
 | Device smoke | `arduino-cli compile` succeeds; flash and RAM within limits; manual run in Ardens | CI plus manual |
@@ -316,7 +317,7 @@ The semantic corner tests should cover at least:
 - the key check at commit, and a full pool
 - slot reuse after removal
 - saturation, division by zero and overflow
-- restart with `keep`
+- `start` and `restart`, flags, and `-all{…}` with a grid in the same step
 - the animation frame index
 - guard groups with joins, `not` and `count`
 - two rules competing to remove the same fact
@@ -380,7 +381,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
 - [x] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
   - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
 - [x] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
-  - Done when: the example reports 99 bytes (124 before user events were removed), the spec’s `input:1` rule costs 9 and `move_left` costs 8.
+  - Done when: the example reports 100 bytes (124 with the original event model), the spec’s `input:1` rule costs 9 and `move_left` costs 8.
 - [ ] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
   - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.
 - [ ] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.

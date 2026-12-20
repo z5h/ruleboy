@@ -9,7 +9,7 @@ Ruleboy is a small rule language for simple Arduboy games. A game’s state is a
 ```
 state player(x: 0..15, y: 0..6) key().
 
-phase input:
+input:
   pressed(left), -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
 ```
 
@@ -26,22 +26,22 @@ Read aloud: when left is pressed and there is no wall to the left, replace the p
 
 **Relation to CHR.** Ruleboy keeps CHR’s multi-headed rules and committed-choice matching, written in a single rule form in which `-` marks the heads a rule removes. It changes the execution model: each phase is one step over the facts present when the phase starts, and facts added in a phase become visible only in the next phase. CHR instead runs rules to a fixpoint. The change guarantees termination, gives `not` and `count` a deterministic meaning, and removes the need for a propagation history. The model is closer to Dedalus and Ceptre than to CHR.
 
-**Terms.** A *fact* is an instance of a *fact type* (CHR: a constraint). The *store* is the multiset of live facts. A *state* fact persists until a rule removes it. An *event* is a built-in fact the system adds at the start of each frame (the buttons and `started`, Built-ins). Rules may consume events but never add them, and every event left at the end of the frame is cleared.
+**Terms.** A *fact* is an instance of a *fact type* (CHR: a constraint). The *store* is the multiset of live facts. A fact persists until a rule removes it. An *event* is a fact the system adds: the input events at the start of each frame, and a phase’s *flags* when the phase starts. Rules may consume events but never add them, and the system clears them again: input events at the end of the frame, flags at the end of their phase.
 
 ## Lexical structure
 
 Source files are UTF-8 with the extension `.rboy`. Identifiers and keywords are ASCII.
 
 - **Comments** run from `#` to the end of the line.
-- **Names** start with a lowercase letter: `[a-z][A-Za-z0-9_]*`. They name fact types, fields, enums and enum values, constants, sprites, sounds, maps, phases, rules and built-ins.
+- **Names** start with a lowercase letter: `[a-z][A-Za-z0-9_]*`. They name fact types, flags, fields, enums and enum values, constants, sprites, sounds, phases, rules and built-ins.
 - **Variables** start with an uppercase letter: `[A-Z][A-Za-z0-9_]*`. A lone `_` is the anonymous variable; each `_` is distinct.
 - **Integers:** decimal `42`, hexadecimal `0x2A`, binary `0b101010`. There are no negative literals; `-` is an operator.
-- **Characters:** one character in single quotes, `'#'`, used only in map legends.
-- **Strings:** `"..."`, used only in sprite and map rows and as the text argument of `text`.
+- **Characters:** one character in single quotes, `'#'`, used only in grid and list legends.
+- **Strings:** `"..."`, used only in sprite, grid and list rows and as the text argument of `text`.
 - **Escapes.** Characters and strings use SWI-Prolog’s quoted-text escapes: `\n \t \\ \' \"`, `\xHH\`, octal `\NNN\`, `\uXXXX` and the rest of SWI-Prolog’s list. A quote can also be doubled: `''''` and `'\''` are both the quote character, and `"say ""hi"""` contains quotes. Quoted text must end on the line where it starts, so a backslash before a line break is not allowed.
-- **Keywords** (reserved): `art bool cap const count enum false fps i8 i16 init keep key map not or phase phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
+- **Keywords** (reserved): `all art bool cap const count enum false fps grid i8 i16 key list not or phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
 - **Operators and punctuation:** `=> | @ -> .. , . : = ( ) { } [ ] + - * / % == != < <= > >=`. A `-` directly before a head marks that head as removed; elsewhere `-` is subtraction or negation.
-- Every declaration, rule and initial fact ends with `.`.
+- Every declaration, rule and flag list ends with `.`.
 
 ## Types, values and expressions
 
@@ -81,7 +81,7 @@ Which facts are readable is defined under Operational semantics.
 
 ## Declarations
 
-Declarations may appear in any order. Apart from enum values and the frames of an animated sprite, every name is unique across fact types, enums, constants, sprites, sounds, maps, phases and rules.
+Declarations may appear in any order. Apart from enum values and the frames of an animated sprite, every name is unique across fact types (flags included), enums, constants, sprites, sounds, phases and rules.
 
 **Constants.** `const tile = 8.` The value is a constant integer expression and is inlined.
 
@@ -90,14 +90,13 @@ Declarations may appear in any order. Apart from enum values and the frames of a
 **Fact types.**
 
 ```
-state name(field: type, …) [cap N] [key(field, …)] [keep].
+state name(field: type, …) [cap N] [key(field, …)].
 ```
 
 - A type with no fields omits the parentheses: `state got_coin key().`
-- Every declared type is a state type. The only events are the built-in ones (Built-ins). A one-time signal, such as “a coin was collected”, is a state fact that a later phase removes: `-got_coin => sound(blip).`
+- Declared types are state types; the only events are the input events and flags (Built-ins). A one-time signal, such as “a coin was collected”, is a state fact that a later phase removes: `-got_coin => sound(blip).`
 - `cap N` (1 ≤ N ≤ 255) is the maximum number of live facts of the type. It is required unless implied: `key()` implies 1, and set storage (Compilation) implies the domain size.
 - `key(f1, …)` allows at most one live fact per combination of those field values. `key()` allows at most one fact of the type (a singleton). An insertion that would break the key is dropped at commit.
-- `keep` means facts of this type survive `restart`. Use it for progress and powerups that carry over to the next game (Operational semantics, Restart).
 
 **Sprites.**
 
@@ -124,68 +123,29 @@ sprite bat_pic = art      # frame 2
 
 **Frame rate.** `fps 30.` Range 1…60; the default is 60.
 
-**Phases.** `phases input, move, collide, draw.` declares the phases run each frame, in order (1 to 16). Exactly one `phases` declaration is required. Rules attach to a phase through `phase name:` blocks (Rules).
-
-**Maps.**
-
-```
-map level1 { '#' -> wall, 'c' -> coin, '@' -> player }
-  "#########"
-  "#@..c...#"
-  "#########".
-```
-
-- A map is level data. It places nothing until `load(level1)` runs, either in `init` or in a rule body.
-- Loading places one fact per legend character at (column, row), counting from (0, 0) at the top left, in row-major order. Each legend type must have exactly two integer or range fields, taken as (x, y). Characters not in the legend place nothing.
-- Loaded facts are ordinary insertions: they obey `cap` and `key`, and become visible in the next step.
-
-**Initial facts.**
-
-```
-init:
-  best_level(1).
-  level(1).
-  game(choosing).
-```
-
-- An `init:` block lists state facts with constant arguments, and may contain `load(map).` entries. Several blocks are combined in source order.
-- `init` runs at power-on and again after every `restart`. On a restart, facts of `keep` types are not inserted again, so a kept value always wins over its initial value.
-- Events in `init`, and initial facts that exceed a `cap` or break a `key`, are compile errors.
-
-**Starting from earlier play.** `init` itself takes no parameters. A game that starts from earlier progress keeps that progress in `keep` facts and reads them with ordinary rules, triggered by the `started` event or by a menu mode. A level selector that offers every level reached so far:
-
-```
-state best_level(n: u8) key() keep.
-state level(n: u8) key().
-state game(m: mode) key().
-
-phase menu:
-  game(choosing), pressed(up), -level(L), best_level(B) => L < B | level(L + 1).
-  game(choosing), pressed(down), -level(L) => L > 1 | level(L - 1).
-  pressed(a), -game(choosing), level(1) => game(playing), load(level1).
-  pressed(a), -game(choosing), level(2) => game(playing), load(level2).
-
-phase progress:
-  level(L), -best_level(B) => L > B | best_level(L).
-```
-
-Powerups that survive a restart are the same pattern: declare them `keep`.
+**Phases.** `phases input, move, collide, draw.` declares the phases run each frame, in order (1 to 16). Exactly one `phases` declaration is required. Two more phases are built in and are not listed: `start` runs once at power-on, and `restart` runs right after it and again whenever a rule calls `restart` (Operational semantics). Rules attach to a phase through phase blocks (Rules).
 
 ## Rules
 
 A rule says: when these facts are present and the guard holds, remove the facts marked `-`, add new facts and perform actions.
 
 ```
-phase input:
+input:
   move_left @ pressed(left), -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
 ```
+
+**Phase blocks.** A phase block is the phase name and `:`, followed by its rules. It ends at the next phase block or declaration.
+
+- Every rule belongs to the phase of its block. A phase may have several blocks; their rules are concatenated in source order.
+- The name may be followed by *flags*: a comma-separated list of names ending with `.`, as in `start: first.` Each flag is a fact with no fields that the system adds when the phase starts, so the phase’s rules see it at once.
+- A rule consumes a flag with `-flag`. Since each flag is there once, this is how a rule runs once per phase, and how the first of several rules wins. Flags left at the end of the phase are cleared.
+- Naming a flag in a header declares it; the same flag may appear in several headers. Like the button events, flags are events: a rule cannot insert them.
 
 **Form.** `H1, …, Hn => G | B.`
 
 - A head written `-f(…)` is removed when the rule fires; any other head is only matched. CHR’s three forms are special cases: every head marked (simplification), some marked (simpagation), none marked (propagation).
 - `G |` may be omitted; the guard is then `true`.
 - `name @` is optional and names the rule in traces and diagnostics. The default name is `phase:line`.
-- Every rule belongs to the phase of the enclosing `phase name:` block. A phase may have several blocks; their rules are concatenated in source order.
 
 **Heads.**
 
@@ -195,21 +155,37 @@ phase input:
 - The first occurrence of a variable binds it; each later occurrence in the heads requires equality.
 - Different heads match different facts.
 - Heads match state facts and events alike.
+- **Clearing.** The head `-all{t1, …, tk}` removes every readable fact of the listed types when the rule fires. It always matches, once, even when there is nothing to remove, and binds no variables. A type it lists may not appear in another head of the same rule.
 
 **Guard.** A comma-separated group of conditions, all of which must hold. Conditions may use variables bound by the heads, `frame`, `every`, `random` and queries. A query may bind local variables for the conditions after it (Types, Queries).
 
-**Body.** Either `true` or a comma-separated list of items, executed left to right:
+**Body.** Either `true`, nothing (`=> .`), or a comma-separated list of items, executed left to right:
 
 - An insertion `f(e1, …, en)` with expressions over head-bound variables. The new fact becomes readable in the next phase.
-- An action, such as `draw(hero_pic, X * tile, Y * tile)` or `load(level2)` (Built-ins). Actions take effect immediately, except `restart`, which takes effect at the end of the frame.
+- A grid or list (below), which inserts many facts at once.
+- An action, such as `draw(hero_pic, X * tile, Y * tile)` (Built-ins). Actions take effect immediately, except `restart`, which takes effect at the end of the frame.
 
-Every variable used in the body must be bound by a head.
+Every variable used in the body must be bound by a head. A rule body may not insert an event.
 
-**State-growth restriction.** A rule that removes nothing may insert facts only if at least one of its heads is an event.
+**Grids and lists** write level data as text.
 
-- Reason: such a rule whose heads are all state facts matches again every frame, so it would insert a new fact every frame. An event lasts only one frame, so a rule with an event head fires at most once per match and frame.
-- Rules that remove nothing may always perform actions, which is how drawing works.
-- A rule body may not insert an event.
+```
+grid { '#' -> wall, 'c' -> coin, '@' -> player }
+  "#########"
+  "#@..c...#"
+  "#########"
+```
+
+- A grid inserts one fact per legend character at (column, row), counting from (0, 0) at the top left, in row-major order. Each legend type must have exactly two integer or range fields, taken as (x, y).
+- `list { 'c' -> coin_at } "..c..c"` is the one-row form. It inserts one fact per legend character at its column x, and each legend type must have exactly one integer or range field.
+- Characters not in the legend place nothing.
+- These are ordinary insertions: they obey `cap` and `key`, and become visible in the next step.
+- To replace a level, clear the old one and insert the new one in the same rule or phase: `-all{wall, coin, player} => grid { … } ….` The new facts are not readable until the next step, so the clearing never removes them.
+
+**State-growth restriction.** A rule that matches no event and removes no matched fact may insert only facts of the types it clears with `-all{…}`. Rules in `start` and `restart` are exempt, because those phases run once.
+
+- Reason: such a rule matches again every frame, so it would insert new facts every frame. An event is there for one frame (a flag for one phase), so a rule with an event head fires at most once per match. Clearing a type and refilling it keeps its size bounded.
+- Any rule may perform actions, which is how drawing works.
 
 **Conditional drawing.** Actions obey guards like everything else, so what is drawn can depend on any condition. For an either/or picture, give the two rules opposite guards: sprites are drawn with transparent unlit pixels, so drawing both would overlay them.
 
@@ -227,35 +203,38 @@ The “else” case needs the negated group. With `ghost` as a head, the guard c
 - Use a **head** to use the matched fact’s values in the body, to remove it with `-`, or to act once per match. With two ghosts near, `player(X, Y), ghost(GX, GY) => …` fires twice.
 - Use a **query** to ask whether or how many: it fires the rule at most once.
 
+**Why phases?** Phases add no power: with flags, a single phase could run any sequence of steps as a state machine of flag facts. They exist because every game frame has the same shape (read the buttons, update, draw, show), and the phase list states that shape once. Every frame runs every phase exactly once, the screen is shown after the last, and the compiler can bound the work in a frame. Use phases for the shape of a frame, and ordinary facts such as `game(playing)` for game modes.
+
 ## Operational semantics
 
-Each frame runs the phases in order, and each phase is a single step. Removals take effect at once; insertions become readable only in the next step.
+Each frame runs the phases in order, and each phase is a single step. `start` and `restart` are single steps too, run outside frames. Removals take effect at once; insertions become readable only in the next step.
+
+**Running a phase** means: add its flags, run one step, commit the step, then clear the phase’s remaining flags.
+
+### Power-on
+
+1. Run `start`, then `restart`.
+2. Run frames, from frame 0.
 
 ### Frame
 
 1. Wait for the next frame tick, as set by `fps`.
-2. Insert the input events: `pressed(b)` for each button that went down since the last frame, `released(b)` for each that went up, and `held(b)` for each button that is down now. In frame 0 and in the first frame after a restart, also insert `started`.
+2. Insert the input events: `pressed(b)` for each button that went down since the last frame, `released(b)` for each that went up, and `held(b)` for each button that is down now.
 3. Clear the screen buffer.
-4. For each phase p1 … pn in order: run one step, then commit it.
-5. Clear every remaining event.
+4. Run each phase p1 … pn in order.
+5. Clear every remaining input event.
 6. Send the screen buffer to the display and increment `frame`.
-7. If any rule called `restart` during the frame, restart now (below).
-
-### Visibility
-
-- A fact inserted by a rule is visible from the step after the one that inserted it until it is removed. Initial facts are visible from the first step of frame 0.
-- Events are visible from the first step of their frame until they are removed or the frame ends. An event that no rule removes is seen by every phase of its frame; one that a rule removes is gone for the rest of the frame.
-- After the last phase’s commit, every remaining event is cleared.
+7. If any rule called `restart` during the frame, run `restart`.
 
 ### Restart
 
-A restart clears the game but keeps what is marked `keep`:
+`restart` is an ordinary phase that the `restart` action triggers. Nothing else is removed: a fact lasts until a rule removes it, so the `restart` rules decide what a new game resets, and everything else, such as a best score, carries over. `frame` and the random generator are not reset.
 
-1. Remove every fact whose type is not `keep`. (Events are already gone: they were cleared at the end of the frame.)
-2. Run `init` in source order. Facts of `keep` types are skipped; `load` entries and all other facts are inserted under the usual `cap` and `key` rules.
-3. The next frame inserts `started` along with the input events.
+### Visibility
 
-`frame` and the random generator are not reset.
+- A fact inserted by a rule is visible from the step after the one that inserted it until it is removed.
+- Input events are visible from the first step of their frame until they are removed or the frame ends. An input event that no rule removes is seen by every phase of its frame.
+- Flags are visible only in the step of their phase.
 
 ### Step
 
@@ -263,12 +242,12 @@ Let S be the facts visible when the step starts. During the step, the *readable*
 
 1. Take the phase’s rules in source order.
 2. For each rule, enumerate head tuples in canonical order (below). A tuple fires if every head matches a readable fact, the heads’ facts are distinct, and the guard is true.
-3. When a tuple fires, its removed-head facts are removed at once. Its body items then execute left to right: insertions create new facts that are not readable during this step, and actions take effect immediately.
+3. When a tuple fires, its removed-head facts, and the facts its `-all{…}` heads clear, are removed at once. Its body items then execute left to right: insertions create new facts that are not readable during this step, and actions take effect immediately.
 4. Tuples that include a fact removed earlier in the step are skipped.
 
-**Commit.** New facts become visible, in canonical order. A new fact is dropped, and the error flag set, if its key is already held by a visible fact or by an earlier new fact. After the last phase’s commit, all events are cleared.
+**Commit.** New facts become visible, in canonical order. A new fact is dropped, and the error flag set, if its key is already held by a visible fact or by an earlier new fact.
 
-**Canonical order.** Tuples are ordered lexicographically by the heads as written, left to right.
+**Canonical order.** Tuples are ordered lexicographically by the heads as written, left to right. An `-all{…}` head contributes nothing to the order: it matches exactly once.
 
 - Each pool-stored type is enumerated in ascending slot order. A new fact takes the lowest free slot at the moment it is inserted, and a removed fact’s slot is free immediately.
 - Each set-stored type is enumerated in ascending order of its field values, with the first field most significant. Which types are set-stored is defined under Compilation.
@@ -276,6 +255,8 @@ Let S be the facts visible when the step starts. During the step, the *readable*
 Canonical order is part of the semantics so that the device and the desktop runner always agree.
 
 **Insertion into a full pool** drops the new fact and sets the error flag.
+
+**Evaluation order.** Expressions are evaluated left to right. A query’s argument expressions are evaluated once, before it looks at any fact, so `coin(random(0, 15), Y)` draws one number.
 
 ### Properties
 
@@ -293,14 +274,15 @@ Canonical order is part of the semantics so that the device and the desktop runn
 
 ## Built-ins
 
-**System events.** These are the only events. The system adds them at the start of each frame; rules can match and remove them but not insert them. The button events have key(b), hence cap 6, and `started` has cap 1.
+**Events.** The input events below and the flags of phase headers are the only events. Rules can match and remove events but not insert them. The input events have key(b), hence cap 6.
 
 | Event | Present when |
 | --- | --- |
 | `pressed(b: button)` | button b went down since the previous frame |
 | `released(b: button)` | button b went up since the previous frame |
 | `held(b: button)` | button b is down now; produced every frame |
-| `started` | frame 0, and the first frame after each `restart` |
+
+**Phases.** `start` (once, at power-on) and `restart` (after `start`, and after a frame in which a rule called `restart`).
 
 **Values**
 
@@ -333,8 +315,7 @@ The random generator is seeded from hardware noise on the device, and from a cho
 | `text(x, y, "…")` | text in the 6×8 built-in font |
 | `number(x, y, e)` | the decimal value of e |
 | `sound(s)` | start sound s, replacing any sound already playing |
-| `load(m)` | insert the facts of map m |
-| `restart` | restart at the end of this frame |
+| `restart` | run the `restart` phase at the end of this frame |
 
 The screen is cleared at the start of each frame, so every visible object is drawn each frame, usually by rules in the last phase that remove nothing. Later drawing covers earlier drawing.
 
@@ -348,23 +329,23 @@ The compiler rejects a program with any error below. Each message gives the file
 - An enum value that does not belong to the expected enum, or whose expected type is unknown.
 - A variable in a guard or body that no head binds, outside a query. A local variable bound anywhere but as a bare query argument, or used outside its scope (Types, Queries).
 - A rule with no heads.
-- A rule outside a `phase` block, or a `phase` block naming an undeclared phase.
-- A rule that removes nothing, inserts a fact and has no event head.
+- A rule outside a phase block, or a phase block naming a phase that is neither declared nor `start` or `restart`; `start` or `restart` in the `phases` list.
+- A rule outside `start` and `restart` that matches no event, removes no matched fact, and inserts a type it does not clear with `-all{…}` (State-growth restriction).
+- An `-all{…}` head listing something other than a fact type, or a type that another head of the same rule also matches.
 - A state type without `cap` that has neither `key()` nor set storage.
-- In `init`: an event, a non-constant argument, or a fact that exceeds a `cap` or breaks a `key`. Facts placed by a `load` in `init` count too, since map contents are known when compiling.
-- A map legend type without exactly two integer or range fields, or a map cell outside a range field.
+- In a grid or list: a legend type without exactly two (grid) or one (list) integer or range fields; a legend character listed twice; a cell outside a range field; more facts of one type than its `cap`, or two facts with the same key. A list with more than one row.
 - Sprite rows of unequal length; a sprite larger than 128×64; animation frames of different sizes; a sprite row character other than `#`, `.` or space.
-- A name declared twice, except consecutive frames of one sprite. Built-in names (the system events, `button` and its values, `frame`, `width`, `height`, the functions and the actions) cannot be declared.
-- A string anywhere except in sprite and map rows or as the text of `text`.
-- A rule body that inserts an event (`pressed`, `released`, `held`, `started`).
+- A name declared twice, except consecutive frames of one sprite. Built-in names (the input events, `button` and its values, the phases `start` and `restart`, `frame`, `width`, `height`, the functions and the actions) cannot be declared.
+- A string anywhere except in sprite, grid and list rows or as the text of `text`.
+- A rule body that inserts an event (an input event or a flag).
 - Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase named twice; `cap` outside 1…255; a `key` naming a field the type does not have; an enum with more than 256 values; a range bound outside i16, or a range whose low bound is above its high bound; a sound frequency or duration outside 0…65535.
 - Store memory above the budget. The message lists the bytes used by each type.
 - A frame whose worst-case matching cost exceeds the limit. The message lists the cost of each rule (Compilation). Until the limit is calibrated on hardware there is no default; it is enforced only when given with `--cost-limit`.
 
 **Warnings**
 
-- A fact type that rules match but nothing ever inserts (not `init`, not a map, not a rule, not the system).
-- A fact type that is inserted but never matched or queried.
+- A fact type that rules match but nothing ever inserts (no rule, grid or list).
+- A fact type or flag that is inserted but never matched or queried.
 - Two rules in one phase that can remove the same fact with different patterns. The warning names the earlier rule, which wins. Rules that remove it with the same pattern (equal up to renaming variables, like the four movement rules in the complete example) are the deliberate “first rule wins” idiom and get no warning.
 - A query-local variable used only once. It is probably a misspelled head variable; if not, write `_`.
 - A guard that is always false, or constant arithmetic that overflows.
@@ -409,6 +390,7 @@ For head i in written order:
 
 - s\_i is the number of candidates scanned: 1 for a set-stored head with all fields fixed by constants or earlier heads, and otherwise the head’s capacity (or, for a set-stored head, the size of its unfixed domain).
 - m\_i is the maximum number of matches: 1 if the head’s key fields are all fixed, otherwise s\_i.
+- An `-all{…}` head is a level with s\_i the sum of its types’ capacities (the clearing scan) and m\_i = 1.
 - Guard queries count as further levels after the heads, in written order, costed the same way. A group stops at its first solution, so this is an upper bound.
 
 The worst-case number of checks for a rule with n levels (heads plus guard queries) is:
@@ -417,17 +399,23 @@ The worst-case number of checks for a rule with n levels (heads plus guard queri
 \mathrm{cost}(r) = \sum_{i=1}^{n} s_i \prod_{j<i} m_j
 ```
 
-For the rule above, cost = 1 + 6 + 1 + 1 = 9. The compiler reports the cost of every rule and of every frame, and stops with an error when a frame exceeds the limit, which is set by a compiler flag. The number of heads affects only this cost, so there is no fixed head limit.
+For the rule above, cost = 1 + 6 + 1 + 1 = 9. The compiler reports the cost of every rule and of every frame, and stops with an error when a frame exceeds the limit, which is set by a compiler flag. `start` and `restart` run between frames; their costs are reported separately and not counted in the frame. The number of heads affects only this cost, so there is no fixed head limit.
 
-**Commit.** For each type: apply the key check to born facts in canonical order and turn the born facts that pass into live ones. After the last phase, clear the event types.
+**Commit.** For each type: apply the key check to born facts in canonical order and turn the born facts that pass into live ones. After a phase with flags, clear its flags; after the last phase, clear the input events.
 
 **Main loop.**
 
 ```
+void setup() {
+  // ... Arduboy setup ...
+  run_start();                  // add flags, step, commit, clear flags
+  run_restart();
+}
+
 void loop() {
   if (!arduboy.nextFrame()) return;
   arduboy.pollButtons();
-  insert_input_events();        // plus started after power-on or restart
+  insert_input_events();
   arduboy.clear();
   step_input();   commit();
   step_ghosts();  commit();     // one call pair per declared phase
@@ -435,7 +423,7 @@ void loop() {
   step_draw();    commit();
   clear_events();
   arduboy.display();
-  if (restart_requested) restart();
+  if (restart_requested) run_restart();
 }
 ```
 
@@ -445,15 +433,15 @@ void loop() {
 - Set type: 2 × ⌈domain / 8⌉ bytes.
 - The store must fit a configurable budget, set by a compiler flag; the default is 600 bytes.
 
-Sprites, maps and sounds live in flash and use no store RAM. For the complete example below, the store needs 99 bytes:
+Sprites, sounds, grids and lists live in flash and use no store RAM. For the complete example below, the store needs 100 bytes:
 
 | Type | Layout | Bytes |
 | --- | --- | --- |
-| `pressed`, `released`, `held`, `started` | pool, cap 6, 6, 6, 1 | 25 |
+| `pressed`, `released`, `held` | pool, cap 6 each | 24 |
 | `wall(0..15, 0..6)` | set, domain 112 | 28 |
 | `coin(0..15, 0..6)` | set, domain 112 | 28 |
 | `score`, `best`, `game` | pool, cap 1 each | 6 |
-| `got_coin`, `caught` | set, domain 1 each | 4 |
+| `got_coin`, `caught`, `first` | set, domain 1 each | 6 |
 | `ghost` | pool, cap 2 | 5 |
 | `player` | pool, cap 1 | 3 |
 
@@ -466,12 +454,12 @@ Terminals `name`, `var`, `int`, `char` and `string` are defined under Lexical st
 ```
 program     = { item } ;
 item        = const_decl | enum_decl | fact_decl | sprite_decl | sound_decl
-            | map_decl | fps_decl | phases_decl | init_block | phase_block ;
+            | fps_decl | phases_decl | phase_block ;
 
 const_decl  = "const" name "=" expr "." ;
 enum_decl   = "enum" name "=" name { "|" name } "." ;
 fact_decl   = "state" name [ "(" field { "," field } ")" ]
-              { "cap" int | "key" "(" [ name { "," name } ] ")" | "keep" } "." ;
+              { "cap" int | "key" "(" [ name { "," name } ] ")" } "." ;
 field       = name ":" type ;
 type        = "i8" | "u8" | "i16" | "u16" | "bool" | "sprite" | "sound"
             | bound ".." bound
@@ -480,23 +468,24 @@ bound       = [ "-" ] ( int | name ) ;                (* name: a constant *)
 sprite_decl = "sprite" name "=" "art" string { string } "." ;
 sound_decl  = "sound" name "=" "[" note { "," note } "]" "." ;
 note        = int ":" int ;                           (* Hz : ms *)
-map_decl    = "map" name "{" legend { "," legend } "}" string { string } "." ;
-legend      = char "->" name ;
 fps_decl    = "fps" int "." ;
 phases_decl = "phases" name { "," name } "." ;
 
-init_block  = "init" ":" { fact_term "." } ;          (* load(m) is written here too *)
-fact_term   = name [ "(" expr { "," expr } ")" ] ;
-
-phase_block = "phase" name ":" { rule } ;
+phase_block = name ":" [ name { "," name } "." ] { rule } ;   (* flags *)
 rule        = [ name "@" ] head { "," head } "=>" [ group "|" ] body "." ;
-head        = [ "-" ] pattern ;                       (* "-" = removed *)
+head        = "-" "all" "{" name { "," name } "}"     (* clear these types *)
+            | [ "-" ] pattern ;                       (* "-" = removed *)
 pattern     = name [ "(" harg { "," harg } ")" ] ;
 harg        = var | "_" | [ "-" ] int | "true" | "false" | name ;
-body        = "true" | item_call { "," item_call } ;
+body        = "true" | [ body_item { "," body_item } ] ;
+body_item   = item_call | grid | list ;
 item_call   = ( name | "sound" ) [ "(" arg { "," arg } ")" ] ;
                                                       (* insertion or action; "sound" = the sound action *)
 arg         = expr | string ;                         (* string: text only *)
+grid        = "grid" legends string { string } ;
+list        = "list" legends string ;
+legends     = "{" legend { "," legend } "}" ;
+legend      = char "->" name ;
 
 group       = expr { "," expr } ;                     (* "," = and; scopes locals *)
 expr        = not_expr { "or" not_expr } ;
@@ -512,7 +501,7 @@ primary     = int | "true" | "false" | var | name
 qarg        = expr | "_" ;
 ```
 
-The parser finds the guard by looking for a top-level `|` after `=>`. Expressions never contain `|` (they use `or`), so this is unambiguous. Parentheses around a single condition are ordinary grouping; parentheses around a comma list form a group, whose `,` binds more loosely than `or`.
+A phase block’s flag list is told apart from its first rule by the absence of `=>` before the `.`. The parser finds the guard by looking for a top-level `|` after `=>`. Expressions never contain `|` (they use `or`), so this is unambiguous. Parentheses around a single condition are ordinary grouping; parentheses around a comma list form a group, whose `,` binds more loosely than `or`.
 
 ## Complete example
 
@@ -531,7 +520,7 @@ state ghost(x: 0..15, y: 0..6) cap 2.
 state wall(x: 0..15, y: 0..6) key(x, y).
 state coin(x: 0..15, y: 0..6) key(x, y).
 state score(n: u8) key().
-state best(n: u8) key() keep.
+state best(n: u8) key().
 state game(m: mode) key().
 state got_coin key().
 state caught key().
@@ -581,24 +570,24 @@ sprite coin_pic = art
 sound blip = [1200:40, 1800:60].
 sound boom = [300:120, 0:40, 150:200].
 
-map maze { '#' -> wall, 'c' -> coin, '@' -> player, 'g' -> ghost }
-  "################"
-  "#@.....c.......#"
-  "#.###.####.###.#"
-  "#c#.........#c.#"
-  "#.#.##g###..#..#"
-  "#.c.######.c...#"
-  "################".
-
 phases input, ghosts, collide, draw.
 
-init:
-  best(0).            # keep: inserted at power-on only
-  score(0).
-  game(playing).
-  load(maze).
+start: first.
+  -first => best(0).
 
-phase input:
+restart:
+  -all{score, game, wall, coin, player, ghost} =>
+    score(0), game(playing),
+    grid { '#' -> wall, 'c' -> coin, '@' -> player, 'g' -> ghost }
+      "################"
+      "#@.....c.......#"
+      "#.###.####.###.#"
+      "#c#.........#c.#"
+      "#.#.##g###..#..#"
+      "#.c.######.c...#"
+      "################".
+
+input:
   # One tile per press, unless a wall is in the way.
   game(playing), pressed(left),  -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
   game(playing), pressed(right), -player(X, Y) => not wall(X + 1, Y) | player(X + 1, Y).
@@ -607,7 +596,7 @@ phase input:
   # When the game is over, A records the best score and starts again.
   game(M), pressed(a), score(N), -best(B) => M != playing | best(max(B, N)), restart.
 
-phase ghosts:
+ghosts:
   # Twice a second, each ghost steps toward the player.
   # The first rule that fits removes the old ghost, so each ghost moves once.
   game(playing), player(PX, _), -ghost(X, Y) => every(15), PX < X, not wall(X - 1, Y) | ghost(X - 1, Y).
@@ -615,12 +604,12 @@ phase ghosts:
   game(playing), player(_, PY), -ghost(X, Y) => every(15), PY < Y, not wall(X, Y - 1) | ghost(X, Y - 1).
   game(playing), player(_, PY), -ghost(X, Y) => every(15), PY > Y, not wall(X, Y + 1) | ghost(X, Y + 1).
 
-phase collide:
+collide:
   player(X, Y), -coin(X, Y), -score(N) => score(N + 1), got_coin.
   player(X, Y), ghost(X, Y), -game(playing) => game(lost), caught.
   -game(playing) => not coin(_, _) | game(won).
 
-phase draw:
+draw:
   wall(X, Y)   => fill(X * tile, Y * tile, tile, tile).
   coin(X, Y)   => draw(coin_pic, X * tile + 2, Y * tile + 2).
   ghost(X, Y)  => draw(ghost_pic, X * tile, Y * tile).
@@ -645,16 +634,16 @@ Points this example shows:
 - **Signals for effects:** `collide` adds `got_coin`, and `draw` removes it as it plays the sound, so the sound plays once.
 - **Conditional drawing:** the two hero rules have opposite guards, so exactly one picture is drawn.
 - **Animation:** `ghost_pic` is declared twice, so at 30 fps each of its two frames shows for 15 frames.
-- **Restart with `keep`:** `best` survives `restart`, and its initial `best(0)` is inserted only at power-on.
+- **Start and restart:** `start` sets `best` once, through its flag `first`. `restart` runs after `start` and after every game: it clears and refills the level, the score and the mode. Nothing removes `best`, so it carries over.
 
 ## Open questions
 
-- [ ] **Saved data (to do).** Extend `keep` so marked facts also survive power-off by storing them in EEPROM.
+- [ ] **Saved data (to do).** Let chosen fact types survive power-off by storing them in EEPROM.
 
 * **Budgets.** The default store budget (600 bytes) and the frame matching-cost limit need calibrating on hardware, by measuring cycles per tuple check and flash per rule.
 * **Head reordering.** The compiler could reorder heads to lower the cost, but that changes canonical order. It is safe only for rules that remove nothing and perform no actions.
 * **Animation speed.** Every animation cycles in about a second. Some sprites may need their own speed, for example an `every N` option on the first frame.
 * **Saturation or wrap-around.** Stores saturate; screen-wrapping games would want wrap-around. Possibly a per-field option.
 * **Key conflicts.** Dropping the new fact is safe but silent on the device. Replacing the old fact is the alternative.
-* **Arduboy FX.** The external flash could hold large maps and sprite sheets.
+* **Arduboy FX.** The external flash could hold large grids and sprite sheets.
 * **Queries in rule bodies (M3).** The cost formula counts guard queries only. A query inside a body expression, such as `number(0, 0, count(coin(_, _)))`, also scans facts but is not counted. Should body queries be further levels, or be costed once per firing?

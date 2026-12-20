@@ -1,7 +1,7 @@
 const(p, bin(-, bin(+, neg(int(1)), bin(*, int(2), int(3))), bin('%', bin(/, int(4), int(5)), int(6))))
 const(q, neg(neg(int(1))))
 const(r, bin(*, bin(+, int(1), int(2)), int(3)))
-phase_block(t):
+phase_block(t, []):
   rule(none, t, [head(false, f, [var('A'), var('B'), var('C')])], [not(bin(==, var('A'), int(1))), bin(or, bin(<, var('B'), int(2)), bin(>, var('C'), int(3)))], [])
   rule(none, t, [head(false, f, [var('A'), var('B'), var('C')])], [not(not(bin(==, var('A'), int(1))))], [])
   rule(none, t, [head(false, f, [var('A'), var('B'), var('C')])], [bin(or, group([bin(==, var('A'), int(1)), bin(==, var('B'), int(2))]), bin(==, var('C'), int(3)))], [])

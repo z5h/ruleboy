@@ -1,0 +1,1 @@
+tests/check/cell_range.rboy:9:44: The `t` in column 4 doesn't fit, because its field `x` only goes from 0 to 3.

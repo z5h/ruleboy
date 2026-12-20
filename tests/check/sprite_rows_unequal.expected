@@ -1,1 +1,1 @@
-tests/check/sprite_rows_unequal.rboy:6:24: Every row of a sprite must be 3 characters long, like the first row.
+tests/check/sprite_rows_unequal.rboy:7:24: Every row of a sprite must be 3 characters long, like the first row.

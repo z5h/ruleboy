@@ -1,1 +1,1 @@
-tests/check/unknown_phase.rboy:6:1: `q` is not listed in `phases`, so its rules would never run.
+tests/check/unknown_phase.rboy:7:1: `q` is not listed in `phases`, so its rules would never run.

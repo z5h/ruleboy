@@ -1,0 +1,13 @@
+phases p.
+state s(x: u8) key().
+start: go.
+  -go => s(0).
+p:
+  s(X) => number(0, 0, X).
+state w(x: u8, y: u8) cap 4.
+state c(x: u8, y: u8) cap 4.
+restart:
+  -all{w, c} => grid { '#' -> w, '#' -> c } "#".
+p:
+  w(X, Y) => fill(X, Y, 1, 1).
+  c(X, Y) => fill(X, Y, 1, 1).

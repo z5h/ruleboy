@@ -1,1 +1,1 @@
-tests/parse/err_unknown_item.rboy:1:1: Here I expected a declaration, such as `state`, `phase` or `init`, but found `stat`.
+tests/parse/err_unknown_item.rboy:1:1: Here I expected a declaration, such as `state`, or a phase such as `input:`, but found `stat`.

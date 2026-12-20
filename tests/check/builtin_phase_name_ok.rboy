@@ -1,6 +1,7 @@
 # Phases and rules may reuse built-in names; they are never values.
 phases input, draw.
 state s(x: u8) key().
-init: s(0).
-phase draw:
+start: go.
+  -go => s(0).
+draw:
   number @ s(X) => number(0, 0, X).

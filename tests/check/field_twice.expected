@@ -1,1 +1,1 @@
-tests/check/field_twice.rboy:6:16: There is already a field called `x` in this fact.
+tests/check/field_twice.rboy:7:16: There is already a field called `x` in this fact.

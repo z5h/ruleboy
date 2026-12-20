@@ -1,0 +1,4 @@
+tests/check/all_heads.rboy:8:1: warning: Rules look for `t`, but nothing ever adds one.
+tests/check/all_heads.rboy:10:3: `-all` already removes every `t`, so another head can't match one too.
+tests/check/all_heads.rboy:11:3: `mode` is an enum, not a fact.
+tests/check/all_heads.rboy:11:3: I don't know what `nothing` is; check the spelling, or declare it.

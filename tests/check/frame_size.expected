@@ -1,1 +1,1 @@
-tests/check/frame_size.rboy:7:18: Every frame of `pic` must be 2 by 2 like the first frame, but this one is 3 by 2.
+tests/check/frame_size.rboy:8:18: Every frame of `pic` must be 2 by 2 like the first frame, but this one is 3 by 2.

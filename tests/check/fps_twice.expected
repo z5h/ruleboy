@@ -1,1 +1,1 @@
-tests/check/fps_twice.rboy:7:1: `fps` is already set earlier; keep one.
+tests/check/fps_twice.rboy:8:1: `fps` is already set earlier; keep one.

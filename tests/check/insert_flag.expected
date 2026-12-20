@@ -1,0 +1,1 @@
+tests/check/insert_flag.rboy:8:11: `go` is a flag, so only its phase header can add it.

@@ -1,1 +1,1 @@
-tests/check/enum_too_big.rboy:6:1: An enum can have at most 256 values, but `big` has 257.
+tests/check/enum_too_big.rboy:7:1: An enum can have at most 256 values, but `big` has 257.

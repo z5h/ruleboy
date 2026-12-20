@@ -1,1 +1,1 @@
-tests/check/rule_outside_phase.rboy:3:1: This rule is not inside a phase; put a line like `phase input:` above it.
+tests/check/rule_outside_phase.rboy:1:1: This rule is not inside a phase; put a line like `input:` above it.

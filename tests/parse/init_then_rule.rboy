@@ -1,5 +1,0 @@
-phase p:
-  a => true.
-init:
-  s(0).
-  s(X) => t(X).

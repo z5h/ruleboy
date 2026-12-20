@@ -1,14 +1,15 @@
 phases p.
 state s(x: u8) key().
-init: s(0).
-phase p:
+start: go.
+  -go => s(0).
+p:
   s(X) => number(0, 0, X).
 state p1(x: u8, y: u8) key().
 state w(x: u8, y: u8) key(y) cap 8.
-map m { '@' -> p1, '#' -> w }
-  "@.@"
-  "##.".
-init: load(m).
-phase p:
+restart:
+  -all{p1, w} => grid { '@' -> p1, '#' -> w }
+    "@.@"
+    "##.".
+p:
   p1(X, Y) => fill(X, Y, 1, 1).
   w(X, Y) => fill(X, Y, 1, 1).

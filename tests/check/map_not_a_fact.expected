@@ -1,1 +1,0 @@
-tests/check/map_not_a_fact.rboy:7:9: `mode` is an enum, not a fact.

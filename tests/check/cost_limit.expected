@@ -1,1 +1,1 @@
-tests/check/cost_limit.rboy: One frame can take 132 checks but the limit is 20, so make some rules match fewer facts (checks per rule: p:7 112, q:9 20).
+tests/check/cost_limit.rboy: One frame can take 132 checks but the limit is 20, so make some rules match fewer facts (checks per rule: p:8 112, q:10 20).

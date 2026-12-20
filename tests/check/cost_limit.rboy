@@ -2,8 +2,9 @@
 state wall(x: 0..15, y: 0..6) key(x, y).
 state ghost(x: u8, y: u8) cap 4.
 phases p, q.
-init: wall(0, 0). ghost(1, 2).
-phase p:
+start: go.
+  -go => wall(0, 0), ghost(1, 2).
+p:
   wall(X, Y) => fill(X, Y, 1, 1).
-phase q:
+q:
   ghost(X, Y), ghost(A, B) => line(X, Y, A, B).

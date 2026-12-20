@@ -1,1 +1,1 @@
-tests/check/fps_range.rboy:6:1: `fps` must be between 1 and 60, not 0.
+tests/check/fps_range.rboy:7:1: `fps` must be between 1 and 60, not 0.

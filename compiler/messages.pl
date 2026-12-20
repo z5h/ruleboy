@@ -17,7 +17,7 @@
 %
 %   The output of `ruleboy report` (see ruleboy.pl, report/3).
 
-print_report(Out, report(Rows, Total, Budget, PhaseCosts, Frame, Limit)) :-
+print_report(Out, report(Rows, Total, Budget, PhaseCosts, Frame, Limit, OnceCosts)) :-
     format(Out, "Memory: ~d of ~d bytes~n", [Total, Budget]),
     forall(member(row(N, St, Cap, B), Rows),
            ( storage_text(St, Cap, S),
@@ -26,6 +26,14 @@ print_report(Out, report(Rows, Total, Budget, PhaseCosts, Frame, Limit)) :-
     ->  format(Out, "Matching cost: ~d checks per frame at worst (no limit set)~n", [Frame])
     ;   format(Out, "Matching cost: ~d of ~d checks per frame at worst~n", [Frame, Limit])
     ),
+    print_phase_costs(Out, PhaseCosts),
+    (   OnceCosts == []
+    ->  true
+    ;   format(Out, "Run once, between frames (not counted above):~n", []),
+        print_phase_costs(Out, OnceCosts)
+    ).
+
+print_phase_costs(Out, PhaseCosts) :-
     forall(member(phase(Ph, PC, RCs), PhaseCosts),
            ( format(Out, "  phase ~w~t~36|~t~d~41|~n", [Ph, PC]),
              forall(member(R-C, RCs),
@@ -164,10 +172,8 @@ message(sprite_char, [Ch]) -->
     [ "Sprite rows can only use `#`, `.` and spaces, not `~w`."-[Ch] ].
 message(sound_range, [V]) -->
     [ "A sound's frequency and duration must be between 0 and 65535, not ~d."-[V] ].
-message(map_legend_fields, [T]) -->
-    [ "A map can't place `~w`, because it needs exactly two number fields, for x and y."-[T] ].
-message(map_cell_range, [T, X, Y, F, Lo, Hi]) -->
-    [ "The `~w` at column ~d, row ~d doesn't fit, because its field `~w` only goes from ~d to ~d."-[T, X, Y, F, Lo, Hi] ].
+message(phase_builtin, [N]) -->
+    [ "`~w` runs by itself, so don't list it in `phases`."-[N] ].
 message(not_a_fact, [N, Kind]) -->
     { kind_name(Kind, K) },
     [ "`~w` is ~w, not a fact."-[N, K] ].
@@ -179,7 +185,7 @@ message(const_overflow, []) -->
 message(unknown_phase, [Ph]) -->
     [ "`~w` is not listed in `phases`, so its rules would never run."-[Ph] ].
 message(rule_outside_phase, []) -->
-    [ "This rule is not inside a phase; put a line like `phase input:` above it."-[] ].
+    [ "This rule is not inside a phase; put a line like `input:` above it."-[] ].
 message(no_heads, []) -->
     [ "A rule needs at least one fact before `=>`."-[] ].
 message(arity, [N, W, G]) -->
@@ -210,41 +216,40 @@ message(enum_unknown_type, [V]) -->
     [ "I can't tell what kind of value `~w` is here; compare it with a variable, like `M == ~w`."-[V, V] ].
 message(action_in_expr, [N]) -->
     [ "`~w` is an action, so it can only be used on its own in a rule body."-[N] ].
-message(user_event, [N]) -->
-    [ "Only the buttons make events; declare `~w` with `state` and remove it with `-` where it is used."-[N] ].
 message(insert_system, [N]) -->
     [ "`~w` is made by the game system, so a rule can't add it."-[N] ].
+message(insert_flag, [N]) -->
+    [ "`~w` is a flag, so only its phase header can add it."-[N] ].
+message(all_overlap, [T]) -->
+    [ "`-all` already removes every `~w`, so another head can't match one too."-[T] ].
 message(not_insertable, [N, Kind]) -->
     { kind_name(Kind, K) },
     [ "`~w` is ~w; a rule body can only add facts and do actions."-[N, K] ].
 message(text_needs_string, []) -->
     [ "The text to show must be a string in double quotes, like `\"Score\"`."-[] ].
 message(string_not_allowed, []) -->
-    [ "A string can only be the text of `text(x, y, \"...\")`, or a sprite or map row."-[] ].
+    [ "A string can only be the text of `text(x, y, \"...\")`, or a sprite, grid or list row."-[] ].
 message(state_growth, [T]) -->
-    [ "This rule removes nothing, so it would add a `~w` every frame; remove a fact with `-`, or match an event such as `pressed(a)`."-[T] ].
+    [ "This rule removes nothing, so it would add a `~w` every frame; remove a fact with `-`, match an event such as `pressed(a)`, or clear `~w` with `-all{~w}`."-[T, T, T] ].
 message(guard_false, []) -->
     [ "This condition is always false, so the rule never fires."-[] ].
 
-% ---- init
+% ---- grids and lists
 
-message(init_event, [T]) -->
-    [ "`~w` is an event, so it can't be an initial fact; events come from the buttons."-[T] ].
-message(init_nonconst, []) -->
-    [ "Initial facts can only use fixed values, like numbers, constants and enum values."-[] ].
-message(init_cap, [T, Cap]) -->
+message(legend_twice, [Ch]) -->
+    [ "`'~w'` is already in this legend; give each character one meaning."-[Ch] ].
+message(legend_fields, [T, Shape, N]) -->
+    { fields_word(N, W) },
+    [ "A ~w can't place `~w`, because it needs exactly ~w."-[Shape, T, W] ].
+message(list_rows, []) -->
+    [ "A list has only one row; use `grid` for more rows."-[] ].
+message(cell_range, [T, X, F, Lo, Hi]) -->
+    [ "The `~w` in column ~d doesn't fit, because its field `~w` only goes from ~d to ~d."-[T, X, F, Lo, Hi] ].
+message(place_cap, [Shape, T, Cap]) -->
     { facts(Cap, F) },
-    [ "This `~w` won't fit, because there is room for only ~w."-[T, F] ].
-message(init_key, [T]) -->
-    [ "There is already an initial `~w` with the same key, so this one would be dropped."-[T] ].
-message(not_a_map, [N, Kind]) -->
-    { kind_name(Kind, K) },
-    [ "`~w` is ~w, not a map."-[N, K] ].
-message(load_cap, [M, T, Cap]) -->
-    { facts(Cap, F) },
-    [ "Loading `~w` here adds too many `~w` facts, because there is room for only ~w."-[M, T, F] ].
-message(load_key, [M, T]) -->
-    [ "Loading `~w` here adds two `~w` facts with the same key, so one would be dropped."-[M, T] ].
+    [ "This ~w places too many `~w` facts, because there is room for only ~w."-[Shape, T, F] ].
+message(place_key, [Shape, T]) -->
+    [ "This ~w places two `~w` facts with the same key, so one would be dropped."-[Shape, T] ].
 
 % ---- usage warnings
 
@@ -278,7 +283,6 @@ kind_name(enum, "an enum").
 kind_name(const, "a constant").
 kind_name(sprite, "a sprite").
 kind_name(sound, "a sound").
-kind_name(map, "a map").
 kind_name(value, "a built-in value").
 kind_name(function, "a function").
 kind_name(action, "an action").
@@ -288,7 +292,6 @@ describe_type(bool, "`true` or `false`").
 describe_type(enum(E), T) :- format(string(T), "a `~w` value", [E]).
 describe_type(sprite, "a sprite").
 describe_type(sound, "a sound").
-describe_type(map, "a map").
 describe_type(str, "a string").
 describe_type(any, "a value").
 describe_type(err, "something else").
@@ -296,6 +299,9 @@ describe_type(err, "something else").
 values(0, "no values") :- !.
 values(1, "1 value") :- !.
 values(N, S) :- format(string(S), "~d values", [N]).
+
+fields_word(1, "one number field, for x") :- !.
+fields_word(2, "two number fields, for x and y").
 
 facts(1, "1") :- !.
 facts(N, S) :- format(string(S), "~d", [N]).
@@ -314,8 +320,7 @@ describe_expected(head,"a fact, such as `player(X, Y)`").
 describe_expected(head_arg, "a variable, a number or a name").
 describe_expected(expr, "a value or a condition").
 describe_expected(body_item, "a fact to add or an action, such as `draw(...)`").
-describe_expected(item, "a declaration, such as `state`, `phase` or `init`").
-describe_expected(init_entry, "a fact, such as `score(0)`, or `load(...)`").
+describe_expected(item, "a declaration, such as `state`, or a phase such as `input:`").
 
 %!  describe_token(+Token, -Text)
 

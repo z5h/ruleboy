@@ -1,0 +1,9 @@
+phase_block(p, []):
+  rule(none, p, [head(false, a, [])], [], [])
+phase_block(start, [flag(go), flag(again)]):
+  rule(none, start, [head(true, go, [])], [], [call(s, [int(0)])])
+  rule(none, start, [head(false, s, [var('X')])], [], [call(t, [var('X')])])
+phase_block(draw, []):
+phase_block(input, [flag(f)]):
+phase_block(ghosts, []):
+  rule(none, ghosts, [head(true, f, [])], [], [])

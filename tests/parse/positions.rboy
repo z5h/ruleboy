@@ -1,5 +1,5 @@
 # golden: pos
 state p(x: 0..15) key().
-phase draw:
+draw:
   r @ -p(X), q => X > 0, not s(X - 1)
      | p(X - 1), text(0, 0, "a").

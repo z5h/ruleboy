@@ -1,1 +1,2 @@
-tests/check/enum_wrong.rboy:9:9: `red` is not one of the values of `mode`.
+tests/check/enum_wrong.rboy:4:18: `red` is not one of the values of `mode`.
+tests/check/enum_wrong.rboy:9:1: warning: `m` facts are added, but no rule ever looks for them.

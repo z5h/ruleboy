@@ -1,0 +1,5 @@
+phase_block(restart, []):
+  rule(none, restart, [all([wall, coin, player])], [], [])
+  rule(none, restart, [head(false, level, [int(1)])], [], [grid([legend(#, wall), legend(c, coin), legend(@, player)], [row("#########"), row("#@..c...#"), row("#########")])])
+  rule(none, restart, [head(false, level, [int(2)]), all([coin_at])], [], [list([legend(c, coin_at)], [row("..c..c")]), call(score, [int(0)])])
+  rule(none, restart, [head(true, go, [])], [var('G')], [])

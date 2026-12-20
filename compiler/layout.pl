@@ -83,7 +83,7 @@ add_field_bytes(field(_, T), B0, B) :-
 memory_table(Pairs, Rows, Total) :-
     findall(Key-row(N, St, Cap, B),
             ( member(N-Sym, Pairs),
-              Sym = fact(_, _, Cap, _, _, _, St, Pos),
+              Sym = fact(_, _, Cap, _, St, Pos),
               fact_bytes(Sym, B),
               row_order(N, Pos, Key) ),
             Keyed),
@@ -94,12 +94,12 @@ memory_table(Pairs, Rows, Total) :-
 add_row_bytes(row(_, _, _, B), T0, T) :- T is T0 + B.
 
 row_order(N, builtin, 0-I-0) :- !,
-    nth0(I, [pressed, released, held, started], N).
+    nth0(I, [pressed, released, held], N).
 row_order(_, pos(L, C), 1-L-C).
 
-fact_bytes(fact(_, _, _, _, _, _, set(Domain), _), Bytes) :- !,
+fact_bytes(fact(_, _, _, _, set(Domain), _), Bytes) :- !,
     Bytes is 2 * ((Domain + 7) // 8).
-fact_bytes(fact(_, Fields, Cap, _, _, _, pool, _), Bytes) :-
+fact_bytes(fact(_, Fields, Cap, _, pool, _), Bytes) :-
     record_bytes(Fields, Rec),
     Flags is (2 * Cap + 7) // 8,
     Bytes is Cap * Rec + Flags.

@@ -1,2 +1,2 @@
-tests/check/not_a_fact_head.rboy:8:3: `k` is a constant, not a fact.
-tests/check/not_a_fact_head.rboy:9:11: `k` is a constant, so it can't take values in brackets.
+tests/check/not_a_fact_head.rboy:9:3: `k` is a constant, not a fact.
+tests/check/not_a_fact_head.rboy:10:11: `k` is a constant, so it can't take values in brackets.

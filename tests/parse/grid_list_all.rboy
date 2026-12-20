@@ -1,0 +1,9 @@
+# Grids, lists, -all{...} and empty bodies (docs/spec.md, Rules).
+restart:
+  -all{wall, coin, player} => .
+  level(1) => grid { '#' -> wall, 'c' -> coin, '@' -> player }
+    "#########"
+    "#@..c...#"
+    "#########".
+  level(2), -all{coin_at} => list { 'c' -> coin_at } "..c..c", score(0).
+  -go => G | true.
