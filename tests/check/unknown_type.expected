@@ -1,0 +1,1 @@
+tests/check/unknown_type.rboy:6:9: There is no type called `colour`; declare it with `enum colour = ...`, or use a type like `u8` or `0..15`.

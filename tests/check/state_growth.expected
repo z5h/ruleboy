@@ -1,0 +1,1 @@
+tests/check/state_growth.rboy:8:11: This rule removes nothing, so it would add a `t` every frame; remove a fact with `-`, or start the rule with an event.

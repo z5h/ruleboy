@@ -1,0 +1,7 @@
+phases p.
+state s(x: u8) key().
+init: s(0).
+phase p:
+  s(X) => number(0, 0, X).
+enum mode = on | off.
+const k = mode + 1.

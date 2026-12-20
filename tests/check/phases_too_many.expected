@@ -1,0 +1,1 @@
+tests/check/phases_too_many.rboy:1:1: A game can have at most 16 phases, but this has 17.

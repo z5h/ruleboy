@@ -1,0 +1,1 @@
+tests/check/guard_false.rboy:6:13: warning: This condition is always false, so the rule never fires.

@@ -1,0 +1,1 @@
+tests/check/phases_missing.rboy: Add a `phases` line that lists the phases of each frame, like `phases input, draw.`

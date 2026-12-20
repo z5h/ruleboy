@@ -1,0 +1,1 @@
+tests/check/rule_outside_phase.rboy:3:1: This rule is not inside a phase; put a line like `phase input:` above it.

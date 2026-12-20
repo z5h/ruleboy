@@ -1,0 +1,1 @@
+tests/check/never_matched.rboy:6:1: warning: `t` facts are added, but no rule ever looks for them.

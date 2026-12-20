@@ -1,0 +1,4 @@
+tests/check/local_out_of_scope.rboy:9:17: warning: `GX` is only used once; if it should match a head variable check the spelling, otherwise write `_`.
+tests/check/local_out_of_scope.rboy:9:22: `GX` only has a value inside the `not`, `or` or brackets where it was found.
+tests/check/local_out_of_scope.rboy:10:13: warning: `GY` is only used once; if it should match a head variable check the spelling, otherwise write `_`.
+tests/check/local_out_of_scope.rboy:10:20: `GY` only has a value inside the `not`, `or` or brackets where it was found.

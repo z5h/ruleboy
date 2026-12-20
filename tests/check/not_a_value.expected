@@ -1,0 +1,1 @@
+tests/check/not_a_value.rboy:8:15: `mode` is an enum, so it can't be used as a value here.

@@ -1,0 +1,1 @@
+tests/check/key_field.rboy:6:1: This fact has no field called `y`, so it can't be part of the key.

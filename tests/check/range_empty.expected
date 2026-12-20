@@ -1,0 +1,1 @@
+tests/check/range_empty.rboy:6:12: This range is empty because 5 is bigger than 2.

@@ -1,0 +1,1 @@
+tests/check/dup_name.rboy:6:1: `s` is already declared on line 2; pick a different name.

@@ -1,0 +1,3 @@
+tests/check/init_nonconst.rboy:6:1: warning: Rules look for `t`, but nothing ever adds one.
+tests/check/init_nonconst.rboy:8:5: Initial facts can only use fixed values, like numbers, constants and enum values.
+tests/check/init_nonconst.rboy:9:5: Initial facts can only use fixed values, like numbers, constants and enum values.

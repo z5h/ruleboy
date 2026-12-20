@@ -1,0 +1,1 @@
+tests/check/insert_system.rboy:8:8: `pressed` is made by the game system, so a rule can't add it.

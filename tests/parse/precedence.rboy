@@ -1,9 +1,9 @@
-# Precedence, highest first: unary -; * / %; + -; comparisons; not; and; or; `,`.
+# Precedence, highest first: unary -; * / %; + -; comparisons; not; or; `,`.
 const p = -1 + 2 * 3 - 4 / 5 % 6.
 const q = - - 1.
 const r = (1 + 2) * 3.
 phase t:
-  f(A, B, C) => not A == 1 and B < 2 or C > 3 | true.
+  f(A, B, C) => not A == 1, B < 2 or C > 3 | true.
   f(A, B, C) => not not A == 1 | true.
   f(A, B, C) => (A == 1, B == 2) or C == 3 | true.
   f(A, B, C) => (A == 1 or B == 2), C == 3 | true.

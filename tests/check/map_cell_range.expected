@@ -1,0 +1,2 @@
+tests/check/map_cell_range.rboy:6:1: warning: `t` facts are added, but no rule ever looks for them.
+tests/check/map_cell_range.rboy:7:25: The `t` at column 4, row 0 doesn't fit, because its field `x` only goes from 0 to 3.

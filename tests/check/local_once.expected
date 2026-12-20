@@ -1,0 +1,1 @@
+tests/check/local_once.rboy:9:17: warning: `GY` is only used once; if it should match a head variable check the spelling, otherwise write `_`.

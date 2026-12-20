@@ -1,0 +1,2 @@
+tests/check/builtin_name.rboy:6:1: `frame` is a built-in name, so pick a different name.
+tests/check/builtin_name.rboy:7:1: `draw` is a built-in name, so pick a different name.

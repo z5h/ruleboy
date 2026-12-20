@@ -1,0 +1,1 @@
+tests/check/bound_range.rboy:6:15: A range must stay between -32768 and 32767, but this end is 40000.

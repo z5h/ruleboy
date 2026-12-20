@@ -1,0 +1,2 @@
+tests/check/type_mismatch.rboy:10:22: This should be a `mode` value, but it is a number.
+tests/check/type_mismatch.rboy:11:11: This should be `true` or `false`, but it is a number.

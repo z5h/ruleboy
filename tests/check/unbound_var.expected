@@ -1,0 +1,2 @@
+tests/check/unbound_var.rboy:6:11: `Y` is used here, but no head gives it a value.
+tests/check/unbound_var.rboy:6:32: `Z` is used here, but no head gives it a value.

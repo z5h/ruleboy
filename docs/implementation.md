@@ -53,6 +53,7 @@ ruleboy/
     ast.pl                  AST term definitions and accessors
     resolve.pl              name resolution, enum typing, scopes
     check.pl                type checks and the spec's static errors/warnings
+    arith.pl                32-bit integer arithmetic with C semantics (shared)
     layout.pl               set vs pool storage, slot sizes, memory report
     cost.pl                 worst-case matching cost per rule and frame
     ir.pl                   rules -> loop-nest plans
@@ -99,7 +100,7 @@ A naive DCG backtracks and fails silently, which makes useless error messages. T
 
 - Each production commits with a cut once its first token identifies it.
 - `expect(Kind, Value)//` consumes the expected token or throws `rb_error(syntax(expected(What), found(Tok)), Pos)`.
-- Expression precedence follows the spec, lowest first: `,` (only in guards and groups), `or`, `and`, `not`, comparisons, `+ -`, `* / %`, unary `-`.
+- Expression precedence follows the spec, lowest first: `,` (only in guards and groups; the only conjunction), `or`, `not`, comparisons, `+ -`, `* / %`, unary `-`.
 - A guard is found by scanning for a top-level `|` after `=>`, counting brackets.
 - Parse errors stop at the first error. That is acceptable for syntax, because later errors are usually consequences of the first.
 
@@ -135,6 +136,10 @@ These run in two passes over the AST and collect *all* errors into a list instea
 3. **Types:** infer expression types; check field types, comparisons and the `bool` contexts.
 4. **Spec rules:** every error and warning listed in the spec’s Static checks, except the memory and cost limits, which are checked after layout.
 
+In the code, `resolve.pl` does step 1 plus every check that concerns declarations alone, and `check.pl` does steps 2–4 for rules and `init`, where name resolution and type inference are interleaved (an enum value is typed by where it appears). `check` returns a *checked program* for the later passes: `checked(Syms, Init, Rules)`, with every name classified (query, function, insertion, action, enum value, constant inlined), every head argument marked as a binding, an equality test or a constant, and every query argument that binds a local marked `bind(V, P)`. Its exact shape is documented at the top of `check.pl`. The interpreter and the IR both start from it.
+
+`ruleboy check` prints errors and warnings sorted by position and exits with status 1 if there is any error. Each error and warning has a golden test in `tests/check/`; the examples must check clean (`tests/check/examples/`).
+
 ### Messages
 
 All texts live in `messages.pl` as `message(Code, Args) --> …` rules, so their wording is easy to revise and to test. Each message is one sentence a child can act on. Example:
@@ -166,7 +171,7 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
 
 - `Levels` holds one `scan(Type, Access, Tests, Binds)` per head, in written order. `Access` is `pool`, `set_point` (all fields fixed: one bit test) or `set_range` (loop over the unfixed fields). `Tests` are the equality checks for constants and already-bound variables.
-- `Guard` is a tree of comparisons, `not`, `or`, `and`, groups, queries and `count`.
+- `Guard` is a tree of comparisons, `not`, `or`, groups, queries and `count`.
 - `Body` is a list of `insert(Type, Exprs)` and `action(Name, Exprs)`.
 - `Removed` records which levels are removed heads. After a firing that removes the fact at level k, control continues at level k’s next candidate.
 
@@ -246,7 +251,7 @@ The interpreter executes the spec’s operational semantics directly. The headle
 
 ### Interpreter (`interp/interp.pl`)
 
-- It reuses the front end and `layout.pl`, because layout decides canonical order. It must not use `ir.pl` or `codegen.pl`; independence from the code generator is the point.
+- It reuses the front end (lexer through `check.pl`, plus `arith.pl`) and `layout.pl`, because layout decides canonical order. It starts from the checked program. It must not use `ir.pl` or `codegen.pl`; independence from the code generator is the point.
 - It follows the spec section by section: frame, visibility, step, commit, restart. Code comments cite spec headings.
 - **Store:** per type, a map from slot (pool) or value index (set) to fact, plus a born set and event birth steps. New facts take the lowest free slot, and removed slots are free at once, as the spec requires.
 - **Matching:** enumerate head tuples in canonical order with backtracking. After a removal, re-check readability before each further tuple. Groups use `once/1` over their conjunction; `count` uses `aggregate_all(count, …)`.
@@ -363,7 +368,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
   - Done when: `make device` builds the hand-written sketch.
 - [x] **M1 Lexer and parser.** Tokens with positions, the deterministic parser, AST terms, syntax errors.
   - Done when: `coin_grab.rboy` and the spec’s snippets parse, and the parse golden tests pass, including error positions.
-- [ ] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
+- [x] **M2 Resolution and checks.** Symbol table, enum typing, scopes, types, and the spec’s errors and warnings, with all message texts in `messages.pl`.
   - Done when: `ruleboy check` is clean on the example, and one check golden test exists per error and warning.
 - [ ] **M3 Layout and cost.** Storage decisions, the memory table, the cost model, `ruleboy report`.
   - Done when: the example reports 124 bytes, the spec’s `input:1` rule costs 9 and `move_left` costs 8.

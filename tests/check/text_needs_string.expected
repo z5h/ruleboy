@@ -1,0 +1,1 @@
+tests/check/text_needs_string.rboy:6:22: The text to show must be a string in double quotes, like `"Score"`.

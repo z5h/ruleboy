@@ -1,0 +1,1 @@
+tests/check/not_callable.rboy:8:11: `k` is a constant, so it can't take values in brackets.

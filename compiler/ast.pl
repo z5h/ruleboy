@@ -44,7 +44,7 @@
     Expressions
       int(N, Pos)  bool(B, Pos)  var(V, Pos)  anon(Pos)  name(N, Pos)
       str(S, Pos)                  only valid as the text of `text`
-      bin(Op, A, B, Pos)           Op: or and == != < <= > >= + - * / %
+      bin(Op, A, B, Pos)           Op: or == != < <= > >= + - * / %
       neg(E, Pos)  not(E, Pos)
       call(F, Args, Pos)           function, query, insertion or action;
                                    resolve decides which

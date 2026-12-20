@@ -1,0 +1,1 @@
+tests/check/sprite_char.rboy:6:20: Sprite rows can only use `#`, `.` and spaces, not `x`.

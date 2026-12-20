@@ -1,0 +1,1 @@
+tests/check/init_key.rboy:9:3: There is already an initial `t` with the same key, so this one would be dropped.

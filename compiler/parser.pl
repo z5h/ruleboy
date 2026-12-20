@@ -240,8 +240,10 @@ legends([]) --> [].
 
 % ---- init
 
+%   An entry containing `=>` is a rule, so it ends the init block; the
+%   checker then reports it as a rule outside a phase.
 init_entries(Es) -->
-    (   block_end
+    (   ( block_end ; remaining(Ts), { rule_ahead(Ts) } )
     ->  { Es = [] }
     ;   init_entry(E), expect_punct('.'),
         { Es = [E|Es1] },
@@ -363,27 +365,19 @@ body_item(call(N, Args, P)) -->
     ).
 
 % ---------------------------------------------------------------------
-% Expressions. Precedence, lowest first: `,` (groups only), or, and, not,
-% comparisons (non-associative), + -, * / %, unary -.
+% Expressions. Precedence, lowest first: `,` (groups only; the only
+% conjunction), or, not, comparisons (non-associative), + -, * / %, unary -.
 
 group([E|Es]) --> expr(E), group_rest(Es).
 
 group_rest([E|Es]) --> punct(','), !, expr(E), group_rest(Es).
 group_rest([]) --> [].
 
-expr(E) --> and_expr(A), or_rest(A, E).
+expr(E) --> not_expr(A), or_rest(A, E).
 
 or_rest(A, E) -->
     (   [tok(kw, or, P)]
-    ->  and_expr(B), or_rest(bin(or, A, B, P), E)
-    ;   { E = A }
-    ).
-
-and_expr(E) --> not_expr(A), and_rest(A, E).
-
-and_rest(A, E) -->
-    (   [tok(kw, and, P)]
-    ->  not_expr(B), and_rest(bin(and, A, B, P), E)
+    ->  not_expr(B), or_rest(bin(or, A, B, P), E)
     ;   { E = A }
     ).
 

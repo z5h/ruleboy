@@ -1,0 +1,6 @@
+state s(x: u8) key().
+init: s(0).
+s(X) => number(0, 8, X).
+phases p.
+phase p:
+  s(X) => number(0, 0, X).

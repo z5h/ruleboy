@@ -1,0 +1,1 @@
+tests/check/no_heads.rboy:6:3: A rule needs at least one fact before `=>`.

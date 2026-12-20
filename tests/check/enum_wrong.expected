@@ -1,0 +1,1 @@
+tests/check/enum_wrong.rboy:9:9: `red` is not one of the values of `mode`.

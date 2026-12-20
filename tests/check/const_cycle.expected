@@ -1,0 +1,1 @@
+tests/check/const_cycle.rboy:6:1: The constant `k` is defined using itself.

@@ -70,7 +70,7 @@ message(expected, [What, Found]) -->
       describe_token(Found, F) },
     [ "Here I expected ~w, but found ~w."-[W, F] ].
 message(chained_comparison, []) -->
-    [ "Comparisons can't be chained; write `A < B and B < C` instead."-[] ].
+    [ "Comparisons can't be chained; write `A < B, B < C` instead."-[] ].
 message(head_arith, [Op]) -->
     [ "A head can't do arithmetic like `~w`; use a new variable here and compare it in the guard, like `Z == X + 1`."-[Op] ].
 message(bound_arith, [Op]) -->
@@ -79,6 +79,188 @@ message(head_call,[Name]) -->
     [ "A head can't contain `~w(...)`; use a new variable here and compare it in the guard."-[Name] ].
 message(anon_not_arg, []) -->
     [ "`_` can only stand for an argument of a fact, like `coin(_, Y)`."-[] ].
+
+% ---- names and declarations (resolve.pl)
+
+message(dup_name, [N, Line]) -->
+    [ "`~w` is already declared on line ~d; pick a different name."-[N, Line] ].
+message(listed_twice, [N]) -->
+    [ "`~w` is listed twice here; keep one."-[N] ].
+message(builtin_name, [N]) -->
+    [ "`~w` is a built-in name, so pick a different name."-[N] ].
+message(unknown_name, [N]) -->
+    [ "I don't know what `~w` is; check the spelling, or declare it."-[N] ].
+message(const_cycle, [N]) -->
+    [ "The constant `~w` is defined using itself."-[N] ].
+message(const_not_number, [N]) -->
+    [ "`~w` is not a number, so it can't be used to make a constant."-[N] ].
+message(const_nonconst, []) -->
+    [ "A constant can only use numbers, other constants, `width`, `height` and `+ - * / %`."-[] ].
+message(enum_value_twice, [V]) -->
+    [ "`~w` appears twice in this enum."-[V] ].
+message(enum_too_big, [N, Count]) -->
+    [ "An enum can have at most 256 values, but `~w` has ~d."-[N, Count] ].
+message(field_twice, [F]) -->
+    [ "There is already a field called `~w` in this fact."-[F] ].
+message(not_a_type, [N]) -->
+    [ "`~w` is not a type; use a number type like `u8`, a range like `0..15`, `bool`, `sprite`, `sound` or an enum."-[N] ].
+message(unknown_type, [N]) -->
+    [ "There is no type called `~w`; declare it with `enum ~w = ...`, or use a type like `u8` or `0..15`."-[N, N] ].
+message(range_empty, [Lo, Hi]) -->
+    [ "This range is empty because ~d is bigger than ~d."-[Lo, Hi] ].
+message(bound_not_const, [N]) -->
+    [ "`~w` is not a constant, so it can't be the end of a range."-[N] ].
+message(bound_range, [N]) -->
+    [ "A range must stay between -32768 and 32767, but this end is ~d."-[N] ].
+message(option_twice, [Opt]) -->
+    [ "`~w` is given twice here; keep one."-[Opt] ].
+message(cap_range, [N]) -->
+    [ "`cap` must be between 1 and 255, not ~d."-[N] ].
+message(key_field, [F]) -->
+    [ "This fact has no field called `~w`, so it can't be part of the key."-[F] ].
+message(keep_event, []) -->
+    [ "Only `state` facts can be `keep`, because events always go away."-[] ].
+message(needs_cap, [N]) -->
+    [ "Add `cap N` to say how many `~w` facts can exist at once."-[N] ].
+message(fps_range, [N]) -->
+    [ "`fps` must be between 1 and 60, not ~d."-[N] ].
+message(fps_twice, []) -->
+    [ "`fps` is already set earlier; keep one."-[] ].
+message(phases_missing, []) -->
+    [ "Add a `phases` line that lists the phases of each frame, like `phases input, draw.`"-[] ].
+message(phases_twice, []) -->
+    [ "`phases` is already declared earlier; list every phase in one `phases` line."-[] ].
+message(phases_too_many, [N]) -->
+    [ "A game can have at most 16 phases, but this has ~d."-[N] ].
+message(sprite_too_big, [W, H]) -->
+    [ "A sprite can be at most 128 wide and 64 tall, but this one is ~d by ~d."-[W, H] ].
+message(frame_size, [N, W, H, W1, H1]) -->
+    [ "Every frame of `~w` must be ~d by ~d like the first frame, but this one is ~d by ~d."-[N, W, H, W1, H1] ].
+message(sprite_row_empty, []) -->
+    [ "A sprite row can't be empty; use `.` for an unlit pixel."-[] ].
+message(sprite_rows_unequal, [W]) -->
+    [ "Every row of a sprite must be ~d characters long, like the first row."-[W] ].
+message(sprite_char, [Ch]) -->
+    [ "Sprite rows can only use `#`, `.` and spaces, not `~w`."-[Ch] ].
+message(sound_range, [V]) -->
+    [ "A sound's frequency and duration must be between 0 and 65535, not ~d."-[V] ].
+message(map_legend_fields, [T]) -->
+    [ "A map can't place `~w`, because it needs exactly two number fields, for x and y."-[T] ].
+message(map_cell_range, [T, X, Y, F, Lo, Hi]) -->
+    [ "The `~w` at column ~d, row ~d doesn't fit, because its field `~w` only goes from ~d to ~d."-[T, X, Y, F, Lo, Hi] ].
+message(not_a_fact, [N, Kind]) -->
+    { kind_name(Kind, K) },
+    [ "`~w` is ~w, not a fact."-[N, K] ].
+message(const_overflow, []) -->
+    [ "This arithmetic is too big for 32 bits, so the result wraps around."-[] ].
+
+% ---- rules, types and scopes (check.pl)
+
+message(unknown_phase, [Ph]) -->
+    [ "`~w` is not listed in `phases`, so its rules would never run."-[Ph] ].
+message(rule_outside_phase, []) -->
+    [ "This rule is not inside a phase; put a line like `phase input:` above it."-[] ].
+message(no_heads, []) -->
+    [ "A rule needs at least one fact before `=>`."-[] ].
+message(arity, [N, W, G]) -->
+    { values(W, VW) },
+    [ "`~w` takes ~w, but this has ~d."-[N, VW, G] ].
+message(type_mismatch, [Want, Got]) -->
+    { describe_type(Want, W), describe_type(Got, G) },
+    [ "This should be ~w, but it is ~w."-[W, G] ].
+message(head_not_constant, [N]) -->
+    [ "A head can only hold variables, numbers and fixed names, so `~w` can't go here."-[N] ].
+message(unbound_var, [V]) -->
+    [ "`~w` is used here, but no head gives it a value."-[V] ].
+message(local_in_body, [V]) -->
+    [ "`~w` comes from a question in the guard, so the body can't use it; get it from a head instead."-[V] ].
+message(local_out_of_scope, [V]) -->
+    [ "`~w` only has a value inside the `not`, `or` or brackets where it was found."-[V] ].
+message(local_once, [V]) -->
+    [ "`~w` is only used once; if it should match a head variable check the spelling, otherwise write `_`."-[V] ].
+message(not_a_value, [N, Kind]) -->
+    { kind_name(Kind, K) },
+    [ "`~w` is ~w, so it can't be used as a value here."-[N, K] ].
+message(not_callable, [N, Kind]) -->
+    { kind_name(Kind, K) },
+    [ "`~w` is ~w, so it can't take values in brackets."-[N, K] ].
+message(enum_wrong, [V, E]) -->
+    [ "`~w` is not one of the values of `~w`."-[V, E] ].
+message(enum_unknown_type, [V]) -->
+    [ "I can't tell what kind of value `~w` is here; compare it with a variable, like `M == ~w`."-[V, V] ].
+message(action_in_expr, [N]) -->
+    [ "`~w` is an action, so it can only be used on its own in a rule body."-[N] ].
+message(insert_system, [N]) -->
+    [ "`~w` is made by the game system, so a rule can't add it."-[N] ].
+message(not_insertable, [N, Kind]) -->
+    { kind_name(Kind, K) },
+    [ "`~w` is ~w; a rule body can only add facts and do actions."-[N, K] ].
+message(text_needs_string, []) -->
+    [ "The text to show must be a string in double quotes, like `\"Score\"`."-[] ].
+message(string_not_allowed, []) -->
+    [ "A string can only be the text of `text(x, y, \"...\")`, or a sprite or map row."-[] ].
+message(state_growth, [T]) -->
+    [ "This rule removes nothing, so it would add a `~w` every frame; remove a fact with `-`, or start the rule with an event."-[T] ].
+message(guard_false, []) -->
+    [ "This condition is always false, so the rule never fires."-[] ].
+
+% ---- init
+
+message(init_event, [T]) -->
+    [ "`~w` is an event, so it can't be an initial fact; events come from rules."-[T] ].
+message(init_nonconst, []) -->
+    [ "Initial facts can only use fixed values, like numbers, constants and enum values."-[] ].
+message(init_cap, [T, Cap]) -->
+    { facts(Cap, F) },
+    [ "This `~w` won't fit, because there is room for only ~w."-[T, F] ].
+message(init_key, [T]) -->
+    [ "There is already an initial `~w` with the same key, so this one would be dropped."-[T] ].
+message(not_a_map, [N, Kind]) -->
+    { kind_name(Kind, K) },
+    [ "`~w` is ~w, not a map."-[N, K] ].
+message(load_cap, [M, T, Cap]) -->
+    { facts(Cap, F) },
+    [ "Loading `~w` here adds too many `~w` facts, because there is room for only ~w."-[M, T, F] ].
+message(load_key, [M, T]) -->
+    [ "Loading `~w` here adds two `~w` facts with the same key, so one would be dropped."-[M, T] ].
+message(load_event, [M, T]) -->
+    [ "Loading `~w` here would add the event `~w`, but initial facts can't be events."-[M, T] ].
+
+% ---- usage warnings
+
+message(never_inserted, [T]) -->
+    [ "Rules look for `~w`, but nothing ever adds one."-[T] ].
+message(never_matched, [T]) -->
+    [ "`~w` facts are added, but no rule ever looks for them."-[T] ].
+message(same_fact, [T, Rule]) -->
+    [ "This rule can remove the same `~w` as rule `~w`, which comes first and wins."-[T, Rule] ].
+
+kind_name(fact, "a fact").
+kind_name(enum, "an enum").
+kind_name(const, "a constant").
+kind_name(sprite, "a sprite").
+kind_name(sound, "a sound").
+kind_name(map, "a map").
+kind_name(value, "a built-in value").
+kind_name(function, "a function").
+kind_name(action, "an action").
+
+describe_type(int, "a number").
+describe_type(bool, "`true` or `false`").
+describe_type(enum(E), T) :- format(string(T), "a `~w` value", [E]).
+describe_type(sprite, "a sprite").
+describe_type(sound, "a sound").
+describe_type(map, "a map").
+describe_type(str, "a string").
+describe_type(any, "a value").
+describe_type(err, "something else").
+
+values(0, "no values") :- !.
+values(1, "1 value") :- !.
+values(N, S) :- format(string(S), "~d values", [N]).
+
+facts(1, "1") :- !.
+facts(N, S) :- format(string(S), "~d", [N]).
 
 %!  describe_expected(+What, -Text)
 

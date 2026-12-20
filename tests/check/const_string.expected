@@ -1,0 +1,1 @@
+tests/check/const_string.rboy:6:11: A string can only be the text of `text(x, y, "...")`, or a sprite or map row.

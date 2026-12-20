@@ -1,0 +1,1 @@
+tests/check/const_overflow.rboy:6:19: warning: This arithmetic is too big for 32 bits, so the result wraps around.

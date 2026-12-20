@@ -1,0 +1,1 @@
+tests/check/load_event.rboy:8:7: Loading `m` here would add the event `spark`, but initial facts can't be events.

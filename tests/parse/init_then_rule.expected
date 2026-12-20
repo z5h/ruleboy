@@ -1,0 +1,4 @@
+phase_block(p):
+  rule(none, p, [head(false, a, [])], [], [])
+init([fact(s, [int(0)])])
+rule(none, none, [head(false, s, [var('X')])], [], [call(t, [var('X')])])

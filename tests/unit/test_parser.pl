@@ -34,13 +34,18 @@ test(left_assoc) :-
     guard("phase p: a => 8 - 2 - 1 == 5 | true.", G),
     G == [bin(==, bin(-, bin(-, int(8), int(2)), int(1)), int(5))].
 
-test(not_binds_tighter_than_and) :-
-    guard("phase p: a => not X == 1 and Y | true.", G),
-    G == [bin(and, not(bin(==, var('X'), int(1))), var('Y'))].
+test(not_binds_tighter_than_or) :-
+    guard("phase p: a => not X == 1 or Y | true.", G),
+    G == [bin(or, not(bin(==, var('X'), int(1))), var('Y'))].
 
-test(and_binds_tighter_than_or) :-
-    guard("phase p: a => X or Y and Z | true.", G),
-    G == [bin(or, var('X'), bin(and, var('Y'), var('Z')))].
+test(or_binds_tighter_than_comma) :-
+    guard("phase p: a => X, Y or Z | true.", G),
+    G == [var('X'), bin(or, var('Y'), var('Z'))].
+
+test(and_is_not_a_keyword) :-
+    % `,` is the only conjunction; `and` is an ordinary name
+    guard("phase p: a => and | true.", G),
+    G == [name(and)].
 
 test(comma_is_loosest_in_parens) :-
     guard("phase p: a => not (X or Y, Z) | true.", G),

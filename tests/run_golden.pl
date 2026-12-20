@@ -7,9 +7,11 @@
 % Review every rewritten .expected file by hand (git diff) before
 % committing: goldens are only as good as that review.
 %
-% Suites (run from the repository root):
+% Suites (run from the repository root), one per compiler command:
 %   parse   tests/parse/*.rboy     -> tests/parse/NAME.expected
 %           examples/*.rboy        -> tests/parse/examples/NAME.expected
+%   check   tests/check/*.rboy     -> tests/check/NAME.expected
+%           examples/*.rboy        -> tests/check/examples/NAME.expected
 %
 % A first line `# golden: pos` keeps AST positions in the output.
 
@@ -33,18 +35,25 @@ main(Argv) :-
     ).
 
 cases(Cases) :-
-    expand_file_name('tests/parse/*.rboy', Ps),
     expand_file_name('examples/*.rboy', Es),
-    findall(case(parse, In, Exp),
-            ( member(In, Ps),
-              file_name_extension(Base, rboy, In),
-              file_name_extension(Base, expected, Exp)
-            ; member(In, Es),
-              file_base_name(In, B),
-              file_name_extension(Name, rboy, B),
-              format(atom(Exp), 'tests/parse/examples/~w.expected', [Name])
-            ),
+    findall(Case,
+            ( member(Suite, [parse, check]),
+              suite_case(Suite, Es, Case) ),
             Cases).
+
+%   Suite tests/<suite>/*.rboy, plus every example with its expected output
+%   in tests/<suite>/examples/.
+suite_case(Suite, Examples, case(Suite, In, Exp)) :-
+    format(atom(Pattern), 'tests/~w/*.rboy', [Suite]),
+    expand_file_name(Pattern, Ins),
+    (   member(In, Ins),
+        file_name_extension(Base, rboy, In),
+        file_name_extension(Base, expected, Exp)
+    ;   member(In, Examples),
+        file_base_name(In, B),
+        file_name_extension(Name, rboy, B),
+        format(atom(Exp), 'tests/~w/examples/~w.expected', [Suite, Name])
+    ).
 
 run_case(Mode, case(Cmd, In, Exp), F0, F) :-
     case_options(In, Options),

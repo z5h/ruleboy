@@ -1,0 +1,2 @@
+tests/check/cap_range.rboy:6:1: `cap` must be between 1 and 255, not 0.
+tests/check/cap_range.rboy:7:1: `cap` must be between 1 and 255, not 300.

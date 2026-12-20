@@ -1,0 +1,1 @@
+tests/check/bound_not_const.rboy:7:15: `mode` is not a constant, so it can't be the end of a range.

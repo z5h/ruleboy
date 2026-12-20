@@ -1,0 +1,11 @@
+phases p.
+state s(x: u8) key().
+init: s(0).
+phase p:
+  s(X) => number(0, 0, X).
+enum mode = on | off.
+state m(v: mode) key().
+init: m(on).
+phase p:
+  m(V), s(X) => V == X | number(0, 8, X).
+  s(X) => X | number(0, 16, X).

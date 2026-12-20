@@ -1,0 +1,2 @@
+tests/check/string_in_guard.rboy:6:11: A string can only be the text of `text(x, y, "...")`, or a sprite or map row.
+tests/check/string_in_guard.rboy:7:25: A string can only be the text of `text(x, y, "...")`, or a sprite or map row.

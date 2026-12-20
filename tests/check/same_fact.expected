@@ -1,0 +1,2 @@
+tests/check/same_fact.rboy:10:3: warning: This rule can remove the same `g` as rule `p:9`, which comes first and wins.
+tests/check/same_fact.rboy:11:3: warning: This rule can remove the same `g` as rule `p:10`, which comes first and wins.

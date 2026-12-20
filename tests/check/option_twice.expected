@@ -1,0 +1,1 @@
+tests/check/option_twice.rboy:6:1: `cap` is given twice here; keep one.

@@ -1,0 +1,1 @@
+tests/check/keep_event.rboy:6:1: Only `state` facts can be `keep`, because events always go away.

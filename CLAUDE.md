@@ -18,7 +18,8 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 
 ## Rules
 - interp/ must not import compiler/ir.pl or compiler/codegen.pl.
-  It may use the front end and layout.pl only.
+  It may use the front end (lexer, parser, ast, resolve, check, arith,
+  messages) and layout.pl only.
 - Generated C: fixed arrays, nested loops, no malloc, no C++ STL.
 - All user-facing text lives in compiler/messages.pl. One plain sentence a
   child can act on, with file:line:col.

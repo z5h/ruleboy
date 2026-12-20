@@ -1,0 +1,1 @@
+tests/check/action_in_expr.rboy:6:11: `draw` is an action, so it can only be used on its own in a rule body.

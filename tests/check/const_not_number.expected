@@ -1,0 +1,1 @@
+tests/check/const_not_number.rboy:7:11: `mode` is not a number, so it can't be used to make a constant.

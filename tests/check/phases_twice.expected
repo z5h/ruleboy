@@ -1,0 +1,1 @@
+tests/check/phases_twice.rboy:6:1: `phases` is already declared earlier; list every phase in one `phases` line.

@@ -1,0 +1,1 @@
+tests/check/enum_value_twice.rboy:6:1: `on` appears twice in this enum.

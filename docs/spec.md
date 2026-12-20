@@ -39,7 +39,7 @@ Source files are UTF-8 with the extension `.rboy`. Identifiers and keywords are 
 - **Characters:** one character in single quotes, `'#'`, used only in map legends.
 - **Strings:** `"..."`, used only in sprite and map rows and as the text argument of `text`.
 - **Escapes.** Characters and strings use SWI-Prolog’s quoted-text escapes: `\n \t \\ \' \"`, `\xHH\`, octal `\NNN\`, `\uXXXX` and the rest of SWI-Prolog’s list. A quote can also be doubled: `''''` and `'\''` are both the quote character, and `"say ""hi"""` contains quotes. Quoted text must end on the line where it starts, so a backslash before a line break is not allowed.
-- **Keywords** (reserved): `and art bool cap const count enum event false fps i8 i16 init keep key map not or phase phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
+- **Keywords** (reserved): `art bool cap const count enum event false fps i8 i16 init keep key map not or phase phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
 - **Operators and punctuation:** `=> | @ -> .. , . : = ( ) { } [ ] + - * / % == != < <= > >=`. A `-` directly before a head marks that head as removed; elsewhere `-` is subtraction or negation.
 - Every declaration, rule and initial fact ends with `.`.
 
@@ -62,7 +62,7 @@ All values are small integers or named values; there are no floats, strings or c
 
 **Comparisons** `== != < <= > >=` compare exact integer values, so mixing `i8` and `u8` is safe. Enums, `sprite` and `sound` support only `==` and `!=`, with both sides of the same type. There is no conversion between integers, `bool` and enums.
 
-**Boolean operators** `and`, `or`, `not` evaluate left to right with short-circuiting.
+**Boolean operators.** `,` is the only conjunction (*and*); `or` and `not` are the other operators. All evaluate left to right with short-circuiting. Because `,` binds more loosely than `or`, write `(A, B) or C` for “A and B, or C”.
 
 **Queries** read the store and may appear in any rule expression:
 
@@ -77,7 +77,7 @@ Which facts are readable is defined under Operational semantics.
 
 **Name resolution.** An enum value is resolved by the type expected at its position, so `left` may belong to both `button` and a user enum `dir`. A value whose expected type is unknown is an error.
 
-**Precedence**, highest first: unary `-`; `* / %`; `+ -`; comparisons (non-associative); `not`; `and`; `or`; then `,` in guards and groups.
+**Precedence**, highest first: unary `-`; `* / %`; `+ -`; comparisons (non-associative); `not`; `or`; then `,` in guards and groups.
 
 ## Declarations
 
@@ -350,11 +350,13 @@ The compiler rejects a program with any error below. Each message gives the file
 - A rule that removes nothing, inserts a state fact and has no event head.
 - A state type without `cap` that has neither `key()` nor set storage.
 - `keep` on an event type.
-- In `init`: an event, a non-constant argument, or a fact that exceeds a `cap` or breaks a `key`.
+- In `init`: an event, a non-constant argument, or a fact that exceeds a `cap` or breaks a `key`. Facts placed by a `load` in `init` count too, since map contents are known when compiling.
 - A map legend type without exactly two integer or range fields, or a map cell outside a range field.
-- Sprite rows of unequal length; a sprite larger than 128×64; animation frames of different sizes.
-- A name declared twice, except consecutive frames of one sprite.
+- Sprite rows of unequal length; a sprite larger than 128×64; animation frames of different sizes; a sprite row character other than `#`, `.` or space.
+- A name declared twice, except consecutive frames of one sprite. Built-in names (the system events, `button` and its values, `frame`, `width`, `height`, the functions and the actions) cannot be declared.
 - A string anywhere except in sprite and map rows or as the text of `text`.
+- A rule body that inserts a system event (`pressed`, `released`, `held`, `started`).
+- Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase named twice; `cap` outside 1…255; a `key` naming a field the type does not have; an enum with more than 256 values; a range bound outside i16, or a range whose low bound is above its high bound; a sound frequency or duration outside 0…65535.
 - Store memory above the budget. The message lists the bytes used by each type.
 - A phase whose worst-case matching cost exceeds the limit. The message lists the cost of each rule (Compilation).
 
@@ -362,7 +364,7 @@ The compiler rejects a program with any error below. Each message gives the file
 
 - A fact type that rules match but nothing ever inserts (not `init`, not a map, not a rule, not the system).
 - A fact type that is inserted but never matched or queried.
-- Two rules in one phase that can remove the same fact. The warning names the earlier rule, which wins.
+- Two rules in one phase that can remove the same fact with different patterns. The warning names the earlier rule, which wins. Rules that remove it with the same pattern (equal up to renaming variables, like the four movement rules in the complete example) are the deliberate “first rule wins” idiom and get no warning.
 - A query-local variable used only once. It is probably a misspelled head variable; if not, write `_`.
 - A guard that is always false, or constant arithmetic that overflows.
 
@@ -495,8 +497,7 @@ item_call   = ( name | "sound" ) [ "(" arg { "," arg } ")" ] ;
 arg         = expr | string ;                         (* string: text only *)
 
 group       = expr { "," expr } ;                     (* "," = and; scopes locals *)
-expr        = and_expr { "or" and_expr } ;
-and_expr    = not_expr { "and" not_expr } ;
+expr        = not_expr { "or" not_expr } ;
 not_expr    = "not" not_expr | cmp_expr ;
 cmp_expr    = add_expr [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) add_expr ] ;
 add_expr    = mul_expr { ( "+" | "-" ) mul_expr } ;

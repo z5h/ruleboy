@@ -1,0 +1,1 @@
+tests/check/unknown_name_const.rboy:6:11: I don't know what `cols` is; check the spelling, or declare it.

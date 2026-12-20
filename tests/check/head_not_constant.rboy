@@ -1,0 +1,9 @@
+phases p.
+state s(x: u8) key().
+init: s(0).
+phase p:
+  s(X) => number(0, 0, X).
+event e(x: u8).
+phase p:
+  s(X) => e(X).
+  e(frame) => fill(0, 0, 1, 1).

@@ -1,0 +1,1 @@
+tests/check/not_a_type.rboy:7:9: `k` is not a type; use a number type like `u8`, a range like `0..15`, `bool`, `sprite`, `sound` or an enum.

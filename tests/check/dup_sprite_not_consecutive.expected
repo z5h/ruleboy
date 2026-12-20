@@ -1,0 +1,1 @@
+tests/check/dup_sprite_not_consecutive.rboy:8:1: `pic` is already declared on line 6; pick a different name.

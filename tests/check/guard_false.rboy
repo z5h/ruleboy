@@ -1,0 +1,7 @@
+phases p.
+state s(x: u8) key().
+init: s(0).
+phase p:
+  s(X) => number(0, 0, X).
+  s(X) => 1 > 2 | number(0, 8, X).
+  s(X) => not (1 + 1 == 2) | number(0, 16, X).
