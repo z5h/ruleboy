@@ -16,6 +16,7 @@
 #include <ArduboyTones.h>
 #include "rb_platform.h"
 #include "rb_fill.h"
+#include "rb_draw.h"
 
 static Arduboy2 arduboy;
 static ArduboyTones tones(arduboy.audio.enabled);
@@ -81,85 +82,25 @@ void rb_plat_display(void)
     arduboy.display();
 }
 
-/* ---- Clipping ---- */
-
-/* A coordinate far enough off screen to stay off screen as an int16_t. */
-static int16_t near16(int32_t v)
-{
-    return (int16_t)(v < -256 ? -256 : v > 384 ? 384 : v);
-}
-
-/* Coordinates for clipping arithmetic: products of two stay in int32_t.
-   Only geometry more than 16000 pixels off screen is distorted. */
-static int32_t far(int32_t v)
-{
-    return v < -16384 ? -16384 : v > 16384 ? 16384 : v;
-}
-
-/* The rectangle (x, y, w, h) cut to the screen; false if nothing is left. */
-static bool clip_rect(int32_t *x, int32_t *y, int32_t *w, int32_t *h)
-{
-    int32_t x0 = far(*x), y0 = far(*y), x1, y1;
-    if (*w <= 0 || *h <= 0) return false;
-    x1 = x0 + far(*w);
-    y1 = y0 + far(*h);
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    if (x1 > WIDTH) x1 = WIDTH;
-    if (y1 > HEIGHT) y1 = HEIGHT;
-    if (x0 >= x1 || y0 >= y1) return false;
-    *x = x0; *y = y0; *w = x1 - x0; *h = y1 - y0;
-    return true;
-}
-
-/* Cohen-Sutherland: the part of a line on screen; false if none. */
-static uint8_t outcode(int32_t x, int32_t y)
-{
-    uint8_t c = 0;
-    if (x < 0) c |= 1; else if (x > WIDTH - 1) c |= 2;
-    if (y < 0) c |= 4; else if (y > HEIGHT - 1) c |= 8;
-    return c;
-}
-
-static bool clip_line(int32_t *x1, int32_t *y1, int32_t *x2, int32_t *y2)
-{
-    int32_t ax = far(*x1), ay = far(*y1), bx = far(*x2), by = far(*y2);
-    uint8_t ca = outcode(ax, ay), cb = outcode(bx, by);
-    for (;;) {
-        if (!(ca | cb)) break;
-        if (ca & cb) return false;
-        uint8_t c = ca ? ca : cb;
-        int32_t x, y;
-        if (c & 8) { x = ax + (bx - ax) * (HEIGHT - 1 - ay) / (by - ay); y = HEIGHT - 1; }
-        else if (c & 4) { x = ax + (bx - ax) * (0 - ay) / (by - ay); y = 0; }
-        else if (c & 2) { y = ay + (by - ay) * (WIDTH - 1 - ax) / (bx - ax); x = WIDTH - 1; }
-        else { y = ay + (by - ay) * (0 - ax) / (bx - ax); x = 0; }
-        if (c == ca) { ax = x; ay = y; ca = outcode(x, y); }
-        else { bx = x; by = y; cb = outcode(x, y); }
-    }
-    *x1 = ax; *y1 = ay; *x2 = bx; *y2 = by;
-    return true;
-}
-
-/* ---- Drawing ---- */
+/* ---- Drawing (clipping in rb_draw.h, shared with the web runner) ---- */
 
 void rb_draw_sprite(const uint8_t *img, uint8_t frame, int32_t x, int32_t y)
 {
-    Sprites::drawSelfMasked(near16(x), near16(y), img, frame);
+    Sprites::drawSelfMasked(rb_near16(x), rb_near16(y), img, frame);
 }
 
 /* Filled rectangles go straight into the screen buffer, a byte at a
    time (rb_fill.h): Arduboy2's fillRect draws pixel by pixel. */
 void rb_fill(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (clip_rect(&x, &y, &w, &h))
+    if (rb_clip_rect(&x, &y, &w, &h))
         rb_fill_buffer(arduboy.getBuffer(), (uint8_t)x, (uint8_t)y,
                        (uint8_t)(x + w), (uint8_t)(y + h), 1);
 }
 
 void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (clip_rect(&x, &y, &w, &h))
+    if (rb_clip_rect(&x, &y, &w, &h))
         rb_fill_buffer(arduboy.getBuffer(), (uint8_t)x, (uint8_t)y,
                        (uint8_t)(x + w), (uint8_t)(y + h), 0);
 }
@@ -167,9 +108,8 @@ void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h)
 /* The outline's four edges, each a clipped line. */
 void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (w <= 0 || h <= 0) return;
-    x = far(x); y = far(y);
-    int32_t r = x + far(w) - 1, b = y + far(h) - 1;
+    int32_t r, b;
+    if (!rb_rect_corners(&x, &y, w, h, &r, &b)) return;
     rb_line(x, y, r, y);
     rb_line(x, b, r, b);
     rb_line(x, y, x, b);
@@ -178,7 +118,7 @@ void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h)
 
 void rb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
-    if (clip_line(&x1, &y1, &x2, &y2))
+    if (rb_clip_line(&x1, &y1, &x2, &y2))
         arduboy.drawLine((int16_t)x1, (int16_t)y1, (int16_t)x2, (int16_t)y2, WHITE);
 }
 
@@ -190,13 +130,13 @@ void rb_pixel(int32_t x, int32_t y)
 
 void rb_text(int32_t x, int32_t y, const char *pstr)
 {
-    arduboy.setCursor(near16(x), near16(y));
+    arduboy.setCursor(rb_near16(x), rb_near16(y));
     arduboy.print(reinterpret_cast<const __FlashStringHelper *>(pstr));
 }
 
 void rb_number(int32_t x, int32_t y, int32_t v)
 {
-    arduboy.setCursor(near16(x), near16(y));
+    arduboy.setCursor(rb_near16(x), rb_near16(y));
     arduboy.print((long)v);
 }
 
@@ -208,6 +148,7 @@ void rb_sound(const uint16_t *tones_data)
 /* ---- Trace: nothing on the device ---- */
 
 void rb_trace_step(uint32_t frame, const char *phase) { (void)frame; (void)phase; }
+void rb_trace_rule(const char *rule) { (void)rule; }
 void rb_trace_fire(const char *rule) { (void)rule; }
 void rb_trace_begin(char kind, const char *name) { (void)kind; (void)name; }
 void rb_trace_int(int32_t v) { (void)v; }

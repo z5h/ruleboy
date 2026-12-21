@@ -52,6 +52,11 @@ void rb_trace_step(uint32_t frame, const char *phase)
     step_phase = phase;
 }
 
+void rb_trace_rule(const char *rule)
+{
+    (void)rule;
+}
+
 void rb_trace_fire(const char *rule)
 {
     put(&b_fires, "fire ");

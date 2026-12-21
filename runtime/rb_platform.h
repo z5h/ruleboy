@@ -4,7 +4,7 @@
 
    rb_common.c holds the shared part (integers, PRNG, buttons, the error
    flag and the frame counter). Each platform implements the rest once:
-   platform_arduboy.cpp (device), platform_sdl.c (desktop),
+   platform_arduboy.cpp (device), platform_web.c (browser, WebAssembly),
    platform_headless.c (tests). The generated sketch defines rb_power_on
    and rb_run_frame.
 
@@ -101,6 +101,7 @@ void rb_sound(const uint16_t *tones);                  /* PROGMEM tones */
    rb_trace_int, rb_trace_name and rb_trace_str add values, and
    rb_trace_end finishes it. type and field may be 0. */
 void rb_trace_step(uint32_t frame, const char *phase);
+void rb_trace_rule(const char *rule);    /* about to try this rule; not dumped */
 void rb_trace_fire(const char *rule);
 void rb_trace_begin(char kind, const char *name);
 void rb_trace_int(int32_t v);

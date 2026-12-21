@@ -2,7 +2,7 @@
 
 Dec 19, 2026 · @Mark
 
-How to build the Ruleboy compiler, runtime and tools described in Doc. The compiler is written in SWI-Prolog; it emits plain C++ that builds with the Arduino toolchain for the device and with a C compiler for the desktop.
+How to build the Ruleboy compiler, runtime and tools described in Doc. The compiler is written in SWI-Prolog; it emits plain C++ that builds with the Arduino toolchain for the device, with clang to WebAssembly for the web runner, and with a C compiler for the headless tests.
 
 ## Approach
 
@@ -22,14 +22,14 @@ The whole project consists of four pieces: a Prolog compiler, a small hand-writt
 | Compiler (`ruleboy`) | SWI-Prolog | `.rboy` → Arduino sketch folder; checks, memory and cost reports |
 | Runtime | C/C++ | Platform layer: screen, buttons, sound, sprites, PRNG, error flag, trace hooks |
 | Reference interpreter | SWI-Prolog | Executes the spec’s operational semantics directly; the test oracle |
-| Desktop runner | C + SDL2 | The generated code plus a desktop platform layer and a store viewer |
+| Web runner | C → WebAssembly, plus JavaScript | The generated code plus a web platform layer, in one HTML page with a store viewer |
 
 **Principles**
 
 - **The spec is the source of truth.** When it is ambiguous, record the question in the spec’s Open questions instead of guessing.
 - **Two independent implementations of the semantics.** The interpreter is written from the spec, not from the code generator. They share only the front end and the layout decisions.
 - **Generated code is boring.** Plain C with nested loops and fixed arrays, readable enough to debug in the Ardens emulator.
-- **Same code everywhere.** The device and the desktop runner compile the same generated C, and differ only in the platform layer.
+- **Same code everywhere.** The device and the web runner compile the same generated C, and differ only in the platform layer.
 - **Errors are for children.** Every compiler message names a line and says what to do, in one plain sentence.
 
 ## Architecture
@@ -58,6 +58,7 @@ ruleboy/
     cost.pl                 worst-case matching cost per rule and frame
     ir.pl                   rules -> loop-nest plans
     codegen.pl              IR -> C++ sketch
+    web.pl                  sketch -> .wasm -> one HTML page (web runner)
     assets.pl               sprites, sounds, grids, lists -> PROGMEM data
     messages.pl             all user-facing message texts
   interp/
@@ -66,8 +67,13 @@ ruleboy/
   runtime/
     rb_platform.h           the platform interface the generated code calls
     rb_common.c             PRNG, error flag, integer helpers
+    rb_config.h             build options (each sketch gets its own copy)
+    rb_fill.h               filled rectangles into a page-ordered screen buffer
+    rb_draw.h               clipping and drawing shared by the device and web
     platform_arduboy.cpp    Arduboy2 + ArduboyTones
-    platform_sdl.c          desktop window, keyboard, sound, store viewer
+    platform_web.c          WebAssembly: screen buffer, font, trace imports
+    web_runner.html         page template: canvas, keys, sound, store viewer
+    rb_trace.js             the page's trace imports: rebuild the dump
     platform_headless.c     no window: scripted input, dumps to stdout
   examples/
     coin_grab.rboy
@@ -77,11 +83,12 @@ ruleboy/
     diff/                   programs + input scripts for differential tests
     unit/                   plunit tests per compiler module
   tools/
-    difftest.pl             runs interpreter vs headless build, compares dumps
+    difftest.pl             runs interpreter vs headless and web builds, compares dumps
+    wasm_dump.mjs           runs the web build's .wasm under node, prints the dump
     gen_inputs.pl           random input scripts with fixed seeds
 ```
 
-The compiler writes a self-contained sketch folder, for example `out/coin_grab/`, holding `coin_grab.ino` plus copies of the runtime files. The Arduino toolchain needs nothing else, and the folder can be zipped and shared.
+The compiler writes a self-contained sketch folder, for example `out/coin_grab/`, holding `coin_grab.ino` plus copies of the runtime files. The Arduino toolchain needs nothing else, and the folder can be zipped and shared. `ruleboy web` also writes `out/coin_grab/coin_grab.html`, a single page that plays the game in a browser.
 
 ## Compiler front end
 
@@ -228,9 +235,9 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 | Lifecycle | `rb_plat_init(fps)`, `rb_plat_frame_ready()`, `rb_plat_buttons()`, `rb_plat_seed()` |
 | Screen | `rb_plat_clear()`, `rb_plat_display()`, `rb_draw_sprite(img, frame, x, y)`, `rb_fill`, `rb_erase`, `rb_rect`, `rb_line`, `rb_pixel`, `rb_text(x, y, pstr)`, `rb_number(x, y, v)` |
 | Sound | `rb_sound(tones)` |
-| Trace | `rb_trace_step(frame, phase)`, `rb_trace_fire(rule)`, `rb_trace_action(…)`, `rb_trace_fact(…)`, `rb_trace_error(code)` |
+| Trace | `rb_trace_step(frame, phase)`, `rb_trace_rule(rule)`, `rb_trace_fire(rule)`, `rb_trace_begin(kind, name)`, `rb_trace_int(v)`, `rb_trace_name(s)`, `rb_trace_str(s)`, `rb_trace_end()`, `rb_trace_error(code, type, field)`, `rb_trace_step_end()` |
 
-On desktop, `PROGMEM` is defined as nothing and `pgm_read_*` as plain reads, so asset data compiles unchanged. On the device the trace functions are empty inlines, which the compiler removes.
+`rb_trace_rule` names the rule about to be tried, so a runner can say which rule an error came from; it is not part of the dump. Off the device, `PROGMEM` is defined as nothing and `pgm_read_*` as plain reads, so asset data compiles unchanged. On the device the trace functions are empty inlines, which the compiler removes.
 
 ### Arduboy (`platform_arduboy.cpp`)
 
@@ -243,12 +250,15 @@ On desktop, `PROGMEM` is defined as nothing and `pgm_read_*` as plain reads, so 
 - Build options reach every file through `rb_config.h`, which `build` writes into the sketch folder.
 - Trace calls are compiled out with their strings (`RB_T`), so names cost no flash on the device.
 
-### Desktop (`platform_sdl.c`)
+### Web (`platform_web.c`, `web_runner.html`)
 
-- A 128×64 framebuffer scaled 6×. Arrow keys are the D-pad; Z and X are A and B.
-- Sound is a square wave queued through SDL audio.
-- Runner keys: P pauses, N advances one frame, D dumps the store, T toggles rule tracing.
-- Version 1 prints dumps and traces to the terminal. An in-window store panel can come later.
+`ruleboy web game.rboy` writes `out/game/game.html`, one self-contained page; `ruleboy run` also opens it in the browser. (An SDL desktop runner was planned first; a page needs nothing installed to play, is easy to share, and makes the store viewer easy to build.)
+
+- The generated sketch, `rb_common.c` and `platform_web.c` are compiled by clang for `wasm32` with `-ffreestanding -nostdlib` and linked by `wasm-ld` (Homebrew `lld`). No Emscripten and no C library: `platform_web.c` supplies the few memory functions the compiler may call. The `.wasm` is embedded in the page as base64.
+- The screen is a 1024-byte buffer in the Arduboy2 layout, drawn in C exactly as on the device, pixel for pixel: `rb_fill.h`, the clipping in `rb_draw.h`, Arduboy2's Bresenham lines, `drawSelfMasked` sprites, and its 5×7 font in a 6×8 cell that also clears the unlit pixels. The font is read at build time from the pinned Arduboy2 library in `.arduino/` (`make setup`), and the page carries that library's BSD license text.
+- JavaScript copies the buffer to a canvas scaled 6×, paces frames at `fps`, maps the arrow keys to the D-pad and Z and X to A and B, and plays sounds as a WebAudio square wave from the same tone arrays.
+- Built with `-DRB_TRACE`: the trace calls are WebAssembly imports, from which the page rebuilds the canonical dump lines. The side panel shows the store after each phase of the last frame, the rules that fired, and every error line with its rule, phase and frame.
+- Runner keys: P pauses, N advances one frame while paused, R restarts from power-on, T toggles a running trace of fired rules.
 
 ### Headless (`platform_headless.c`)
 
@@ -330,14 +340,14 @@ The semantic corner tests should cover at least:
 - guard groups with joins, `not` and `count`
 - two rules competing to remove the same fact
 
-`difftest.pl` stops at the first differing line and prints the step plus the dumps around it. Every bug it finds becomes a corner test.
+Each program is also built for the web and its `.wasm` run under node (`tools/wasm_dump.mjs`, with the page's own `rb_trace.js`), so the page's dump is checked too; without node, clang or wasm-ld that build is skipped with a notice. `difftest.pl` stops at the first differing line and prints the step plus the dumps around it. Every bug it finds becomes a corner test.
 
 ## Toolchain and commands
 
 **Install (macOS)**
 
 ```
-brew install swi-prolog arduino-cli sdl2
+brew install swi-prolog arduino-cli lld
 make setup        # AVR core, plus Arduboy2 and ArduboyTones in .arduino/
 ```
 
@@ -351,7 +361,8 @@ On Apple Silicon, the Arduino AVR toolchain still needs Rosetta 2 (`softwareupda
 swipl compiler/ruleboy.pl check  game.rboy                 # errors and warnings only
 swipl compiler/ruleboy.pl report game.rboy                 # memory table and cost per rule
 swipl compiler/ruleboy.pl build  game.rboy -o out/         # writes out/game/game.ino + runtime
-swipl compiler/ruleboy.pl run    game.rboy                 # builds and starts the SDL runner
+swipl compiler/ruleboy.pl web    game.rboy -o out/         # writes out/game/game.html (web runner)
+swipl compiler/ruleboy.pl run    game.rboy                 # writes the page and opens it in a browser
 swipl compiler/ruleboy.pl interp game.rboy --inputs s.txt  # interpreter dump to stdout
 ```
 
@@ -367,14 +378,14 @@ arduino-cli upload -p <port> --fqbn arduino:avr:leonardo out/game
 
 The `.hex` file in `out/game/build/` (the one without `with_bootloader` in its name) loads directly into Ardens.
 
-**Desktop:** `run` compiles the generated sketch as C++ with `-DRB_PLATFORM_SDL`, together with the runtime and `sdl2-config --cflags --libs`. The headless build uses `-DRB_PLATFORM_HEADLESS` and needs no SDL.
+**Web:** `web` and `run` compile the generated sketch with `-DRB_PLATFORM_WEB -DRB_TRACE` for `wasm32` (clang plus `wasm-ld` from Homebrew `lld`) and embed it in the page. The font comes from the Arduboy2 library in `.arduino/` (`make setup`), written to `rb_font.h` in the sketch folder; the page carries Arduboy2's license text. The headless build uses `-DRB_PLATFORM_HEADLESS` and the host's `cc`.
 
 **Make targets**
 
 | Target | Runs |
 | --- | --- |
 | `make test` | plunit plus parse, check, and layout/cost golden tests |
-| `make difftest` | semantic corners plus the differential tests |
+| `make difftest` | semantic corners plus the differential tests, headless and web builds |
 | `make device` | `arduino-cli compile` for the hand-written sketch and every example; hex files in `out/device/NAME/` |
 | `make dist` | a standalone compiler (`swipl -o ruleboy -c compiler/ruleboy.pl`) |
 
@@ -396,8 +407,8 @@ Build in this order. Each milestone ends with tests passing and a working comman
   - Done when: `make difftest` passes on the corner tests and on `coin_grab` with 20 random scripts.
 - [x] **M6 Device.** The Arduboy platform: sprites, text, sound, buttons, the debug error marker.
   - Done when: `coin_grab` plays correctly in Ardens, its RAM and flash are recorded, and the store budget and cost limit are calibrated.
-- [ ] **M7 Desktop runner.** SDL platform with pause, step, dump and trace keys; `ruleboy run`.
-  - Done when: `coin_grab` plays on the desktop with the same behaviour as in Ardens.
+- [x] **M7 Web runner.** WebAssembly platform and a single-page runner with pause, step, store viewer and trace; `ruleboy web` and `ruleboy run`.
+  - Done when: `coin_grab` plays in a browser with the same behaviour as in Ardens, and the page's dump matches the headless build on the difftest scripts.
 - [ ] **M8 Polish.** Review message wording with a child, write two or three more example games, and `make dist`.
 
 M4 comes before M5 on purpose. Once the oracle exists, every code generator bug shows up as a dump difference, not as a puzzling game on the device.
@@ -444,7 +455,7 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
   - *Still to confirm on hardware:* `ruleboy build --profile` shows the longest frame in microseconds. If the cost limit proves too loose or tight, change the constant in `ruleboy.pl` and in the spec.
   - *coin_grab:* store 100 bytes; flash 15652 bytes (54%); globals 1324 bytes (51%); frame cost 428 of 5333 at 30 fps. Plays correctly in Ardens. The `--profile` build typically shows 22888 µs of the 33333 µs frame; matching accounts for only about 1.3 ms of that, and the estimated cause is drawing about 70 walls with `fill`, which Arduboy2 draws pixel by pixel. Drawing is not part of the cost model. `fill` now writes whole bytes (`rb_fill.h`; flash 15754 bytes), and the reading dropped below 9000 µs, rising to 12232 µs on the "You win!" screen. Text is now the largest cost (Arduboy2 draws it pixel by pixel, an estimated 200 µs a character); a byte-wise text routine is a candidate for M8.
 - **Board package.** Generic `arduino:avr:leonardo` works for the original Arduboy. The community Arduboy board package would be needed for Arduboy FX flash features.
-- **Faster edit loop.** The interpreter could drive the SDL window directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
+- **Faster edit loop.** The interpreter could drive the web page directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
 - **Parser error recovery.** Version 1 reports only the first syntax error. Recovering at `.` to report several is a later improvement.
 - **Editor support.** A small syntax-highlighting grammar (TextMate, for VS Code) would help children read rules.
 - **Language server and formatter (later).** Both should reuse this compiler’s lexer, parser, resolve and check passes, not reimplement them. Not needed yet, but these choices keep the door open, and each is a known gap to close before that work starts:

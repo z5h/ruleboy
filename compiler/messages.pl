@@ -73,6 +73,16 @@ message(file_not_found, []) -->
     [ "I can't find this file."-[] ].
 message(built, [Path]) -->
     [ "Wrote the sketch `~w`."-[Path] ].
+message(web_built, [Path]) -->
+    [ "Wrote the web page `~w`."-[Path] ].
+message(no_arduboy_lib, [Path]) -->
+    [ "I can't find the Arduboy2 library (`~w`), so run `make setup` first."-[Path] ].
+message(no_tool, [Tool, Hint]) -->
+    [ "I can't find `~w`, which the web runner needs; ~w."-[Tool, Hint] ].
+message(web_compile_failed, [Output]) -->
+    [ "The web build failed, which is a bug in Ruleboy; please report it with this output:~n~w"-[Output] ].
+message(open_page, [Path]) -->
+    [ "Open `~w` in a browser to play."-[Path] ].
 
 % ---- lexical errors
 

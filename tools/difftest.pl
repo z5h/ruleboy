@@ -1,4 +1,5 @@
-/*  Differential test: the reference interpreter vs the headless C build.
+/*  Differential test: the reference interpreter vs the headless C build
+    and the web (WebAssembly) build.
 
     swipl tools/difftest.pl                 every case below
     swipl tools/difftest.pl FILE.rboy ...   20 random scripts per file
@@ -11,8 +12,10 @@
         scripts of 600 frames (tools/gen_inputs.pl, seeds 1 to 20).
 
     Each program is built into out/difftest/NAME/ and compiled with
-    -DRB_PLATFORM_HEADLESS -DRB_TRACE. Both dumps must be equal byte for
-    byte. At the first difference the tool prints the step and the
+    -DRB_PLATFORM_HEADLESS -DRB_TRACE; the same folder is also built for
+    the web (compiler/web.pl) and run under node by tools/wasm_dump.mjs,
+    unless node, clang or wasm-ld is missing. All dumps must be equal byte
+    for byte. At the first difference the tool prints the step and the
     lines around it, and exits with status 1. Every bug it finds should
     become a corner test.
 */
@@ -22,6 +25,8 @@
 :- use_module(library(lists)).
 :- use_module(library(apply)).
 :- use_module('../compiler/ruleboy').
+:- use_module('../compiler/web').
+:- use_module('../compiler/messages').
 :- use_module(gen_inputs).
 
 :- initialization(main, main).
@@ -55,12 +60,17 @@ default_cases(Cases) :-
 run_case(Case, R0-F0, R-F) :-
     case_file(Case, File),
     (   build_headless(File, Bin)
-    ->  case_runs(Case, Runs),
-        length(Runs, N),
-        R is R0 + N,
-        (   forall(member(Run, Runs), same_dump(File, Bin, Run))
-        ->  format("ok   ~w (~d runs)~n", [File, N]), F = F0
-        ;   F is F0 + 1
+    ->  (   build_wasm(File, Wasm)
+        ->  case_runs(Case, Runs),
+            length(Runs, N),
+            R is R0 + N,
+            Builds = [build('headless C', c(Bin)) | Wasm],
+            (   forall(member(Run, Runs), same_dumps(File, Builds, Run))
+            ->  format("ok   ~w (~d runs)~n", [File, N]), F = F0
+            ;   F is F0 + 1
+            )
+        ;   format("FAIL ~w: the web build failed~n", [File]),
+            R = R0, F is F0 + 1
         )
     ;   format("FAIL ~w: the headless build failed~n", [File]),
         R = R0, F is F0 + 1
@@ -133,6 +143,33 @@ build_headless(File, Bin) :-
     compile('c++', Dir, [ '-std=c++11', '-x', 'c++', '-c', Ino, '-o', 'game.o' | Flags ]),
     compile('c++', Dir, [ '-o', game, 'game.o', 'rb_common.o', 'platform_headless.o' ]).
 
+%   build_wasm(+File, -Builds): the web build (compiler/web.pl) of the
+%   folder build_headless wrote, run by tools/wasm_dump.mjs under node.
+%   Without node, clang or wasm-ld the web build is skipped, with a
+%   notice (Builds = []); any other failure fails.
+build_wasm(File, Builds) :-
+    work_dir(File, Dir),
+    file_base_name(Dir, Name),
+    (   \+ node(_)
+    ->  skip_notice("node is not on PATH"), Builds = []
+    ;   wasm_build(Dir, Name, Result),
+        (   Result = ok(Wasm)
+        ->  Builds = [build('web (wasm)', wasm(Wasm))]
+        ;   Result = error(msg(_, no_tool, _, [Tool, _]))
+        ->  format(atom(Why), "~w is missing", [Tool]),
+            skip_notice(Why), Builds = []
+        ;   Result = error(Msg),
+            print_msgs(user_output, File, [Msg]),
+            fail
+        )
+    ).
+
+node(Node) :-
+    absolute_file_name(path(node), Node, [access(execute), file_errors(fail)]).
+
+skip_notice(Why) :-
+    format("     (web build skipped: ~w)~n", [Why]).
+
 %   Runs a compiler in Dir. Its messages are shown, except macOS's xcrun
 %   cache notice, which a sandbox can trigger and which is harmless.
 compile(Cmd, Dir, Args) :-
@@ -152,15 +189,36 @@ noise(L) :- sub_string(L, _, _, _, "xcrun_db").
 % ---------------------------------------------------------------------
 % Comparing
 
-same_dump(File, Bin, run(Script, Options)) :-
+same_dumps(File, Builds, Run) :-
+    Run = run(Script, Options),
     interp_dump(File, Script, Options, Want),
-    c_dump(Bin, Script, Options, Got),
+    forall(member(Build, Builds), same_dump(File, Want, Run, Build)).
+
+same_dump(File, Want, run(Script, Options), build(Label, How)) :-
+    build_dump(How, Script, Options, Got),
     (   Want == Got
     ->  true
-    ;   format("FAIL ~w with ~w ~w~n", [File, Script, Options]),
-        show_difference(Want, Got),
+    ;   format("FAIL ~w (~w) with ~w ~w~n", [File, Label, Script, Options]),
+        show_difference(Want, Got, Label),
         fail
     ).
+
+build_dump(c(Bin), Script, Options, Dump) :-
+    c_dump(Bin, Script, Options, Dump).
+build_dump(wasm(Wasm), Script, Options, Dump) :-
+    node(Node),
+    run_args(Script, Options, Args),
+    process_create(Node, ['tools/wasm_dump.mjs', Wasm | Args],
+                   [stdout(pipe(Out)), process(P)]),
+    read_string(Out, _, Dump),
+    close(Out),
+    process_wait(P, _).
+
+run_args(Script, Options, Args) :-
+    (   Script == none -> A1 = [] ; A1 = [Script] ),
+    findall(A, ( member(O, Options), O =.. [K, V],
+                 atom_concat('--', K, Flag), member(A, [Flag, V]) ), A2),
+    append(A1, A2, Args).
 
 interp_dump(File, Script, Options0, Dump) :-
     (   Script == none -> Options1 = Options0 ; Options1 = [inputs(Script)|Options0] ),
@@ -172,10 +230,7 @@ interp_dump(File, Script, Options0, Dump) :-
         close(Null)).
 
 c_dump(Bin, Script, Options, Dump) :-
-    (   Script == none -> A1 = [] ; A1 = [Script] ),
-    findall(A, ( member(O, Options), O =.. [K, V],
-                 atom_concat('--', K, Flag), member(A, [Flag, V]) ), A2),
-    append(A1, A2, Args),
+    run_args(Script, Options, Args),
     absolute_file_name(Bin, Abs),
     process_create(Abs, Args, [stdout(pipe(Out)), process(P)]),
     read_string(Out, _, Dump),
@@ -184,14 +239,14 @@ c_dump(Bin, Script, Options, Dump) :-
 
 %   The first differing line, with the step it belongs to and a few lines
 %   of each dump around it.
-show_difference(Want, Got) :-
+show_difference(Want, Got, Label) :-
     split_string(Want, "\n", "", Ws),
     split_string(Got, "\n", "", Gs),
     first_diff(Ws, Gs, 0, N),
     step_line(Ws, N, Step),
     format("  first difference at line ~d, in: ~s~n", [N + 1, Step]),
     format("  interpreter:~n", []), show_around(Ws, N),
-    format("  headless C:~n", []), show_around(Gs, N).
+    format("  ~w:~n", [Label]), show_around(Gs, N).
 
 first_diff([W|Ws], [G|Gs], N0, N) :-
     W == G, !,

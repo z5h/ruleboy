@@ -20,7 +20,7 @@ Read aloud: when left is pressed and there is no wall to the left, replace the p
 - Learnable by children: one idea (facts and rules); no loops, pointers or explicit control flow.
 - Predictable: deterministic, every frame terminates, and no rule can retrigger itself.
 - Fits the ATmega32U4 (2.5 KB RAM, of which the screen buffer takes 1 KB; 32 KB flash): no heap.
-- Inspectable: a desktop runner, built from the same generated code, shows the facts and the rules that fired in each phase.
+- Inspectable: a web runner, built from the same generated code, shows the facts and the rules that fired in each phase.
 
 **Non-goals:** fast or large games, general computation, logic variables, constraint solving, floating point.
 
@@ -252,7 +252,7 @@ Let S be the facts visible when the step starts. During the step, the *readable*
 - Each pool-stored type is enumerated in ascending slot order. A new fact takes the lowest free slot at the moment it is inserted, and a removed fact’s slot is free immediately.
 - Each set-stored type is enumerated in ascending order of its field values, with the first field most significant. Which types are set-stored is defined under Compilation.
 
-Canonical order is part of the semantics so that the device and the desktop runner always agree.
+Canonical order is part of the semantics so that the device and the web runner always agree.
 
 **Insertion into a full pool** drops the new fact and sets the error flag.
 
@@ -354,7 +354,7 @@ The compiler rejects a program with any error below. Each message gives the file
 
 The compiler emits one C++ sketch (`.ino`) that uses the Arduboy2 and ArduboyTones libraries and builds with the standard Arduino toolchain. The same file runs on the device and in the Ardens emulator.
 
-**Desktop runner.** The same generated code is compiled for the desktop against a small platform layer (screen, buttons, sound) with tracing switched on. Because the code is shared, the runner’s semantics match the device’s by construction. The runner shows the store after each step, the rules that fired, and every error-flag event, with its rule, phase and frame.
+**Web runner.** The same generated code is compiled to WebAssembly against a small platform layer (screen, buttons, sound) with tracing switched on, and packed into a single HTML page that runs in any browser. Because the code is shared, the runner’s semantics match the device’s by construction. The runner shows the store after each step, the rules that fired, and every error-flag event, with its rule, phase and frame.
 
 **Storage.** Each fact type uses one of two layouts, chosen by a fixed rule so that canonical order is the same everywhere.
 

@@ -11,7 +11,9 @@
               warnings go to stderr
       build   write the Arduino sketch folder OUT/NAME/ (NAME.ino plus the
               runtime files); -o OUT, default out
-      run     (M7)
+      web     build, then the web runner page OUT/NAME/NAME.html (needs
+              clang, wasm-ld and the Arduboy2 library from make setup)
+      run     web, then open the page in the browser
 
     Options: --store-budget N (default 1000 bytes), --cost-limit N
     (default 160000 / fps checks per frame), --debug (build: blink a
@@ -35,6 +37,8 @@
 :- use_module(ir).
 :- use_module(codegen).
 :- use_module(messages).
+:- use_module(web).
+:- use_module(library(process)).
 :- use_module('../interp/interp').
 :- use_module('../interp/inputs').
 :- use_module('../interp/dump').
@@ -54,7 +58,7 @@ main(Argv) :-
 
 usage :-
     format(user_error,
-           "usage: swipl compiler/ruleboy.pl <parse|check|report|build|run|interp> file.rboy~n",
+           "usage: swipl compiler/ruleboy.pl <parse|check|report|build|web|run|interp> file.rboy~n",
            []).
 
 %!  run_command(+Command, +File, +Options, +Out, -Status)
@@ -101,11 +105,50 @@ run_command(build, File, Options, Out, Status) :- !,
         print_msgs(Out, File, [msg(info, built, none, [Ino])])
     ;   true
     ).
-run_command(Cmd, _, _, Out, 2) :-
-    memberchk(Cmd-M, [run-'M7']), !,
-    format(Out, "`~w` is not available yet (milestone ~w).~n", [Cmd, M]).
+run_command(web, File, Options, Out, Status) :- !,
+    web_command(File, Options, Out, Status, _).
+run_command(run, File, Options, Out, Status) :- !,
+    web_command(File, Options, Out, Status0, Html),
+    (   Status0 == 0
+    ->  open_page(File, Html, Out, Status)
+    ;   Status = Status0
+    ).
 run_command(Cmd, _, _, Out, 2) :-
     format(Out, "Unknown command `~w`.~n", [Cmd]).
+
+%!  web_command(+File, +Options, +Out, -Status, -Html)
+%
+%   build, then the web page OUT/NAME/NAME.html (compiler/web.pl).
+
+web_command(File, Options, Out, Status, Html) :-
+    checked_file(File, Options, Out, Checked, Status0),
+    (   Status0 == 0
+    ->  option(out(OutDir), Options, out),
+        build(File, Checked, OutDir, Options, Ino),
+        file_directory_name(Ino, Dir),
+        file_base_name(Dir, Name),
+        web_page(Dir, Name, File, Result),
+        (   Result = ok(Html)
+        ->  print_msgs(Out, File, [msg(info, web_built, none, [Html])]),
+            Status = 0
+        ;   Result = error(Msg),
+            print_msgs(Out, File, [Msg]),
+            Status = 1
+        )
+    ;   Status = Status0
+    ).
+
+%   Opens the page in the default browser (macOS `open`, elsewhere
+%   `xdg-open`). If that fails, says where the page is.
+open_page(_File, Html, _Out, 0) :-
+    (   current_prolog_flag(apple, true) -> Opener = open ; Opener = 'xdg-open' ),
+    absolute_file_name(Html, Abs),
+    catch(( process_create(path(Opener), [Abs],
+                           [ stdout(null), stderr(null), process(P) ]),
+            process_wait(P, exit(0)) ),
+          _, fail), !.
+open_page(File, Html, Out, 0) :-
+    print_msgs(Out, File, [msg(info, open_page, none, [Html])]).
 
 %!  checked_file(+File, +Options, +Out, -Checked, -Status)
 %
@@ -222,9 +265,11 @@ config_define(profile(true), '#define RB_PROFILE 1\n').
 
 runtime_file('rb_platform.h').
 runtime_file('rb_fill.h').
+runtime_file('rb_draw.h').
 runtime_file('rb_common.c').
 runtime_file('platform_headless.c').
 runtime_file('platform_arduboy.cpp').
+runtime_file('platform_web.c').
 
 runtime_dir(Dir) :-
     module_property(ruleboy, file(F)),

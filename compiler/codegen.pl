@@ -621,6 +621,8 @@ rule_def(Info, Source, Plan) -->
     lines(HelperLines),
     f('// ~w (~w:~d)', [Name, Source, Line]),
     f('static void r~d(void) {', [Id]),
+    { c_string(Name, NL) },
+    f('RB_T(rb_trace_rule(~w));', [NL]),
     lines(Body),
     l('}'),
     l('').
@@ -931,6 +933,7 @@ phase_fn(Plans, Flags, Ph) -->
     f('RB_T(rb_trace_step(rb_frames, "~w"));', [Ph]),
     foldl_dcg(flag_add, Fs),
     foldl_dcg(rule_call, Ids),
+    l('RB_T(rb_trace_rule(""));'),
     l('rb_commit();'),
     foldl_dcg(clear_type, Fs),
     l('RB_T(rb_dump());'),
