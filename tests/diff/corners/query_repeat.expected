@@ -1,0 +1,30 @@
+step 0 frame 0 phase start
+fire start:7
+fact g 1 2
+fact g 3 3
+fact g 2 2
+fact s 1 1
+fact s 1 2
+fact s 3 3
+step 1 frame 0 phase restart
+fact g 1 2
+fact g 3 3
+fact g 2 2
+fact s 1 1
+fact s 1 2
+fact s 3 3
+step 2 frame 0 phase p
+fire p:9
+fire p:10
+fire p:11
+action number 0 0 2
+action number 1 0 2
+action number 2 0 0
+fact pressed a
+fact held a
+fact g 1 2
+fact g 3 3
+fact g 2 2
+fact s 1 1
+fact s 1 2
+fact s 3 3

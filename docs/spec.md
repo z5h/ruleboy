@@ -66,7 +66,7 @@ All values are small integers or named values; there are no floats, strings or c
 
 **Queries** read the store and may appear in any rule expression:
 
-- `f(a1, …, an)`, where `f` is a fact type, is `true` if a readable fact of type `f` matches. Each argument is an expression (compared for equality), `_`, or a variable not yet bound. Such a variable is *local*: it takes its value from the matching fact. A zero-field type is written bare: `got_coin`.
+- `f(a1, …, an)`, where `f` is a fact type, is `true` if a readable fact of type `f` matches. Each argument is an expression (compared for equality), `_`, or a variable not yet bound. Such a variable is *local*: it takes its value from the matching fact. As in heads, a local named again in the same query must equal that value, so `g(X, X)` matches facts whose two fields are equal. A zero-field type is written bare: `got_coin`.
 - **Groups.** In a guard, and inside parentheses, `,` means *and* and forms a *group*. A local variable bound by a query may be used in any later condition of its group. The group is true if some values of its local variables make every condition true. Evaluation runs left to right and stops at the first solution, so a rule fires once however many solutions exist. Example: `ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2` means some ghost is near.
 - **Negation.** `not` binds tighter than `,`, so a negated group needs parentheses: `not (ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2)` means no ghost is near.
 - **Counting.** `count(c1, …, ck)` is the number of solutions of the group, e.g. `count(coin(_, _))` or `count(ghost(GX, _), GX > 8)`.
@@ -224,7 +224,7 @@ Each frame runs the phases in order, and each phase is a single step. `start` an
 4. Run each phase p1 … pn in order.
 5. Clear every remaining input event.
 6. Send the screen buffer to the display and increment `frame`.
-7. If any rule called `restart` during the frame, run `restart`.
+7. If any rule called `restart` during the frame, run `restart`. A rule that calls `restart` while the `restart` phase runs (at power-on, or after a frame) asks for one more `restart`, after the next frame.
 
 ### Restart
 

@@ -1,0 +1,213 @@
+/*  Differential test: the reference interpreter vs the headless C build.
+
+    swipl tools/difftest.pl                 every case below
+    swipl tools/difftest.pl FILE.rboy ...   20 random scripts per file
+
+    Plan: docs/implementation.md, "Test layers". Cases:
+      - the semantic corners (every .rboy file in tests/diff/corners), each with its
+        NAME.inputs script (if any) and the options of its `# golden:`
+        line;
+      - every .rboy file in tests/diff and examples, each with 20 random
+        scripts of 600 frames (tools/gen_inputs.pl, seeds 1 to 20).
+
+    Each program is built into out/difftest/NAME/ and compiled with
+    -DRB_PLATFORM_HEADLESS -DRB_TRACE. Both dumps must be equal byte for
+    byte. At the first difference the tool prints the step and the
+    lines around it, and exits with status 1. Every bug it finds should
+    become a corner test.
+*/
+
+:- use_module(library(process)).
+:- use_module(library(readutil)).
+:- use_module(library(lists)).
+:- use_module(library(apply)).
+:- use_module('../compiler/ruleboy').
+:- use_module(gen_inputs).
+
+:- initialization(main, main).
+
+random_scripts(20).
+random_frames(600).
+
+main(Argv) :-
+    (   Argv == []
+    ->  default_cases(Cases)
+    ;   findall(random(F), member(F, Argv), Cases)
+    ),
+    foldl(run_case, Cases, 0-0, Runs-Failed),
+    length(Cases, NC),
+    (   Failed =:= 0
+    ->  format("difftest: ~d programs, ~d runs, all dumps equal.~n", [NC, Runs]),
+        halt(0)
+    ;   format("difftest: ~d of ~d programs differ.~n", [Failed, NC]),
+        halt(1)
+    ).
+
+default_cases(Cases) :-
+    expand_file_name('tests/diff/corners/*.rboy', Cs),
+    expand_file_name('tests/diff/*.rboy', Ds),
+    expand_file_name('examples/*.rboy', Es),
+    findall(corner(F), member(F, Cs), C1),
+    append(Ds, Es, Rs),
+    findall(random(F), member(F, Rs), C2),
+    append(C1, C2, Cases).
+
+run_case(Case, R0-F0, R-F) :-
+    case_file(Case, File),
+    (   build_headless(File, Bin)
+    ->  case_runs(Case, Runs),
+        length(Runs, N),
+        R is R0 + N,
+        (   forall(member(Run, Runs), same_dump(File, Bin, Run))
+        ->  format("ok   ~w (~d runs)~n", [File, N]), F = F0
+        ;   F is F0 + 1
+        )
+    ;   format("FAIL ~w: the headless build failed~n", [File]),
+        R = R0, F is F0 + 1
+    ).
+
+case_file(corner(F), F).
+case_file(random(F), F).
+
+%   A run is run(ScriptOrNone, Options).
+case_runs(corner(File), [run(Script, Options)]) :-
+    golden_options(File, Options),
+    file_name_extension(Base, rboy, File),
+    file_name_extension(Base, inputs, In),
+    (   exists_file(In) -> Script = In ; Script = none ).
+case_runs(random(File), Runs) :-
+    random_scripts(N),
+    random_frames(Frames),
+    work_dir(File, Dir),
+    findall(run(Script, []),
+            ( between(1, N, Seed),
+              format(atom(Name), 's~d.txt', [Seed]),
+              directory_file_path(Dir, Name, Script),
+              script_text(Seed, Frames, Text),
+              write_file(Script, Text) ),
+            Runs).
+
+%   Options from the corner's `# golden:` line; only frames and seed
+%   matter here.
+golden_options(File, Options) :-
+    setup_call_cleanup(open(File, read, S), read_line_to_string(S, First), close(S)),
+    (   string_concat("# golden:", Rest, First)
+    ->  split_string(Rest, " ", " ", Words),
+        findall(O, ( member(W, Words),
+                     split_string(W, "=", "", [K, V]),
+                     memberchk(K, ["frames", "seed"]),
+                     atom_string(Key, K), number_string(Num, V),
+                     O =.. [Key, Num] ),
+                Options)
+    ;   Options = []
+    ).
+
+work_dir(File, Dir) :-
+    file_base_name(File, B),
+    file_name_extension(Name, _, B),
+    directory_file_path('out/difftest', Name, Dir),
+    make_directory_path(Dir).
+
+write_file(Path, Text) :-
+    setup_call_cleanup(open(Path, write, S), write(S, Text), close(S)).
+
+% ---------------------------------------------------------------------
+% Building
+
+build_headless(File, Bin) :-
+    with_output_to(string(Msgs),
+                   ( current_output(O),
+                     run_command(build, File, [out('out/difftest')], O, Status) )),
+    (   Status == 0
+    ->  true
+    ;   format("~s", [Msgs]), fail
+    ),
+    work_dir(File, Dir),
+    file_base_name(File, B),
+    file_name_extension(Name, _, B),
+    file_name_extension(Name, ino, Ino),
+    directory_file_path(Dir, 'game', Bin),
+    Flags = ['-DRB_TRACE', '-DRB_PLATFORM_HEADLESS', '-O1', '-Wall', '-Wextra'],
+    compile(cc, Dir, [ '-std=c99', '-c', 'rb_common.c', '-o', 'rb_common.o' | Flags ]),
+    compile(cc, Dir, [ '-std=c99', '-c', 'platform_headless.c', '-o', 'platform_headless.o' | Flags ]),
+    compile('c++', Dir, [ '-std=c++11', '-x', 'c++', '-c', Ino, '-o', 'game.o' | Flags ]),
+    compile('c++', Dir, [ '-o', game, 'game.o', 'rb_common.o', 'platform_headless.o' ]).
+
+%   Runs a compiler in Dir. Its messages are shown, except macOS's xcrun
+%   cache notice, which a sandbox can trigger and which is harmless.
+compile(Cmd, Dir, Args) :-
+    process_create(path(Cmd), Args,
+                   [ cwd(Dir), stdout(null), stderr(pipe(E)), process(P) ]),
+    read_string(E, _, Err),
+    close(E),
+    process_wait(P, exit(Code)),
+    split_string(Err, "\n", "", Ls),
+    exclude(noise, Ls, Shown),
+    forall(member(L, Shown), format(user_error, "~s~n", [L])),
+    Code =:= 0.
+
+noise("").
+noise(L) :- sub_string(L, _, _, _, "xcrun_db").
+
+% ---------------------------------------------------------------------
+% Comparing
+
+same_dump(File, Bin, run(Script, Options)) :-
+    interp_dump(File, Script, Options, Want),
+    c_dump(Bin, Script, Options, Got),
+    (   Want == Got
+    ->  true
+    ;   format("FAIL ~w with ~w ~w~n", [File, Script, Options]),
+        show_difference(Want, Got),
+        fail
+    ).
+
+interp_dump(File, Script, Options0, Dump) :-
+    (   Script == none -> Options1 = Options0 ; Options1 = [inputs(Script)|Options0] ),
+    setup_call_cleanup(
+        open_null_stream(Null),
+        with_output_to(string(Dump),
+                       ( current_output(Out),
+                         run_command(interp, File, [msg_stream(Null)|Options1], Out, _) )),
+        close(Null)).
+
+c_dump(Bin, Script, Options, Dump) :-
+    (   Script == none -> A1 = [] ; A1 = [Script] ),
+    findall(A, ( member(O, Options), O =.. [K, V],
+                 atom_concat('--', K, Flag), member(A, [Flag, V]) ), A2),
+    append(A1, A2, Args),
+    absolute_file_name(Bin, Abs),
+    process_create(Abs, Args, [stdout(pipe(Out)), process(P)]),
+    read_string(Out, _, Dump),
+    close(Out),
+    process_wait(P, _).
+
+%   The first differing line, with the step it belongs to and a few lines
+%   of each dump around it.
+show_difference(Want, Got) :-
+    split_string(Want, "\n", "", Ws),
+    split_string(Got, "\n", "", Gs),
+    first_diff(Ws, Gs, 0, N),
+    step_line(Ws, N, Step),
+    format("  first difference at line ~d, in: ~s~n", [N + 1, Step]),
+    format("  interpreter:~n", []), show_around(Ws, N),
+    format("  headless C:~n", []), show_around(Gs, N).
+
+first_diff([W|Ws], [G|Gs], N0, N) :-
+    W == G, !,
+    N1 is N0 + 1,
+    first_diff(Ws, Gs, N1, N).
+first_diff(_, _, N, N).
+
+step_line(Ls, N, Step) :-
+    findall(L, ( nth0(I, Ls, L), I =< N, sub_string(L, 0, _, _, "step ") ), Steps),
+    (   last(Steps, Step) -> true ; Step = "(before the first step)" ).
+
+show_around(Ls, N) :-
+    From is max(0, N - 4),
+    To is N + 4,
+    forall(( between(From, To, I), nth0(I, Ls, L) ),
+           (   I =:= N
+           ->  format("  > ~s~n", [L])
+           ;   format("    ~s~n", [L])
+           )).

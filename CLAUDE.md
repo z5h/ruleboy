@@ -16,6 +16,8 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - swipl compiler/ruleboy.pl <check|report|build|run|interp> file.rboy
 - swipl compiler/ruleboy.pl interp file.rboy --inputs s.txt [--seed N] [--frames N]
 - swipl compiler/ruleboy.pl parse file.rboy [--pos]   AST dump (golden tests)
+- swipl compiler/ruleboy.pl build file.rboy [-o out]   sketch folder out/NAME/
+- swipl tools/difftest.pl [file.rboy ...]   difftest, or 20 random scripts per file
 
 ## Rules
 - interp/ must not import compiler/ir.pl or compiler/codegen.pl.

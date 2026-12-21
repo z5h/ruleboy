@@ -57,6 +57,7 @@ msg_line(File, msg(Sev, Code, Pos, Args), Line) :-
 
 severity_prefix(error, "").
 severity_prefix(warning, "warning: ").
+severity_prefix(info, "").
 
 msg_text(Code, Args, Text) :-
     (   phrase(message(Code, Args), Parts)
@@ -73,6 +74,8 @@ part_string(Fmt-Args, S) :- format(string(S), Fmt, Args).
 
 message(file_not_found, []) -->
     [ "I can't find this file."-[] ].
+message(built, [Path]) -->
+    [ "Wrote the sketch `~w`."-[Path] ].
 
 % ---- lexical errors
 

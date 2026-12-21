@@ -188,7 +188,9 @@ Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
 - Arithmetic uses `int32_t` locals. The helpers `rb_add`, `rb_sub` and `rb_mul` wrap `__builtin_*_overflow` and set the error flag. `rb_div` and `rb_rem` return 0 when dividing by zero and set the flag. `rb_sat(v, lo, hi)` saturates a value on insertion.
 - `rb_commit_all()` calls each type’s commit in declaration order. After the last phase, `rb_clear_events()` empties the system event types.
 - `run_start()` and `run_restart()` run the built-in phases like any other phase: add the flags, step, commit, clear the flags. `setup()` calls both; `loop()` calls `run_restart()` after a frame in which a rule called `restart`.
-- `#line` directives point C errors back at the `.rboy` line that produced them, which helps when debugging the generator.
+- Each rule function starts with a comment naming the rule and its `.rboy` line. (`#line` directives were considered, but they make errors in the generated code itself harder to find.)
+- Every expression is evaluated into `int32_t` temporaries in written order, because C leaves the order of a call's arguments unspecified, and random numbers and error lines depend on it.
+- A firing can only remove facts of its own removed heads (an `-all{…}` type cannot appear in another head), so before each candidate a loop re-checks only the outer levels that are removed heads, and stops if one is gone.
 
 ```
 // guard helper for: ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2
@@ -245,7 +247,8 @@ On desktop, `PROGMEM` is defined as nothing and `pgm_read_*` as plain reads, so 
 
 ### Headless (`platform_headless.c`)
 
-- Reads an input script, runs a fixed number of frames with a given seed, and writes the canonical dump (see the testing section) to stdout.
+- Reads an input script, runs a fixed number of frames with a given seed, and writes the canonical dump (see the testing section) to stdout: `game script.txt [--seed N] [--frames N]`.
+- Built with `-DRB_PLATFORM_HEADLESS -DRB_TRACE`. Each runtime file is wrapped in its platform's `#ifdef`, so the sketch folder can hold all of them.
 - It has no screen; drawing actions are logged as trace lines instead of rendered.
 - This build is what the differential tests run.
 
@@ -384,7 +387,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
   - Done when: the example reports 100 bytes (124 with the original event model), the spec’s `input:1` rule costs 9 and `move_left` costs 8.
 - [x] **M4 Reference interpreter.** Spec semantics, the dump format, input scripts, `ruleboy interp`.
   - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.
-- [ ] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.
+- [x] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.
   - Done when: `make difftest` passes on the corner tests and on `coin_grab` with 20 random scripts.
 - [ ] **M6 Device.** The Arduboy platform: sprites, text, sound, buttons, the debug error marker.
   - Done when: `coin_grab` plays correctly in Ardens, its RAM and flash are recorded, and the store budget and cost limit are calibrated.

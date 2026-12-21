@@ -458,6 +458,9 @@ query_args([A|As], Env, Prog, [Q|Qs], S0, S) :-
 
 query_arg(bind(X, _), _, _, bind(X), S, S) :- !.
 query_arg(anon(_), _, _, any, S, S) :- !.
+%   A local named again in the same query must equal the value its first
+%   occurrence took from the fact, as in heads (spec, Queries).
+query_arg(var(X, _), Env, _, same(X), S, S) :- \+ memberchk(X-_, Env), !.
 query_arg(E, Env, Prog, value(V), S0, S) :- eval(E, Env, Prog, V, S0, S).
 
 query_loop([], _, _, _, _, _, _, N, N, S, S, go).
@@ -479,6 +482,7 @@ query_match([Q|Qs], [V|Vs], Env0, Env) :-
 query_match1(bind(X), V, Env, [X-V|Env]).
 query_match1(any, _, Env, Env).
 query_match1(value(W), V, Env, Env) :- W == V.
+query_match1(same(X), V, Env, Env) :- memberchk(X-W, Env), W == V.
 
 % ---------------------------------------------------------------------
 % Expressions (spec, Types, values and expressions). Left to right;

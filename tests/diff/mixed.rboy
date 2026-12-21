@@ -1,0 +1,74 @@
+# Differential test program: features coin_grab does not use. Random
+# numbers, saturation, overflow and division by zero, bool, enum, sprite
+# and sound fields, pool keys and full pools, set storage with negative
+# ranges, count, joins, not, or, every, -all, lists and all actions.
+
+fps 20.
+const big = 30000.
+
+enum kind = red | green | blue.
+
+state dot(x: i8, y: u8, k: kind) cap 5 key(x, y).
+state cell(x: -2..3, on: bool) key(x, on).
+state pic(s: sprite, n: 0..9) cap 3.
+state tune(t: sound) key().
+state acc(v: i16) key().
+state tick(n: u16) cap 2.
+state mark(x: 0..7) key(x).
+state seen key().
+
+sprite a_pic = art
+  "#."
+  ".#".
+sprite b_pic = art
+  "##".
+sprite b_pic = art
+  "..".
+sprite b_pic = art
+  "#.".
+
+sound s1 = [440:10].
+sound s2 = [0:5, 880:20].
+
+phases input, grow, check, draw.
+
+start: once.
+  -once => acc(0), tune(s1), cell(-2, true), cell(3, false),
+           list { 'm' -> mark } "m.m..m.m".
+
+restart: again.
+  -again, -all{dot, pic} => dot(1, 1, red), pic(a_pic, 0).
+
+input:
+  pressed(left), -acc(V) => acc(V - big).
+  pressed(right), -acc(V) => acc(V + big).
+  pressed(up) => dot(random(-130, 130), random(0, 300), green).
+  pressed(down), -dot(X, Y, K) => K != blue | dot(X, Y + 1, blue).
+  held(a), -cell(X, B) => cell(X + 1, not B).
+  pressed(b), -tune(T) => T == s1 | tune(s2).
+  pressed(b), -tune(T) => tune(s1).
+  released(b) => restart.
+  held(left), held(right) => pic(b_pic, random(0, 12)).
+  -mark(X) => every(7), random(0, 1) == 1 | mark((X + 3) % 8).
+
+grow:
+  -tick(N) => every(3) | tick(N * 2 + 1).
+  pressed(up) => tick(65535 * 2).
+  -acc(V) => V / 0 == 0, V % 0 == 0 | acc(V).
+  pressed(down) => number(0, 0, 2147483647 + 1), number(0, 0, -2147483647 - 2).
+
+check:
+  -all{seen}, dot(X, Y, _), dot(X2, Y2, _) => X < X2, (Y == Y2 or Y + 1 == Y2) | seen.
+  -seen => not tick(_) | tune(s2).
+  pic(S, N), -pic(S, M) => N < M | .
+
+draw:
+  dot(X, Y, red) => pixel(X, Y).
+  dot(X, Y, green) => rect(X, Y, 3, 3), line(0, 0, X, Y).
+  dot(X, Y, blue) => fill(X, Y, 2, 2), erase(X, Y, 1, 1).
+  pic(S, N) => draw(S, N * 8, 10).
+  acc(V) => number(0, 50, V), text(0, 40, "acc é").
+  tune(T) => every(5) | sound(T).
+  cell(X, true) => number(X, 30, count(cell(_, _), mark(M), M > X)).
+  mark(X) => count(dot(_, _, K), K != red) > 1 | pixel(X, 60).
+  tick(N) => number(100, 0, N).

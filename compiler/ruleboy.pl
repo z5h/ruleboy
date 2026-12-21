@@ -9,7 +9,9 @@
       interp  run the reference interpreter and print the dump
               (--inputs script.txt, --seed N, --frames N); errors and
               warnings go to stderr
-      build, run   (later milestones)
+      build   write the Arduino sketch folder OUT/NAME/ (NAME.ino plus the
+              runtime files); -o OUT, default out
+      run     (M7)
 
     Options: --store-budget N (default 600 bytes), --cost-limit N (no
     default until calibrated in M6).
@@ -28,6 +30,8 @@
 :- use_module(check).
 :- use_module(layout).
 :- use_module(cost).
+:- use_module(ir).
+:- use_module(codegen).
 :- use_module(messages).
 :- use_module('../interp/interp').
 :- use_module('../interp/inputs').
@@ -87,8 +91,16 @@ run_command(interp, File, Options, Out, Status) :- !,
         )
     ;   Status = Status0
     ).
+run_command(build, File, Options, Out, Status) :- !,
+    checked_file(File, Options, Out, Checked, Status),
+    (   Status == 0
+    ->  option(out(OutDir), Options, out),
+        build(File, Checked, OutDir, Ino),
+        print_msgs(Out, File, [msg(info, built, none, [Ino])])
+    ;   true
+    ).
 run_command(Cmd, _, _, Out, 2) :-
-    memberchk(Cmd-M, [build-'M5', run-'M7']), !,
+    memberchk(Cmd-M, [run-'M7']), !,
     format(Out, "`~w` is not available yet (milestone ~w).~n", [Cmd, M]).
 run_command(Cmd, _, _, Out, 2) :-
     format(Out, "Unknown command `~w`.~n", [Cmd]).
@@ -155,11 +167,46 @@ limits(report(Rows, Total, Budget, PhaseCosts, Frame, Limit, _), Msgs) :-
     append(Msgs1, Msgs2, Msgs).
 
 opt_type(pos, pos, boolean).
+opt_type(o, out, file).
+opt_type(out, out, file).
 opt_type(store_budget, store_budget, nonneg).
 opt_type(cost_limit, cost_limit, nonneg).
 opt_type(inputs, inputs, file).
 opt_type(seed, seed, nonneg).
 opt_type(frames, frames, nonneg).
+
+%!  build(+File, +Checked, +OutDir, -Ino)
+%
+%   Writes OutDir/NAME/NAME.ino and copies the runtime files next to it,
+%   so the folder is a complete sketch (docs/implementation.md,
+%   Repository layout).
+
+build(File, Checked, OutDir, Ino) :-
+    file_base_name(File, Base),
+    file_name_extension(Name, _, Base),
+    directory_file_path(OutDir, Name, Dir),
+    make_directory_path(Dir),
+    program_ir(Checked, IR),
+    generate(IR, Base, Text),
+    file_name_extension(Name, ino, InoBase),
+    directory_file_path(Dir, InoBase, Ino),
+    setup_call_cleanup(open(Ino, write, S, [encoding(utf8)]),
+                       write(S, Text),
+                       close(S)),
+    runtime_dir(RDir),
+    forall(runtime_file(R),
+           ( directory_file_path(RDir, R, From),
+             directory_file_path(Dir, R, To),
+             copy_file(From, To) )).
+
+runtime_file('rb_platform.h').
+runtime_file('rb_common.c').
+runtime_file('platform_headless.c').
+
+runtime_dir(Dir) :-
+    module_property(ruleboy, file(F)),
+    file_directory_name(F, CDir),
+    directory_file_path(CDir, '../runtime', Dir).
 
 %!  script(+Options, -Script, -Status)
 %
