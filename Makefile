@@ -36,8 +36,11 @@ golden-update:
 difftest:
 	$(SWIPL) -q tools/difftest.pl
 
-# Compile every hand-written sketch for the device.
-# From M5 on, this also builds and compiles every examples/*.rboy.
+# Compile every hand-written sketch and every example for the device.
+# Each example is built into $(OUT)/NAME/ first; the .hex files land in
+# $(OUT)/device/NAME/ and load directly into Ardens.
+EXAMPLES := $(wildcard examples/*.rboy)
+
 device:
 	@set -e; for ino in $(DEVICE_SKETCHES); do \
 	  dir=$$(dirname $$ino); name=$$(basename $$dir); \
@@ -45,6 +48,14 @@ device:
 	  arduino-cli compile --fqbn $(FQBN) --warnings default \
 	    --build-path $(CURDIR)/$(OUT)/build/$$name \
 	    --output-dir $(OUT)/device/$$name $$dir; \
+	done
+	@set -e; for src in $(EXAMPLES); do \
+	  name=$$(basename $$src .rboy); \
+	  echo "== $$name"; \
+	  $(SWIPL) compiler/ruleboy.pl build $$src -o $(OUT); \
+	  arduino-cli compile --fqbn $(FQBN) --warnings default \
+	    --build-path $(CURDIR)/$(OUT)/build/$$name \
+	    --output-dir $(OUT)/device/$$name $(OUT)/$$name; \
 	done
 
 dist:

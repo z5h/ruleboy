@@ -158,7 +158,7 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 - The built-in input event types (`pressed`, `released`, `held`) and the flags are added to the symbol table before layout, so they are handled like user types.
 - Each type gets `set` or `pool` storage by the spec’s rule. Set storage needs a key covering all fields, all fields being ranges, enums or `bool`, and a domain of at most 1024.
 - Field C types: the smallest of `int8_t`, `uint8_t`, `int16_t`, `uint16_t` that holds the range. Enums, `bool`, `sprite` and `sound` use `uint8_t`.
-- Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 600).
+- Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 1000; see Budgets under Open decisions).
 - Golden test: `coin_grab.rboy` must report 100 bytes, matching the spec.
 
 `layout.pl` depends on no other compiler module: it works on the resolved fact symbols, whose storage is `set(Domain)` or `pool`. `memory_table/3` gives the rows of the report, system types first and then user types in declaration order.
@@ -166,7 +166,7 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 ### Cost (`cost.pl`)
 
 - Compute s\_i and m\_i for each level, heads first and then guard queries in written order, as defined in the spec’s Compilation section. Report the cost per rule, per phase and per frame.
-- Fail when a frame exceeds `--cost-limit`. There is no default until it is calibrated in M6 (see Open decisions); until then the limit is enforced only when the option is given.
+- Fail when a frame exceeds `--cost-limit`, by default 160000 / fps checks (see Budgets under Open decisions).
 - `ruleboy report` prints the memory table, then the cost of every phase and rule. `check`, `report` and later `build` all report the store budget and cost limit as errors; the messages list bytes per type and checks per rule, biggest first.
 - Golden tests: the spec’s Rule code example (`input:1`, `game(playing), pressed(left), -player(X, Y) => not wall(X - 1, Y) | …`) costs 9 (1 + 6 + 1 + 1), and the `move_left` rule from the spec’s Rules section, which has no `game` head, costs 8 (6 + 1 + 1).
 
@@ -236,7 +236,11 @@ On desktop, `PROGMEM` is defined as nothing and `pgm_read_*` as plain reads, so 
 
 - Uses `Arduboy2` (not `Arduboy2Base`, because `text` needs `print`), `Sprites` and `ArduboyTones`.
 - `setFrameRate(fps)` and `nextFrame()` pace the frames. Buttons come from `buttonsState()`.
-- With `-DRB_DEBUG`, a set error flag blinks a 3×3 marker in the top-right corner.
+- With `-DRB_DEBUG` (`ruleboy build --debug`), a set error flag blinks a 3×3 marker in the top-right corner.
+- With `-DRB_PROFILE` (`ruleboy build --profile`), the top-left corner shows the longest frame so far in microseconds, from the frame tick to just before `display()`. Compare it with 1000000 / fps.
+- Coordinates arrive as `int32_t` and are clipped here, so the library calls always get values in their own ranges (lines with Cohen–Sutherland).
+- Build options reach every file through `rb_config.h`, which `build` writes into the sketch folder.
+- Trace calls are compiled out with their strings (`RB_T`), so names cost no flash on the device.
 
 ### Desktop (`platform_sdl.c`)
 
@@ -350,7 +354,7 @@ swipl compiler/ruleboy.pl run    game.rboy                 # builds and starts t
 swipl compiler/ruleboy.pl interp game.rboy --inputs s.txt  # interpreter dump to stdout
 ```
 
-Options: `--store-budget N`, `--cost-limit N`, `--seed N`, `--debug` (error marker and traces).
+Options: `--store-budget N` (default 1000), `--cost-limit N` (default 160000 / fps), `--seed N`, `-o DIR` (build output, default `out`), `--debug` (build: error marker), `--profile` (build: worst frame time on screen).
 
 **Device**
 
@@ -370,7 +374,7 @@ The `.hex` file in `out/game/build/` (the one without `with_bootloader` in its n
 | --- | --- |
 | `make test` | plunit plus parse, check, and layout/cost golden tests |
 | `make difftest` | semantic corners plus the differential tests |
-| `make device` | `arduino-cli compile` for every example |
+| `make device` | `arduino-cli compile` for the hand-written sketch and every example; hex files in `out/device/NAME/` |
 | `make dist` | a standalone compiler (`swipl -o ruleboy -c compiler/ruleboy.pl`) |
 
 ## Milestones
@@ -389,7 +393,7 @@ Build in this order. Each milestone ends with tests passing and a working comman
   - Done when: the semantic corner tests pass, with expected dumps verified by hand against the spec.
 - [x] **M5 Code generation, headless.** IR, C output, the shared runtime, the headless platform.
   - Done when: `make difftest` passes on the corner tests and on `coin_grab` with 20 random scripts.
-- [ ] **M6 Device.** The Arduboy platform: sprites, text, sound, buttons, the debug error marker.
+- [x] **M6 Device.** The Arduboy platform: sprites, text, sound, buttons, the debug error marker.
   - Done when: `coin_grab` plays correctly in Ardens, its RAM and flash are recorded, and the store budget and cost limit are calibrated.
 - [ ] **M7 Desktop runner.** SDL platform with pause, step, dump and trace keys; `ruleboy run`.
   - Done when: `coin_grab` plays on the desktop with the same behaviour as in Ardens.
@@ -433,7 +437,11 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 
 ## Open decisions
 
-- **Budgets (M6).** Measure the RAM Arduboy2 and the stack leave free, and the cycles per tuple check at 16 MHz. Use the results to set the default `--store-budget` and `--cost-limit`.
+- **Budgets (measured in M6).** The defaults come from the device build of `coin_grab` (Arduboy2 6.0.0, ArduboyTones 1.0.3, avr-gcc 7.3):
+  - *RAM.* A program with a 28-byte store uses 1244 bytes of globals, so Arduboy2, ArduboyTones and the runtime take 1216 of the 2560 bytes. `-fstack-usage` gives frames of at most 30 bytes in generated code and about 90 bytes for the deepest library chain (printing a number); with a USB interrupt and return addresses, the worst case is about 230 bytes. The default store budget, 1000 bytes, leaves about 344 bytes of stack.
+  - *Cycles.* Counted in the disassembly: a bit test (live or born) is about 30 cycles with its call, using a mask table in flash because AVR shifts by a variable amount one bit at a time; a pool candidate costs about 35 cycles and a set scan candidate about 50 (16-bit index arithmetic). The default cost limit lets matching use half of each frame at 50 cycles per check: 8000000 / fps / 50 = 160000 / fps checks.
+  - *Still to confirm on hardware:* `ruleboy build --profile` shows the longest frame in microseconds. If the cost limit proves too loose or tight, change the constant in `ruleboy.pl` and in the spec.
+  - *coin_grab:* store 100 bytes; flash 15652 bytes (54%); globals 1324 bytes (51%); frame cost 428 of 5333 at 30 fps. Plays correctly in Ardens. The `--profile` build typically shows 22888 µs of the 33333 µs frame; matching accounts for only about 1.3 ms of that, and the estimated cause is drawing about 70 walls with `fill`, which Arduboy2 draws pixel by pixel. Drawing is not part of the cost model.
 - **Board package.** Generic `arduino:avr:leonardo` works for the original Arduboy. The community Arduboy board package would be needed for Arduboy FX flash features.
 - **Faster edit loop.** The interpreter could drive the SDL window directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
 - **Parser error recovery.** Version 1 reports only the first syntax error. Recovering at `.` to report several is a later improvement.

@@ -22,10 +22,7 @@ print_report(Out, report(Rows, Total, Budget, PhaseCosts, Frame, Limit, OnceCost
     forall(member(row(N, St, Cap, B), Rows),
            ( storage_text(St, Cap, S),
              format(Out, "  ~w~t~16|~w~t~36|~t~d~41|~n", [N, S, B]) )),
-    (   Limit == none
-    ->  format(Out, "Matching cost: ~d checks per frame at worst (no limit set)~n", [Frame])
-    ;   format(Out, "Matching cost: ~d of ~d checks per frame at worst~n", [Frame, Limit])
-    ),
+    format(Out, "Matching cost: ~d of ~d checks per frame at worst~n", [Frame, Limit]),
     print_phase_costs(Out, PhaseCosts),
     (   OnceCosts == []
     ->  true

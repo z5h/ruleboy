@@ -2,4 +2,6 @@
 /.arduino/
 # Build output
 /out/
+# Scratch files
+/.tmp/
 /ruleboy

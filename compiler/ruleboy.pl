@@ -13,8 +13,10 @@
               runtime files); -o OUT, default out
       run     (M7)
 
-    Options: --store-budget N (default 600 bytes), --cost-limit N (no
-    default until calibrated in M6).
+    Options: --store-budget N (default 1000 bytes), --cost-limit N
+    (default 160000 / fps checks per frame), --debug (build: blink a
+    marker while the error flag is set), --profile (build: show the
+    worst frame time in microseconds).
 */
 
 :- module(ruleboy,
@@ -95,7 +97,7 @@ run_command(build, File, Options, Out, Status) :- !,
     checked_file(File, Options, Out, Checked, Status),
     (   Status == 0
     ->  option(out(OutDir), Options, out),
-        build(File, Checked, OutDir, Ino),
+        build(File, Checked, OutDir, Options, Ino),
         print_msgs(Out, File, [msg(info, built, none, [Ino])])
     ;   true
     ).
@@ -139,18 +141,25 @@ analyse(Program, Options, Checked, Msgs) :-
 %!  report(+Checked, +Options, -Report)
 %
 %   Report = report(MemoryRows, MemoryTotal, Budget, PhaseCosts,
-%                   FrameCost, CostLimit, OnceCosts). CostLimit is none
-%   until the limit is calibrated (M6), unless --cost-limit is given.
-%   OnceCosts are start and restart, which are not part of a frame.
+%                   FrameCost, CostLimit, OnceCosts). OnceCosts are start
+%   and restart, which are not part of a frame.
+%
+%   Defaults, measured on the device build in M6 (docs/implementation.md,
+%   Budgets): Arduboy2 and the runtime take 1216 of the 2560 bytes of RAM
+%   and the stack needs about 230, so the store gets 1000. A candidate
+%   check takes about 50 cycles at 16 MHz; matching may use half a frame,
+%   8000000 / fps cycles, hence 160000 / fps checks.
 
 report(checked(Syms, Rules), Options,
        report(Rows, Total, Budget, PhaseCosts, Frame, Limit, OnceCosts)) :-
     syms_table(Syms, Pairs),
     memory_table(Pairs, Rows, Total),
-    option(store_budget(Budget), Options, 600),
+    option(store_budget(Budget), Options, 1000),
     frame_costs(Syms, Rules, PhaseCosts),
     foldl(add_phase_cost, PhaseCosts, 0, Frame),
-    option(cost_limit(Limit), Options, none),
+    syms_fps(Syms, Fps),
+    DefaultLimit is 160000 // Fps,
+    option(cost_limit(Limit), Options, DefaultLimit),
     once_costs(Syms, Rules, OnceCosts).
 
 add_phase_cost(phase(_, C, _), A0, A) :- A is A0 + C.
@@ -167,6 +176,8 @@ limits(report(Rows, Total, Budget, PhaseCosts, Frame, Limit, _), Msgs) :-
     append(Msgs1, Msgs2, Msgs).
 
 opt_type(pos, pos, boolean).
+opt_type(debug, debug, boolean).
+opt_type(profile, profile, boolean).
 opt_type(o, out, file).
 opt_type(out, out, file).
 opt_type(store_budget, store_budget, nonneg).
@@ -175,13 +186,15 @@ opt_type(inputs, inputs, file).
 opt_type(seed, seed, nonneg).
 opt_type(frames, frames, nonneg).
 
-%!  build(+File, +Checked, +OutDir, -Ino)
+%!  build(+File, +Checked, +OutDir, +Options, -Ino)
 %
 %   Writes OutDir/NAME/NAME.ino and copies the runtime files next to it,
 %   so the folder is a complete sketch (docs/implementation.md,
-%   Repository layout).
+%   Repository layout). rb_config.h records the build options: --debug
+%   defines RB_DEBUG (the error marker), --profile RB_PROFILE (the worst
+%   frame time on screen).
 
-build(File, Checked, OutDir, Ino) :-
+build(File, Checked, OutDir, Options, Ino) :-
     file_base_name(File, Base),
     file_name_extension(Name, _, Base),
     directory_file_path(OutDir, Name, Dir),
@@ -193,15 +206,24 @@ build(File, Checked, OutDir, Ino) :-
     setup_call_cleanup(open(Ino, write, S, [encoding(utf8)]),
                        write(S, Text),
                        close(S)),
+    directory_file_path(Dir, 'rb_config.h', Config),
+    findall(D, ( config_define(Opt, D), option(Opt, Options) ), Defs),
+    atomic_list_concat(Defs, Lines),
+    format(string(ConfigText), "/* Build options, written by ruleboy build. */~n~w", [Lines]),
+    setup_call_cleanup(open(Config, write, CS), write(CS, ConfigText), close(CS)),
     runtime_dir(RDir),
     forall(runtime_file(R),
            ( directory_file_path(RDir, R, From),
              directory_file_path(Dir, R, To),
              copy_file(From, To) )).
 
+config_define(debug(true), '#define RB_DEBUG 1\n').
+config_define(profile(true), '#define RB_PROFILE 1\n').
+
 runtime_file('rb_platform.h').
 runtime_file('rb_common.c').
 runtime_file('platform_headless.c').
+runtime_file('platform_arduboy.cpp').
 
 runtime_dir(Dir) :-
     module_property(ruleboy, file(F)),

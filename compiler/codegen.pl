@@ -121,6 +121,9 @@ sketch(Info, Plans, Source) -->
     names(Info),
     assets(Info),
     l('#define RB_FN static inline __attribute__((unused))'),
+    l('// Bit masks from flash: AVR shifts by a variable amount one bit at a time.'),
+    l('static const uint8_t rb_bit[8] PROGMEM = { 1, 2, 4, 8, 16, 32, 64, 128 };'),
+    l('#define RB_BIT(n) pgm_read_byte(&rb_bit[(n) & 7])'),
     l(''),
     foldl_dcg(type_store(Info), Types),
     commit_all(Types),
@@ -244,12 +247,19 @@ type_store(Info, ty(T, _, Kind, Fields, Cap, Key, pool)) -->
     ),
     { NF is (2 * Cap + 7) // 8 },
     f('static uint8_t st_~w_f[~d];', [T, NF]),
-    f('RB_FN uint8_t st_~w_bits(uint8_t i) { return (uint8_t)((st_~w_f[i >> 2] >> ((i & 3) * 2)) & 3); }', [T, T]),
-    f('RB_FN void st_~w_set(uint8_t i, uint8_t b) {', [T]),
-    l('uint8_t s = (uint8_t)((i & 3) * 2);'),
-    f('st_~w_f[i >> 2] = (uint8_t)((st_~w_f[i >> 2] & ~~(3 << s)) | (b << s));', [T, T]),
+    l('// slot i: bit 2(i % 4) of byte i / 4 is live, the bit above it born'),
+    f('RB_FN uint8_t st_~w_bits(uint8_t i) {', [T]),
+    f('uint8_t v = st_~w_f[i >> 2], s = (uint8_t)((i & 3) << 1);', [T]),
+    l('return (uint8_t)(((v & RB_BIT(s)) ? 1 : 0) | ((v & RB_BIT(s | 1)) ? 2 : 0));'),
     l('}'),
-    f('RB_FN bool st_~w_live(uint8_t i) { return st_~w_bits(i) == 1; }', [T, T]),
+    f('RB_FN void st_~w_set(uint8_t i, uint8_t b) {', [T]),
+    l('uint8_t s = (uint8_t)((i & 3) << 1);'),
+    f('uint8_t v = (uint8_t)(st_~w_f[i >> 2] & ~~(RB_BIT(s) | RB_BIT(s | 1)));', [T]),
+    l('if (b & 1) v |= RB_BIT(s);'),
+    l('if (b & 2) v |= RB_BIT(s | 1);'),
+    f('st_~w_f[i >> 2] = v;', [T]),
+    l('}'),
+    f('RB_FN bool st_~w_live(uint8_t i) { return st_~w_f[i >> 2] & RB_BIT((i & 3) << 1); }', [T, T]),
     f('RB_FN void st_~w_remove(uint8_t i) { st_~w_set(i, 0); }', [T, T]),
     f('RB_FN void st_~w_clear(void) {', [T]),
     f('for (uint8_t i = 0; i < ~d; i++) st_~w_f[i] &= 0xAA;', [NF, T]),
@@ -302,8 +312,8 @@ type_store(Info, ty(T, _, Kind, Fields, _, _, set(D))) -->
     { NB is (D + 7) // 8 },
     f('// ~w: set, domain ~d', [T, D]),
     f('static uint8_t st_~w_l[~d], st_~w_b[~d];', [T, NB, T, NB]),
-    f('RB_FN bool st_~w_live(uint16_t i) { return (st_~w_l[i >> 3] >> (i & 7)) & 1; }', [T, T]),
-    f('RB_FN void st_~w_remove(uint16_t i) { st_~w_l[i >> 3] &= (uint8_t)~~(1 << (i & 7)); }', [T, T]),
+    f('RB_FN bool st_~w_live(uint16_t i) { return st_~w_l[i >> 3] & RB_BIT(i); }', [T, T]),
+    f('RB_FN void st_~w_remove(uint16_t i) { st_~w_l[i >> 3] &= (uint8_t)~~RB_BIT(i); }', [T, T]),
     f('RB_FN void st_~w_clear(void) {', [T]),
     f('for (uint16_t i = 0; i < ~d; i++) st_~w_l[i] = 0;', [NB, T]),
     l('}'),
@@ -315,7 +325,7 @@ type_store(Info, ty(T, _, Kind, Fields, _, _, set(D))) -->
     l('}'),
     insert_fn(Info, T, Kind, Fields, Ps,
               [ 'uint16_t i = st_~w_index(~w);'-[T, As1],
-                'uint8_t m = (uint8_t)(1 << (i & 7));'-[],
+                'uint8_t m = RB_BIT(i);'-[],
                 'if (st_~w_b[i >> 3] & m) {'-[T],
                 'rb_error_flag = 1;'-[],
                 'RB_T(rb_trace_error("key_conflict", "~w", 0));'-[T],
@@ -324,11 +334,11 @@ type_store(Info, ty(T, _, Kind, Fields, _, _, set(D))) -->
                 'st_~w_b[i >> 3] |= m;'-[T] ]),
     f('RB_FN void st_~w_add(~w) {', [T, Sig]),
     f('uint16_t i = st_~w_index(~w);', [T, As1]),
-    f('st_~w_l[i >> 3] |= (uint8_t)(1 << (i & 7));', [T]),
+    f('st_~w_l[i >> 3] |= RB_BIT(i);', [T]),
     l('}'),
     f('RB_FN void st_~w_commit(void) {', [T]),
     f('for (uint16_t i = 0; i < ~d; i++) {', [D]),
-    l('uint8_t m = (uint8_t)(1 << (i & 7));'),
+    l('uint8_t m = RB_BIT(i);'),
     f('if (!(st_~w_b[i >> 3] & m)) continue;', [T]),
     f('st_~w_b[i >> 3] &= (uint8_t)~~m;', [T]),
     f('if (st_~w_l[i >> 3] & m) {', [T]),
@@ -437,7 +447,7 @@ horner([_|Fs], [O|Os], Index) :-
     foldl(horner_step, Fs, Os, O, Index).
 
 horner_step(fd(_, _, _, _, S), O, Acc, Index) :-
-    format(atom(Index), '(~w) * ~d + ~w', [Acc, S, O]).
+    format(atom(Index), '(uint16_t)((uint16_t)(~w) * ~du + (uint16_t)(~w))', [Acc, S, O]).
 
 strides(Fields, Strides) :-
     reverse(Fields, Rev),
@@ -699,7 +709,7 @@ set_op(eq(A), O, CLo, Size, _, Env, Env, C0, C) -->
     { C is C0 + 2 }.
 set_op(Op, O, CLo, Size, Re, Env0, Env, C0, C) -->
     { Op \= eq(_) },
-    f('for (int32_t ~w = 0; ~w < ~d; ~w++) {', [O, O, Size, O]),
+    f('for (int16_t ~w = 0; ~w < ~d; ~w++) {', [O, O, Size, O]),
     lines(Re),
     (   { Op = bind(V) }
     ->  { cvar(V, CV), Env = [V|Env0] },

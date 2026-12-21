@@ -8,6 +8,10 @@
    platform_headless.c (tests). The generated sketch defines rb_power_on
    and rb_run_frame.
 
+   Debugging aids: RB_DEBUG (ruleboy build --debug) blinks a marker
+   while the error flag is set; RB_PROFILE (--profile) shows the longest
+   frame time.
+
    Tracing (the canonical dump) is compiled only with -DRB_TRACE; wrap
    every trace call in RB_T(...) so the device build drops it, strings
    included. */
@@ -15,6 +19,7 @@
 #ifndef RB_PLATFORM_H
 #define RB_PLATFORM_H
 
+#include "rb_config.h"   /* written by ruleboy build: RB_DEBUG */
 #include <stdint.h>
 #ifndef __cplusplus
 #include <stdbool.h>

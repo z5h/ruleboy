@@ -340,7 +340,7 @@ The compiler rejects a program with any error below. Each message gives the file
 - A rule body that inserts an event (an input event or a flag).
 - Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase named twice; `cap` outside 1…255; a `key` naming a field the type does not have; an enum with more than 256 values; a range bound outside i16, or a range whose low bound is above its high bound; a sound frequency or duration outside 0…65535.
 - Store memory above the budget. The message lists the bytes used by each type.
-- A frame whose worst-case matching cost exceeds the limit. The message lists the cost of each rule (Compilation). Until the limit is calibrated on hardware there is no default; it is enforced only when given with `--cost-limit`.
+- A frame whose worst-case matching cost exceeds the limit. The message lists the cost of each rule (Compilation). The default limit is 160000 / fps checks (2666 at 60 fps).
 
 **Warnings**
 
@@ -399,7 +399,7 @@ The worst-case number of checks for a rule with n levels (heads plus guard queri
 \mathrm{cost}(r) = \sum_{i=1}^{n} s_i \prod_{j<i} m_j
 ```
 
-For the rule above, cost = 1 + 6 + 1 + 1 = 9. The compiler reports the cost of every rule and of every frame, and stops with an error when a frame exceeds the limit, which is set by a compiler flag. `start` and `restart` run between frames; their costs are reported separately and not counted in the frame. The number of heads affects only this cost, so there is no fixed head limit.
+For the rule above, cost = 1 + 6 + 1 + 1 = 9. The compiler reports the cost of every rule and of every frame, and stops with an error when a frame exceeds the limit, which is set by a compiler flag. The default, 160000 / fps checks, lets matching use about half of each frame at roughly 50 cycles per check, leaving the rest for drawing and the display. `start` and `restart` run between frames; their costs are reported separately and not counted in the frame. The number of heads affects only this cost, so there is no fixed head limit.
 
 **Commit.** For each type: apply the key check to born facts in canonical order and turn the born facts that pass into live ones. After a phase with flags, clear its flags; after the last phase, clear the input events.
 
@@ -431,7 +431,7 @@ void loop() {
 
 - Pool type: cap × record size, plus ⌈2 × cap / 8⌉ flag bytes.
 - Set type: 2 × ⌈domain / 8⌉ bytes.
-- The store must fit a configurable budget, set by a compiler flag; the default is 600 bytes.
+- The store must fit a configurable budget, set by a compiler flag; the default is 1000 bytes. (The libraries and runtime use about 1216 of the 2560 bytes of RAM, and the stack needs the rest.)
 
 Sprites, sounds, grids and lists live in flash and use no store RAM. For the complete example below, the store needs 100 bytes:
 
@@ -640,7 +640,7 @@ Points this example shows:
 
 - [ ] **Saved data (to do).** Let chosen fact types survive power-off by storing them in EEPROM.
 
-* **Budgets.** The default store budget (600 bytes) and the frame matching-cost limit need calibrating on hardware, by measuring cycles per tuple check and flash per rule.
+* **Budgets.** The defaults (1000 bytes; 160000 / fps checks) come from the device build: measured RAM and stack use, and cycles per check counted in the disassembly. Confirm the cost limit on hardware with `ruleboy build --profile`.
 * **Head reordering.** The compiler could reorder heads to lower the cost, but that changes canonical order. It is safe only for rules that remove nothing and perform no actions.
 * **Animation speed.** Every animation cycles in about a second. Some sprites may need their own speed, for example an `every N` option on the first frame.
 * **Saturation or wrap-around.** Stores saturate; screen-wrapping games would want wrap-around. Possibly a per-field option.
