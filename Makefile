@@ -32,8 +32,17 @@ golden-update:
 
 # Interpreter vs headless C build (tools/difftest.pl): the semantic
 # corners with their scripts, plus tests/diff/*.rboy and examples/*.rboy
-# with 20 random scripts of 600 frames each. Needs cc and c++.
+# with 20 random scripts of 600 frames each. First the host tests of
+# runtime code (tests/runtime/*.c). Needs cc and c++.
+RUNTIME_TESTS := $(wildcard tests/runtime/*.c)
+
 difftest:
+	@mkdir -p $(OUT)/runtime-tests
+	@set -e; for t in $(RUNTIME_TESTS); do \
+	  bin=$(OUT)/runtime-tests/$$(basename $$t .c); \
+	  cc -std=c99 -Wall -Wextra -O1 -o $$bin $$t; \
+	  $$bin; \
+	done
 	$(SWIPL) -q tools/difftest.pl
 
 # Compile every hand-written sketch and every example for the device.

@@ -15,6 +15,7 @@
 #include <Arduboy2.h>
 #include <ArduboyTones.h>
 #include "rb_platform.h"
+#include "rb_fill.h"
 
 static Arduboy2 arduboy;
 static ArduboyTones tones(arduboy.audio.enabled);
@@ -147,16 +148,20 @@ void rb_draw_sprite(const uint8_t *img, uint8_t frame, int32_t x, int32_t y)
     Sprites::drawSelfMasked(near16(x), near16(y), img, frame);
 }
 
+/* Filled rectangles go straight into the screen buffer, a byte at a
+   time (rb_fill.h): Arduboy2's fillRect draws pixel by pixel. */
 void rb_fill(int32_t x, int32_t y, int32_t w, int32_t h)
 {
     if (clip_rect(&x, &y, &w, &h))
-        arduboy.fillRect((int16_t)x, (int16_t)y, (uint8_t)w, (uint8_t)h, WHITE);
+        rb_fill_buffer(arduboy.getBuffer(), (uint8_t)x, (uint8_t)y,
+                       (uint8_t)(x + w), (uint8_t)(y + h), 1);
 }
 
 void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h)
 {
     if (clip_rect(&x, &y, &w, &h))
-        arduboy.fillRect((int16_t)x, (int16_t)y, (uint8_t)w, (uint8_t)h, BLACK);
+        rb_fill_buffer(arduboy.getBuffer(), (uint8_t)x, (uint8_t)y,
+                       (uint8_t)(x + w), (uint8_t)(y + h), 0);
 }
 
 /* The outline's four edges, each a clipped line. */

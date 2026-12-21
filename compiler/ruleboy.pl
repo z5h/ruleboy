@@ -221,6 +221,7 @@ config_define(debug(true), '#define RB_DEBUG 1\n').
 config_define(profile(true), '#define RB_PROFILE 1\n').
 
 runtime_file('rb_platform.h').
+runtime_file('rb_fill.h').
 runtime_file('rb_common.c').
 runtime_file('platform_headless.c').
 runtime_file('platform_arduboy.cpp').
