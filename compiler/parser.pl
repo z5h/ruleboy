@@ -212,8 +212,9 @@ fact_opts([O|Os]) --> fact_opt(O), !, fact_opts(Os).
 fact_opts([]) --> [].
 
 fact_opt(cap(N)) --> [tok(kw, cap, _)], expect_int(N).
+%   `key` is a plain name everywhere else, so a game can have a `key`.
 fact_opt(key(Fs)) -->
-    [tok(kw, key, _)], expect_punct('('),
+    [tok(name, key, _)], expect_punct('('),
     (   [tok(name, F, _)]
     ->  names(Fs1), { Fs = [F|Fs1] }
     ;   { Fs = [] }

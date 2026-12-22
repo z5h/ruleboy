@@ -39,7 +39,8 @@ Source files are UTF-8 with the extension `.rboy`. Identifiers and keywords are 
 - **Characters:** one character in single quotes, `'#'`, used only in grid and list legends.
 - **Strings:** `"..."`, used only in sprite, grid and list rows and as the text argument of `text`.
 - **Escapes.** Characters and strings use SWI-Prolog’s quoted-text escapes: `\n \t \\ \' \"`, `\xHH\`, octal `\NNN\`, `\uXXXX` and the rest of SWI-Prolog’s list. A quote can also be doubled: `''''` and `'\''` are both the quote character, and `"say ""hi"""` contains quotes. Quoted text must end on the line where it starts, so a backslash before a line break is not allowed.
-- **Keywords** (reserved): `all art bool cap const count enum false fps grid i8 i16 key list not or phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
+- **Keywords** (reserved): `all art bool cap const count enum false fps grid i8 i16 list not or phases sound sprite state true u8 u16`. The one exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
+- **`key`** is not reserved. After the fields of a fact declaration, `key(…)` is the key option; anywhere else `key` is an ordinary name, so a game can declare `state key(x: 0..15, y: 0..6) key().`
 - **Operators and punctuation:** `=> | @ -> .. , . : = ( ) { } [ ] + - * / % == != < <= > >=`. A `-` directly before a head marks that head as removed; elsewhere `-` is subtraction or negation.
 - Every declaration, rule and flag list ends with `.`.
 
@@ -468,6 +469,7 @@ const_decl  = "const" name "=" expr "." ;
 enum_decl   = "enum" name "=" name { "|" name } "." ;
 fact_decl   = "state" name [ "(" field { "," field } ")" ]
               { "cap" int | "key" "(" [ name { "," name } ] ")" } "." ;
+                                                      (* "key": a name, read as the option only here *)
 field       = name ":" type ;
 type        = "i8" | "u8" | "i16" | "u16" | "bool" | "sprite" | "sound"
             | bound ".." bound

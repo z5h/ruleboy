@@ -14,7 +14,7 @@ state wall(x: 0..31, y: 0..16) key(x, y).
 # Only one of each: `cap 1` stores them in 3 bytes instead of a bit for
 # every square of the maze, and drawing them checks 1 fact, not 544.
 state door(x: 0..31, y: 0..16) cap 1.
-state gold_key(x: 0..31, y: 0..16) cap 1.
+state key(x: 0..31, y: 0..16) cap 1.
 state stairs(x: 0..31, y: 0..16) cap 1.
 state player(x: 0..31, y: 0..16) key().
 state carrying key().
@@ -62,9 +62,9 @@ start: first.
   -first => best(65535).
 
 restart:
-  -all{wall, door, gold_key, stairs, player, carrying, seconds, game} =>
+  -all{wall, door, key, stairs, player, carrying, seconds, game} =>
     seconds(0), game(playing),
-    grid { '#' -> wall, 'D' -> door, 'k' -> gold_key, 'E' -> stairs, '@' -> player }
+    grid { '#' -> wall, 'D' -> door, 'k' -> key, 'E' -> stairs, '@' -> player }
       "################################"
       "#@.....#.........#.............#"
       "#.####.#.#######.#.###########.#"
@@ -96,7 +96,7 @@ walk:
   game(won), pressed(a), seconds(S), -best(B) => best(min(B, S)), restart.
 
 find:
-  player(X, Y), -gold_key(X, Y) => carrying, picked.
+  player(X, Y), -key(X, Y) => carrying, picked.
   # Next to the door with the key: it opens.
   carrying, player(X, Y), -door(DX, DY) => abs(DX - X) + abs(DY - Y) == 1 | opened.
   player(X, Y), stairs(X, Y), -game(playing) => game(won), escaped.
@@ -108,7 +108,7 @@ draw:
     | fill(DX * tile + cx, DY * tile + cy, tile, tile).
   player(PX, PY), door(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
     | rect(DX * tile + cx, DY * tile + cy, tile, tile), line(DX * tile + cx, DY * tile + cy + 4, DX * tile + cx + 7, DY * tile + cy + 4).
-  player(PX, PY), gold_key(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
+  player(PX, PY), key(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
     | draw(key_pic, DX * tile + cx, DY * tile + cy + 1).
   player(PX, PY), stairs(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
     | draw(stairs_pic, DX * tile + cx, DY * tile + cy).

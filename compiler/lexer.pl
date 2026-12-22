@@ -231,9 +231,12 @@ punct(P) :-
     member(P, ['|', '@', ',', '.', ':', '=', '(', ')', '{', '}', '[', ']',
                '+', '-', '*', '/', '%', '<', '>']).
 
+%   `key` is not reserved: it is an ordinary name, which the parser reads
+%   as the key option only after a fact declaration's fields (spec,
+%   Lexical structure).
 keyword(K) :-
     memberchk(K, [ all, art, bool, cap, const, count, enum, false,
-                   fps, grid, i8, i16, key, list, not, or,
+                   fps, grid, i8, i16, list, not, or,
                    phases, sound, sprite, state, true, u8, u16 ]).
 
 lex_error(Code, Args, Pos) :-
