@@ -1,0 +1,123 @@
+# Maze walk: the maze is bigger than the screen, and the view follows
+# you. Find the key, open the door with it, and walk out through the
+# stairs. Hold an arrow to keep walking.
+
+fps 30.
+const tile = 8.
+const cx = 60.            # where the player is drawn on the screen
+const cy = 24.
+const step = 4.           # frames per step while an arrow is held
+
+enum mode = playing | won.
+
+state wall(x: 0..31, y: 0..16) key(x, y).
+# Only one of each: `cap 1` stores them in 3 bytes instead of a bit for
+# every square of the maze, and drawing them checks 1 fact, not 544.
+state door(x: 0..31, y: 0..16) cap 1.
+state gold_key(x: 0..31, y: 0..16) cap 1.
+state stairs(x: 0..31, y: 0..16) cap 1.
+state player(x: 0..31, y: 0..16) key().
+state carrying key().
+state seconds(n: u16) key().
+state best(n: u16) key().
+state game(m: mode) key().
+state picked key().
+state opened key().
+state escaped key().
+
+sprite hero_pic = art
+  "..####.."
+  ".#....#."
+  "#.#..#.#"
+  "#......#"
+  "#.#..#.#"
+  "#..##..#"
+  ".#....#."
+  "..####..".
+sprite key_pic = art
+  "........"
+  ".##....."
+  "#..#####"
+  "#..#.#.#"
+  ".##....."
+  "........".
+sprite stairs_pic = art
+  "......##"
+  "......##"
+  "....####"
+  "....####"
+  "..######"
+  "..######"
+  "########"
+  "########".
+
+sound pick_snd = [1500:40, 2000:60].
+sound door_snd = [300:60, 450:60, 600:90].
+sound win_snd = [523:100, 659:100, 784:100, 1046:300].
+
+phases walk, find, draw.
+
+# No best time yet: 65535 stands for "none" and is not shown.
+start: first.
+  -first => best(65535).
+
+restart:
+  -all{wall, door, gold_key, stairs, player, carrying, seconds, game} =>
+    seconds(0), game(playing),
+    grid { '#' -> wall, 'D' -> door, 'k' -> gold_key, 'E' -> stairs, '@' -> player }
+      "################################"
+      "#@.....#.........#.............#"
+      "#.####.#.#######.#.###########.#"
+      "#.#....#.#.....#.#.#.........#.#"
+      "#.#.####.#.###.#.#.#.#######.#.#"
+      "#.#......#.#k#.#...#.#.....#.#.#"
+      "#.########.#.#.#####.#.###.#.#.#"
+      "#..........#...#.....#.#E#.#...#"
+      "###.########.###.#####.#D#.#####"
+      "#...#......#...#.#.....#.#.....#"
+      "#.###.####.###.#.#.#####.#####.#"
+      "#.....#..#...#.#.#.........#...#"
+      "#######.##.#.#.#.#########.#.###"
+      "#.......#..#.#...#.......#.#...#"
+      "#.#######.##.#####.#####.#.###.#"
+      "#.........#..........#.....#...#"
+      "################################".
+
+walk:
+  # One tile every few frames while an arrow is held, unless a wall or a
+  # closed door is in the way. The first rule that fits wins.
+  game(playing), held(left),  -player(X, Y) => every(step), not wall(X - 1, Y), not door(X - 1, Y) | player(X - 1, Y).
+  game(playing), held(right), -player(X, Y) => every(step), not wall(X + 1, Y), not door(X + 1, Y) | player(X + 1, Y).
+  game(playing), held(up),    -player(X, Y) => every(step), not wall(X, Y - 1), not door(X, Y - 1) | player(X, Y - 1).
+  game(playing), held(down),  -player(X, Y) => every(step), not wall(X, Y + 1), not door(X, Y + 1) | player(X, Y + 1).
+  # The clock runs while you play.
+  game(playing), -seconds(S) => every(30) | seconds(S + 1).
+  # After a win, A records the best time and starts again.
+  game(won), pressed(a), seconds(S), -best(B) => best(min(B, S)), restart.
+
+find:
+  player(X, Y), -gold_key(X, Y) => carrying, picked.
+  # Next to the door with the key: it opens.
+  carrying, player(X, Y), -door(DX, DY) => abs(DX - X) + abs(DY - Y) == 1 | opened.
+  player(X, Y), stairs(X, Y), -game(playing) => game(won), escaped.
+
+draw:
+  # Everything is drawn relative to the player, who stays in the middle.
+  # Tiles more than 8 across or 3 up or down are off the screen.
+  player(PX, PY), wall(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
+    | fill(DX * tile + cx, DY * tile + cy, tile, tile).
+  player(PX, PY), door(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
+    | rect(DX * tile + cx, DY * tile + cy, tile, tile), line(DX * tile + cx, DY * tile + cy + 4, DX * tile + cx + 7, DY * tile + cy + 4).
+  player(PX, PY), gold_key(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
+    | draw(key_pic, DX * tile + cx, DY * tile + cy + 1).
+  player(PX, PY), stairs(X, Y) => DX = X - PX, DY = Y - PY, abs(DX) <= 8, abs(DY) <= 3
+    | draw(stairs_pic, DX * tile + cx, DY * tile + cy).
+  player(_, _) => draw(hero_pic, cx, cy).
+  # The bottom line: time, best time, and the key once you have it.
+  seconds(S)   => erase(0, 56, 128, 8), text(0, 57, "Time"), number(30, 57, S).
+  best(B)      => B < 65535 | text(60, 57, "Best"), number(90, 57, B).
+  carrying     => draw(key_pic, 118, 57).
+  game(won)    => erase(24, 16, 80, 24), text(28, 18, "You got out!"), text(28, 28, "A: again").
+  -picked      => sound(pick_snd).
+  -opened      => sound(door_snd).
+  -escaped     => sound(win_snd).

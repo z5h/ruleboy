@@ -80,6 +80,7 @@ ruleboy/
   examples/
     coin_grab.rboy
     sky_guard.rboy          missiles, rockets and chain-reaction blasts (M8)
+    maze_walk.rboy          a maze larger than the screen; the view follows the player (M8)
   tests/
     parse/                  inputs + expected AST or syntax error
     check/                  inputs + expected messages (golden files)
