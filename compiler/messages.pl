@@ -207,11 +207,13 @@ message(type_mismatch, [Want, Got]) -->
 message(head_not_constant, [N]) -->
     [ "A head can only hold variables, numbers and fixed names, so `~w` can't go here."-[N] ].
 message(unbound_var, [V]) -->
-    [ "`~w` is used here, but no head gives it a value."-[V] ].
-message(local_in_body, [V]) -->
-    [ "`~w` comes from a question in the guard, so the body can't use it; get it from a head instead."-[V] ].
+    [ "`~w` is used here, but no head or earlier condition gives it a value."-[V] ].
+message(already_bound, [V]) -->
+    [ "`~w` already has a value here; to compare, write `~w == …`."-[V, V] ].
 message(local_out_of_scope, [V]) -->
-    [ "`~w` only has a value inside the `not`, `or` or brackets where it was found."-[V] ].
+    [ "`~w` only has a value inside the `not`, `or`, `count` or brackets where it was found."-[V] ].
+message(name_unused, [V]) -->
+    [ "`~w` is given a value here but never used; check the spelling, or remove it."-[V] ].
 message(local_once, [V]) -->
     [ "`~w` is only used once; if it should match a head variable check the spelling, otherwise write `_`."-[V] ].
 message(not_a_value, [N, Kind]) -->

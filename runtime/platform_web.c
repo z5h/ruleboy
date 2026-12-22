@@ -19,6 +19,7 @@
 #include "rb_fill.h"
 #include "rb_draw.h"
 #include "rb_text.h"
+#include "rb_circle.h"
 #include "rb_font.h"
 
 static uint8_t screen[RB_SCREEN_W * RB_SCREEN_H / 8];
@@ -157,6 +158,16 @@ void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h)
 void rb_pixel(int32_t x, int32_t y)
 {
     pixel(x, y, 1);
+}
+
+void rb_circle(int32_t x, int32_t y, int32_t r)
+{
+    rb_circle_buffer(screen, rb_near16(x), rb_near16(y), rb_radius(r));
+}
+
+void rb_disc(int32_t x, int32_t y, int32_t r)
+{
+    rb_disc_buffer(screen, rb_near16(x), rb_near16(y), rb_radius(r));
 }
 
 /* ---- Text: the device's routine (rb_text.h) ---- */

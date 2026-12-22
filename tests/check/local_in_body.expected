@@ -1,1 +1,0 @@
-tests/check/local_in_body.rboy:9:40: `GX` comes from a question in the guard, so the body can't use it; get it from a head instead.

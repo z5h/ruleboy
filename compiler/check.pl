@@ -29,6 +29,7 @@
         anon(P)    a query argument `_`
         bin(Op, A, B, P)  neg(E, P)  not(E, P)
         query(Type, Args, P)  fn(F, Args, P)  count(Conds, P)  group(Conds, P)
+        let(V, Expr, P)  a condition binding V (groups only)
       Constants are inlined as int(V, P); width and height as int(128|64, P).
 */
 
@@ -91,10 +92,12 @@ check_rule(rule(N0, Ph, Hs, G, B, P), Syms, rule(Name, Ph, RHs, RG, RB, P)) -->
     (   { Hs == [] } -> err(no_heads, [], P) ; [] ),
     heads(Hs, Syms, sc(0, [], []), Sc, RHs),
     all_overlap(RHs),
-    group(G, ctx(Syms, guard, []), Sc, _, RG),
-    { findall(V, ( sub_term(S, RG), nonvar(S), S = bind(V, _) ), Vs0),
-      sort(Vs0, Locals) },
-    body(B, ctx(Syms, body, Locals), Sc, RB),
+    %   The guard's own locals (from its top-level queries and `V = e`)
+    %   stay in scope for the body (spec, Queries: Scope).
+    { open_scope(Sc, Sc1) },
+    conds(G, ctx(Syms, guard, []), Sc1, ScG, RG),
+    body(B, ctx(Syms, body, []), ScG, RB),
+    guard_locals_unused(ScG, RB),
     state_growth(Ph, RHs, RB, Syms),
     guard_warnings(RG),
     fold_list(RB).
@@ -105,7 +108,8 @@ rule_name(N, _, _, N).
 % ---- scopes
 %
 %   sc(Depth, Bindings, Gone)
-%     Bindings: b(Var, Category, head | local, Depth, Pos, Uses)
+%     Bindings: b(Var, Category, head | local | named, Depth, Pos, Uses)
+%     (local: bound by a query argument; named: by `V = e`)
 %     Gone: locals whose scope has closed, for a clearer message.
 
 bound(V, sc(_, Bs, _)) :- memberchk(b(V, _, _, _, _, _), Bs).
@@ -127,11 +131,26 @@ close_scope(sc(D0, _, _), sc(_, Bs, G), sc(D0, Kept, G1)) -->
       reverse(Dropped, InOrder) },
     unused_locals(InOrder).
 
-local_deeper(D0, b(_, _, local, D, _, _)) :- D > D0.
+local_deeper(D0, b(_, _, K, D, _, _)) :- K \== head, D > D0.
+
+%   The guard's top-level locals, used neither later in the guard nor in
+%   the body. (Body uses are not counted in the scope, since each body
+%   argument is checked in its own scope.)
+guard_locals_unused(sc(_, Bs, _), Body) -->
+    { include(top_local_unused(Body), Bs, Unused0),
+      reverse(Unused0, Unused) },
+    unused_locals(Unused).
+
+top_local_unused(Body, b(V, _, K, 1, _, 0)) :-
+    K \== head,
+    \+ ( sub_term(S, Body), nonvar(S), S = var(V1, _), V1 == V ).
 
 unused_locals([]) --> [].
-unused_locals([b(V, _, _, _, P, U)|Bs]) -->
-    (   { U =:= 0 } -> warn(local_once, [V], P) ; [] ),
+unused_locals([b(V, _, K, _, P, U)|Bs]) -->
+    (   { U =:= 0 }
+    ->  (   { K == named } -> warn(name_unused, [V], P) ; warn(local_once, [V], P) )
+    ;   []
+    ),
     unused_locals(Bs).
 
 % ---- heads
@@ -214,7 +233,7 @@ constant_term(sound(_, _)).
 % ---- guard groups and expressions
 %
 %   ex(+Expr, +Expected, +Ctx, +Sc0, -Sc, -Resolved, -Type)//
-%   Ctx = ctx(Syms, Mode, GuardLocals), Mode: guard | body | head.
+%   Ctx = ctx(Syms, Mode, []), Mode: guard | body | head.
 %   Types: int | bool | enum(E) | sprite | sound | err.
 %   Expected is a type or any.
 
@@ -224,6 +243,16 @@ group(Cs, Ctx, Sc0, Sc, RCs) -->
     close_scope(Sc0, Sc2, Sc).
 
 conds([], _, Sc, Sc, []) --> [].
+%   `V = e` names the value of e for the conditions after it (and, at the
+%   top of a guard, for the body). V must not have a value already.
+conds([let(V, E, P)|Cs], Ctx, Sc0, Sc, [let(V, RE, P)|Rs]) --> !,
+    ex(E, any, Ctx, Sc0, Sc1, RE, T),
+    (   { bound(V, Sc1) }
+    ->  err(already_bound, [V], P),
+        { Sc2 = Sc1 }
+    ;   { bind_var(V, named, T, P, Sc1, Sc2) }
+    ),
+    conds(Cs, Ctx, Sc2, Sc, Rs).
 conds([C|Cs], Ctx, Sc0, Sc, [R|Rs]) -->
     ex(C, bool, Ctx, Sc0, Sc1, R, _),
     conds(Cs, Ctx, Sc1, Sc, Rs).
@@ -310,8 +339,6 @@ ex(neg(E, P), Exp, Ctx, Sc0, Sc, neg(R, P), T) -->
 %   A name whose type is known without context (not a bare enum value).
 typed_name(ctx(Syms, _, _), N) :- sym(Syms, N, _).
 
-unbound(V, ctx(_, body, Locals), _, P) --> { memberchk(V, Locals) }, !,
-    err(local_in_body, [V], P).
 unbound(V, _, sc(_, _, Gone), P) --> { memberchk(V, Gone) }, !,
     err(local_out_of_scope, [V], P).
 unbound(V, _, _, P) -->
@@ -520,6 +547,7 @@ fold(action(_, As, _), nc) --> !, fold_list(As).
 fold(place(_, _), nc) --> !.
 fold(query(_, As, _), nc) --> !, fold_list(As).
 fold(count(Cs, _), nc) --> !, fold_list(Cs).
+fold(let(_, E, _), c(true)) --> !, fold(E, _).
 fold(group(Cs, _), V) --> !,
     fold_values(Cs, Vs),
     { (   memberchk(c(false), Vs) -> V = c(false)

@@ -1,0 +1,5 @@
+# `V = e` conditions: in a guard, in brackets (alone too) and in count.
+p:
+  a(X) => Y = X + 1, Y > 2 | b(Y).
+  a(X) => (Z = X * 2) | b(X).
+  a(X) => N = count(c(C), D = C - X, D > 0), not (E = X, E < 3) | b(N).

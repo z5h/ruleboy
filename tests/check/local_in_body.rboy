@@ -1,9 +1,0 @@
-phases p.
-state s(x: u8) key().
-start: go.
-  -go => s(0), g(1).
-p:
-  s(X) => number(0, 0, X).
-state g(x: u8) cap 2.
-p:
-  s(X) => g(GX), GX > X | number(0, 8, GX).

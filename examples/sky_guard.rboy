@@ -1,0 +1,116 @@
+# Sky guard: missiles fall toward your six cities. Move the sight with the
+# arrows and press A to send up a rocket. Its blast stops every missile it
+# touches, and each stopped missile blasts too.
+
+fps 30.
+const ground = 56.
+const base_x = 62.
+const rise = 12.          # frames a rocket takes to reach the sight
+const big = 10.           # the largest blast
+
+enum mode = playing | over.
+
+state city(i: 0..5) key(i).
+state missile(sx: 0..127, tx: 0..127, x: 0..127, y: 0..56) cap 8.
+state rocket(tx: 0..127, ty: 0..47, t: 0..12) cap 3.
+state blast(x: 0..127, y: 0..63, r: 0..10, growing: bool) cap 12.
+state sight(x: 0..127, y: 0..47) key().
+state timer(n: 0..255) key().
+state score(n: u16) key().
+state best(n: u16) key().
+state game(m: mode) key().
+state launched key().
+state crash key().
+state lost key().
+
+sprite city_pic = art
+  "...#...."
+  "..###.#."
+  ".####.##"
+  "########"
+  "##.##.##"
+  "########".
+sprite base_pic = art
+  "...##..."
+  "..####.."
+  ".######."
+  "########"
+  "########".
+
+sound launch_snd = [900:30, 1300:40].
+sound boom_snd = [220:80, 0:20, 140:160].
+sound lost_snd = [440:150, 330:150, 220:400].
+
+phases buttons, aim_x, aim_y, fly, hit, draw.
+
+start: first.
+  -first => best(0).
+
+restart:
+  -all{city, missile, rocket, blast, sight, timer, score, game} =>
+    city(0), city(1), city(2), city(3), city(4), city(5),
+    sight(64, 24), timer(60), score(0), game(playing).
+
+# Buttons come before the sight moves: moving replaces the sight fact, so
+# a rule in the same phase would not find it while an arrow is held.
+buttons:
+  # A rocket goes up, unless three are flying already.
+  game(playing), pressed(a), sight(X, Y) => count(rocket(_, _, _)) < 3 | rocket(X, Y, 0), launched.
+  # When the game is over, A records the best score and starts again.
+  game(over), pressed(a), score(N), -best(B) => best(max(B, N)), restart.
+
+# The sight moves across in one phase and up or down in the next, so it
+# can move diagonally.
+aim_x:
+  game(playing), held(left),  -sight(X, Y) => sight(max(0, X - 2), Y).
+  game(playing), held(right), -sight(X, Y) => sight(min(127, X + 2), Y).
+
+aim_y:
+  game(playing), held(up),   -sight(X, Y) => sight(X, max(0, Y - 2)).
+  game(playing), held(down), -sight(X, Y) => sight(X, min(47, Y + 2)).
+
+fly:
+  # Rockets climb to where the sight was, then burst.
+  -rocket(TX, TY, T) => T < rise | rocket(TX, TY, T + 1).
+  -rocket(TX, TY, T) => T == rise | blast(TX, TY, 0, true).
+  # Missiles fall one pixel every few frames, faster as the score grows.
+  game(playing), score(N), -missile(SX, TX, X, Y) => every(max(1, 4 - N / 20)), Y < ground
+    | missile(SX, TX, SX + (TX - SX) * (Y + 1) / ground, Y + 1).
+  # Blasts grow to full size, then shrink away.
+  -blast(X, Y, R, true)  => R < big  | blast(X, Y, R + 1, true).
+  -blast(X, Y, R, true)  => R == big | blast(X, Y, R, false).
+  -blast(X, Y, R, false) => R > 0    | blast(X, Y, R - 1, false).
+  -blast(X, Y, R, false) => R == 0   | true.
+  # The timer counts down to the next missile, which starts somewhere
+  # along the top and aims at a city.
+  game(playing), -timer(T) => T > 0 | timer(T - 1).
+  game(playing), score(N), -timer(T) => T == 0, count(missile(_, _, _, _)) < 8, S = random(0, 127)
+    | timer(max(10, 50 - N / 2)), missile(S, 10 + 21 * random(0, 5), S, 0).
+
+hit:
+  # A blast stops every missile it touches; the missile blasts too.
+  -missile(_, _, X, Y), blast(BX, BY, R, _), -score(N)
+    => DX = X - BX, DY = Y - BY, DX * DX + DY * DY <= R * R
+    | blast(X, Y, 0, true), score(N + 1).
+  # A missile that reaches the ground destroys the city it lands on.
+  -missile(_, _, X, Y), -city(I) => Y == ground, abs(X - (10 + 21 * I)) <= 5
+    | blast(X, Y, 0, true), crash.
+  -missile(_, _, X, Y) => Y == ground | blast(X, Y, 0, true).
+  -game(playing) => not city(_) | game(over), lost.
+
+draw:
+  city(I)               => draw(city_pic, 6 + 21 * I, 58).
+  game(_)               => draw(base_pic, base_x - 3, 59).
+  missile(SX, _, X, Y)  => line(SX, 0, X, Y).
+  rocket(TX, TY, T)     => X = base_x + (TX - base_x) * T / rise, Y = ground + (TY - ground) * T / rise
+                           | line(base_x, ground, X, Y), circle(TX, TY, 2).
+  # Blasts shimmer: filled on even frames, an outline on odd ones.
+  blast(X, Y, R, _)     => every(2) | disc(X, Y, R).
+  blast(X, Y, R, _)     => not every(2) | circle(X, Y, R).
+  game(playing), sight(X, Y) => line(X - 3, Y, X + 3, Y), line(X, Y - 3, X, Y + 3).
+  score(N)              => number(0, 0, N).
+  best(B)               => text(92, 0, "Hi"), number(106, 0, B).
+  game(over)            => erase(28, 18, 72, 24), text(37, 20, "The end"), text(37, 30, "A: again").
+  -launched             => sound(launch_snd).
+  -crash                => sound(boom_snd).
+  -lost                 => sound(lost_snd).

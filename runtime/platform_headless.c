@@ -130,6 +130,8 @@ void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h) { (void)x; (void)y; (v
 void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h) { (void)x; (void)y; (void)w; (void)h; }
 void rb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2) { (void)x1; (void)y1; (void)x2; (void)y2; }
 void rb_pixel(int32_t x, int32_t y) { (void)x; (void)y; }
+void rb_circle(int32_t x, int32_t y, int32_t r) { (void)x; (void)y; (void)r; }
+void rb_disc(int32_t x, int32_t y, int32_t r) { (void)x; (void)y; (void)r; }
 void rb_text(int32_t x, int32_t y, const char *pstr) { (void)x; (void)y; (void)pstr; }
 void rb_number(int32_t x, int32_t y, int32_t v) { (void)x; (void)y; (void)v; }
 void rb_sound(const uint16_t *tones) { (void)tones; }

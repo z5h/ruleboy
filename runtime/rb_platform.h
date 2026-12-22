@@ -91,6 +91,8 @@ void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h);
 void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h);
 void rb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 void rb_pixel(int32_t x, int32_t y);
+void rb_circle(int32_t x, int32_t y, int32_t r);
+void rb_disc(int32_t x, int32_t y, int32_t r);
 void rb_text(int32_t x, int32_t y, const char *pstr);   /* PROGMEM string */
 void rb_number(int32_t x, int32_t y, int32_t v);
 void rb_sound(const uint16_t *tones);                  /* PROGMEM tones */

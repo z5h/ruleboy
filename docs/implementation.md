@@ -71,6 +71,7 @@ ruleboy/
     rb_fill.h               filled rectangles into a page-ordered screen buffer
     rb_draw.h               clipping and drawing shared by the device and web
     rb_text.h               text and numbers into the screen buffer, a byte per column
+    rb_circle.h             circles and discs (Arduboy2's pixels; discs as byte fills)
     platform_arduboy.cpp    Arduboy2 + ArduboyTones
     platform_web.c          WebAssembly: screen buffer, font, trace imports
     web_runner.html         page template: canvas, keys, sound, store viewer
@@ -78,6 +79,7 @@ ruleboy/
     platform_headless.c     no window: scripted input, dumps to stdout
   examples/
     coin_grab.rboy
+    sky_guard.rboy          missiles, rockets and chain-reaction blasts (M8)
   tests/
     parse/                  inputs + expected AST or syntax error
     check/                  inputs + expected messages (golden files)
@@ -141,7 +143,7 @@ The parser does not decide whether `f(…)` is a query, function, insertion or a
 These run in two passes over the AST and collect *all* errors into a list instead of stopping at the first. Each error is `msg(Severity, Code, Pos, Args)`.
 
 1. **Resolve:** build the symbol table; classify each `name(N)` and `call(F, Args)` as a constant, enum value, fact type (a query), function or action; type enum values by their expected type; merge consecutive sprite frames.
-2. **Scope:** bind head variables left to right; walk guard groups left to right, binding query-local variables at bare argument positions. Then apply the scope rules: `not` and each `or` operand are their own scope, locals are not visible in the body, and locals may bind only at bare arguments.
+2. **Scope:** bind head variables left to right; walk guard groups left to right, binding query-local variables at bare argument positions. Then apply the scope rules: `not`, `count` and each `or` operand are their own scope, the guard's top-level locals (query arguments and `V = e`) are visible in the body, and query locals bind only at bare arguments.
 3. **Types:** infer expression types; check field types, comparisons and the `bool` contexts.
 4. **Spec rules:** every error and warning listed in the spec’s Static checks, except the memory and cost limits, which are checked after layout.
 
@@ -191,7 +193,7 @@ Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
 
 - One `static void step_<phase>(void)` per phase, which runs that phase’s rules in source order.
 - Head levels become nested `for` loops. A removal at level k jumps to a label at the end of level k’s loop body, so no deeper level runs on a removed fact.
-- Each guard group becomes a small `static bool` helper that loops over its queries and returns at the first solution. `not` negates the helper’s result; `count` loops without stopping early.
+- The rule's own guard is written inline inside the head loops, so the variables its queries and `V = e` conditions bind are in scope for the body; when it has a query, the firing ends with a `goto` past the query loops, so only the first solution fires. Every nested group (in brackets, `not`, `or`, a body expression) becomes a small `static bool` helper that loops over its queries and returns at the first solution. `not` negates the helper’s result; `count` loops without stopping early. `V = e` becomes an `int32_t` local, or just its evaluation if nothing uses V.
 - Per-type generated functions: `T_readable(i)`, `T_insert(…)`, `T_remove(i)`, `T_has(…)` for queries, and `T_commit()`. Generating these per type avoids a generic runtime with `void*` records.
 - Arithmetic uses `int32_t` locals. The helpers `rb_add`, `rb_sub` and `rb_mul` wrap `__builtin_*_overflow` and set the error flag. `rb_div` and `rb_rem` return 0 when dividing by zero and set the flag. `rb_sat(v, lo, hi)` saturates a value on insertion.
 - `rb_commit_all()` calls each type’s commit in declaration order. After the last phase, `rb_clear_events()` empties the system event types.

@@ -127,6 +127,8 @@ builtin(erase, action([int, int, int, int])).
 builtin(rect, action([int, int, int, int])).
 builtin(line, action([int, int, int, int])).
 builtin(pixel, action([int, int])).
+builtin(circle, action([int, int, int])).
+builtin(disc, action([int, int, int])).
 builtin(text, action([int, int, str])).
 builtin(number, action([int, int, int])).
 builtin(sound, action([sound])).

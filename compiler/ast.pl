@@ -54,6 +54,8 @@
                                    resolve decides which
       count(Group, Pos)            Group: list of expressions
       group(Conds, Pos)            a parenthesized comma list
+      let(Var, Expr, Pos)          `Var = Expr`, only as a condition of a
+                                   group (guard, parentheses, count)
 */
 
 :- module(ast,

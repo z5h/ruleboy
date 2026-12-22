@@ -325,11 +325,13 @@ run_rule(Prog, Rule, S0, S) :-
 is_pattern(head(_, _, _, _)).
 
 %   Matched: m(Removed, Type, Id), innermost first.
+%   The guard's first solution, if any, fires the rule; the body sees the
+%   variables that solution bound (spec, Queries: Scope).
 level([], Rule, Prog, Matched, Env, S0, S) :-
     Rule = rule(_, _, _, Guard, _, _),
-    solve(Guard, Env, first, Prog, 0, N, S0, S1, _),
+    solve(Guard, Env, first, Prog, 0, N, S0, S1, _, Env1),
     (   N > 0
-    ->  fire(Rule, Prog, Matched, Env, S1, S)
+    ->  fire(Rule, Prog, Matched, Env1, S1, S)
     ;   S = S1
     ).
 level([head(Rem, T, Args, _)|Hs], Rule, Prog, Matched, Env, S0, S) :-
@@ -429,23 +431,31 @@ frame_value(st(_, _, F, _, _), V) :- V is F mod 65536.
 % ---------------------------------------------------------------------
 % Groups and queries (spec, Types, values and expressions: Queries)
 %
-%   solve(+Conds, +Env, +Mode, +Prog, +N0, -N, +S0, -S, -Stop)
+%   solve(+Conds, +Env, +Mode, +Prog, +N0, -N, +S0, -S, -Stop, -Out)
 %   Counts the solutions of a group, left to right. Mode first stops at
 %   the first solution (Stop = stop); Mode all counts every solution.
-%   State is threaded through failed attempts too, so random numbers and
-%   errors follow canonical order.
+%   Out is the environment of the solution that stopped it (unbound
+%   otherwise). State is threaded through failed attempts too, so random
+%   numbers and errors follow canonical order.
 
-solve([], _, Mode, _, N0, N, S, S, Stop) :- !,
+solve(Cs, Env, Mode, Prog, N0, N, S0, S, Stop) :-
+    solve(Cs, Env, Mode, Prog, N0, N, S0, S, Stop, _).
+
+solve([], Env, Mode, _, N0, N, S, S, Stop, Env) :- !,
     N is N0 + 1,
     ( Mode == first -> Stop = stop ; Stop = go ).
-solve([query(T, Args, _)|Cs], Env, Mode, Prog, N0, N, S0, S, Stop) :- !,
+solve([query(T, Args, _)|Cs], Env, Mode, Prog, N0, N, S0, S, Stop, Out) :- !,
     query_args(Args, Env, Prog, QArgs, S0, S1),
     live_pairs(S1, T, Pairs),
-    query_loop(Pairs, T, QArgs, Cs, Env, Mode, Prog, N0, N, S1, S, Stop).
-solve([C|Cs], Env, Mode, Prog, N0, N, S0, S, Stop) :-
+    query_loop(Pairs, T, QArgs, Cs, Env, Mode, Prog, N0, N, S1, S, Stop, Out).
+%   `X = e` is always true and names the value of e (spec, Queries).
+solve([let(X, E, _)|Cs], Env, Mode, Prog, N0, N, S0, S, Stop, Out) :- !,
+    eval(E, Env, Prog, V, S0, S1),
+    solve(Cs, [X-V|Env], Mode, Prog, N0, N, S1, S, Stop, Out).
+solve([C|Cs], Env, Mode, Prog, N0, N, S0, S, Stop, Out) :-
     eval(C, Env, Prog, V, S0, S1),
     (   V == true
-    ->  solve(Cs, Env, Mode, Prog, N0, N, S1, S, Stop)
+    ->  solve(Cs, Env, Mode, Prog, N0, N, S1, S, Stop, Out)
     ;   N = N0, S = S1, Stop = go
     ).
 
@@ -463,15 +473,15 @@ query_arg(anon(_), _, _, any, S, S) :- !.
 query_arg(var(X, _), Env, _, same(X), S, S) :- \+ memberchk(X-_, Env), !.
 query_arg(E, Env, Prog, value(V), S0, S) :- eval(E, Env, Prog, V, S0, S).
 
-query_loop([], _, _, _, _, _, _, N, N, S, S, go).
-query_loop([_-Vals|Ps], T, QArgs, Cs, Env, Mode, Prog, N0, N, S0, S, Stop) :-
+query_loop([], _, _, _, _, _, _, N, N, S, S, go, _).
+query_loop([_-Vals|Ps], T, QArgs, Cs, Env, Mode, Prog, N0, N, S0, S, Stop, Out) :-
     (   query_match(QArgs, Vals, Env, Env1)
-    ->  solve(Cs, Env1, Mode, Prog, N0, N1, S0, S1, Stop1),
+    ->  solve(Cs, Env1, Mode, Prog, N0, N1, S0, S1, Stop1, Out1),
         (   Stop1 == stop
-        ->  N = N1, S = S1, Stop = stop
-        ;   query_loop(Ps, T, QArgs, Cs, Env, Mode, Prog, N1, N, S1, S, Stop)
+        ->  N = N1, S = S1, Stop = stop, Out = Out1
+        ;   query_loop(Ps, T, QArgs, Cs, Env, Mode, Prog, N1, N, S1, S, Stop, Out)
         )
-    ;   query_loop(Ps, T, QArgs, Cs, Env, Mode, Prog, N0, N, S0, S, Stop)
+    ;   query_loop(Ps, T, QArgs, Cs, Env, Mode, Prog, N0, N, S0, S, Stop, Out)
     ).
 
 query_match([], [], Env, Env).

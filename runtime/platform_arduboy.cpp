@@ -18,6 +18,7 @@
 #include "rb_fill.h"
 #include "rb_draw.h"
 #include "rb_text.h"
+#include "rb_circle.h"
 
 static Arduboy2 arduboy;
 static ArduboyTones tones(arduboy.audio.enabled);
@@ -127,6 +128,18 @@ void rb_pixel(int32_t x, int32_t y)
 {
     if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT)
         arduboy.drawPixel((int16_t)x, (int16_t)y, WHITE);
+}
+
+/* Circles and discs (rb_circle.h): Arduboy2's pixels, discs a byte per
+   page. */
+void rb_circle(int32_t x, int32_t y, int32_t r)
+{
+    rb_circle_buffer(arduboy.getBuffer(), rb_near16(x), rb_near16(y), rb_radius(r));
+}
+
+void rb_disc(int32_t x, int32_t y, int32_t r)
+{
+    rb_disc_buffer(arduboy.getBuffer(), rb_near16(x), rb_near16(y), rb_radius(r));
 }
 
 /* Text writes whole bytes (rb_text.h), with the same pixels as

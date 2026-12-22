@@ -1,0 +1,17 @@
+# `V = e` in guards and guard locals in the body (spec, Queries).
+phases p.
+state s(x: u8) key().
+state g(x: u8) cap 2.
+start: go.
+  -go => s(0), g(1).
+p:
+  # Fine: a guard local and a named value reach the body.
+  s(X) => g(GX), D = GX - X, D > 0 | number(0, 8, GX), number(0, 16, D).
+  # Error: X already has a value from the head.
+  s(X) => X = 3 | number(0, 0, X).
+  # Error: inside `not`, the name stays inside.
+  s(X) => not (Y = X + 1, Y > 5) | number(0, 0, Y).
+  # Warning: named but never used.
+  s(X) => Z = X * 2 | number(0, 0, X).
+  # Error: a bool name used as a number.
+  s(X) => B = X > 2 | number(0, 0, B).

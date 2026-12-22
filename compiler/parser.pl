@@ -385,10 +385,18 @@ body_item(call(N, Args, P)) -->
 % Expressions. Precedence, lowest first: `,` (groups only; the only
 % conjunction), or, not, comparisons (non-associative), + -, * / %, unary -.
 
-group([E|Es]) --> expr(E), group_rest(Es).
+group([E|Es]) --> cond(E), group_rest(Es).
 
-group_rest([E|Es]) --> punct(','), !, expr(E), group_rest(Es).
+group_rest([E|Es]) --> punct(','), !, cond(E), group_rest(Es).
 group_rest([]) --> [].
+
+%   A condition of a group: `V = expr` names a value (spec, Queries:
+%   Naming a value); anything else is an expression.
+cond(E) -->
+    (   [tok(var, V, P), tok(punct, '=', _)]
+    ->  expr(X), { E = let(V, X, P) }
+    ;   expr(E)
+    ).
 
 expr(E) --> not_expr(A), or_rest(A, E).
 
@@ -460,7 +468,7 @@ primary(tok(name, N, P), E) --> !,
     ).
 primary(tok(punct, '(', P), E) --> !,
     [_], group(G), expect_punct(')'),
-    { G = [E0] -> E = E0 ; E = group(G, P) }.
+    { G = [E0], E0 \= let(_, _, _) -> E = E0 ; E = group(G, P) }.
 primary(tok(anon, _, P), _) --> !,
     { syntax_error(anon_not_arg, [], P) }.
 primary(_, _) -->

@@ -1,0 +1,4 @@
+phase_block(p, []):
+  rule(none, p, [head(false, a, [var('X')])], [let('Y', bin(+, var('X'), int(1))), bin(>, var('Y'), int(2))], [call(b, [var('Y')])])
+  rule(none, p, [head(false, a, [var('X')])], [group([let('Z', bin(*, var('X'), int(2)))])], [call(b, [var('X')])])
+  rule(none, p, [head(false, a, [var('X')])], [let('N', count([call(c, [var('C')]), let('D', bin(-, var('C'), var('X'))), bin(>, var('D'), int(0))])), not(group([let('E', var('X')), bin(<, var('E'), int(3))]))], [call(b, [var('N')])])

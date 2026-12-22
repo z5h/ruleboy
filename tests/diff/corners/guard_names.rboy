@@ -1,0 +1,16 @@
+# Guard locals and `V = e` reach the body (spec, Queries: Naming a value,
+# Locals in the body). The body sees the guard's first solution in
+# canonical order: pool slot order, set field order.
+phases p.
+state g(x: u8) cap 4.
+state s(x: 0..7) key(x).
+state out(a: i16, b: i16) cap 4.
+start: go.
+  -go => g(5), g(2), g(7), s(6), s(3).
+p:
+  pressed(a) => g(X), X < 4 | number(0, 0, X).
+  pressed(a) => s(X), D = X * 10 | number(1, 0, D).
+  pressed(a) => g(X), Y = X + 1, s(Y) | number(2, X, Y).
+  pressed(a) => N = count(g(X), D = X - 4, D > 0) | number(3, 0, N).
+  -g(X) => s(Y), Y > X | out(X, Y).
+  out(A, B) => pixel(A, B).

@@ -1,0 +1,61 @@
+Memory: 142 of 1000 bytes
+  pressed       pool, cap 6             8
+  released      pool, cap 6             8
+  held          pool, cap 6             8
+  city          set, domain 6           2
+  missile       pool, cap 8            34
+  rocket        pool, cap 3            10
+  blast         pool, cap 12           51
+  sight         pool, cap 1             3
+  timer         pool, cap 1             2
+  score         pool, cap 1             3
+  best          pool, cap 1             3
+  game          pool, cap 1             2
+  launched      set, domain 1           2
+  crash         set, domain 1           2
+  lost          set, domain 1           2
+  first         set, domain 1           2
+Matching cost: 450 of 5333 checks per frame at worst
+  phase buttons                        20
+    buttons:58                         11
+    buttons:60                          9
+  phase aim_x                          16
+    aim_x:65                            8
+    aim_x:66                            8
+  phase aim_y                          16
+    aim_y:69                            8
+    aim_y:70                            8
+  phase fly                            77
+    fly:74                              3
+    fly:75                              3
+    fly:77                             10
+    fly:80                             12
+    fly:81                             12
+    fly:82                             12
+    fly:83                             12
+    fly:86                              2
+    fly:87                             11
+  phase hit                           271
+    hit:92                            200
+    hit:96                             56
+    hit:98                              8
+    hit:99                              7
+  phase draw                           50
+    draw:102                            6
+    draw:103                            1
+    draw:104                            8
+    draw:105                            3
+    draw:108                           12
+    draw:109                           12
+    draw:110                            2
+    draw:111                            1
+    draw:112                            1
+    draw:113                            1
+    draw:114                            1
+    draw:115                            1
+    draw:116                            1
+Run once, between frames (not counted above):
+  phase start                           1
+    start:47                            1
+  phase restart                        33
+    restart:50                         33

@@ -579,6 +579,8 @@ int_action(erase, 4).
 int_action(rect, 4).
 int_action(line, 4).
 int_action(pixel, 2).
+int_action(circle, 3).
+int_action(disc, 3).
 int_action(number, 3).
 
 trace_int(A) --> f('RB_T(rb_trace_int(~w));', [A]).
@@ -720,19 +722,63 @@ set_op(Op, O, CLo, Size, Re, Env0, Env, C0, C) -->
     ),
     { C is C0 + 1 }.
 
-%   A tuple: the guard, then the firing (spec, Step 3).
-fire(plan(_, Name, _, _, Levels, Clears, Guard, Body), Env, S0, S) -->
-    (   { Guard == [] }
-    ->  l('{'), { S1 = S0 }
-    ;   { helper(first, Guard, Env, _, Call, S0, S1) },
-        f('if (~w) {', [Call])
+%   A tuple: the guard, then the firing (spec, Step 3). The guard is
+%   written inline, so the variables its top-level queries and `V = e`
+%   conditions bind are in scope for the body (spec, Queries: Scope).
+%   With a query at the top, the firing jumps past the query loops, so
+%   only the first solution fires.
+fire(Plan, Env, S0, S) -->
+    { Plan = plan(_, _, _, _, _, _, Guard, _) },
+    (   { memberchk(query(_, _, _), Guard) }
+    ->  { next(N, S0, S1), format(atom(Label), 'g~d', [N]) }
+    ;   { Label = none, S1 = S0 }
     ),
+    l('{'),
+    guard_conds(Guard, Env, Plan, Label, S1, S),
+    (   { Label == none } -> [] ; f('~w:;', [Label]) ),
+    l('}').
+
+guard_conds([], Env, Plan, Label, S0, S) -->
+    firing(Plan, Env, S0, S),
+    (   { Label == none } -> [] ; f('goto ~w;', [Label]) ).
+guard_conds([query(T, Args, _)|Cs], Env, Plan, Label, S0, S) --> !,
+    { Plan = plan(_, _, _, _, _, _, _, Body),
+      used_vars(Cs-Args-Body, Used) },
+    query_ops(Args, Env, Used, Ops, S0, S1),
+    { next(Q, S1, S2),
+      format(atom(Ix), 'q~d', [Q]),
+      cg_type(S2, T, Ty) },
+    scan_open(Ty, Ops, Ix, [], [], Env, Env1, Closers),
+    guard_conds(Cs, Env1, Plan, Label, S2, S),
+    closers(Closers).
+guard_conds([let(V, E, _)|Cs], Env, Plan, Label, S0, S) --> !,
+    { Plan = plan(_, _, _, _, _, _, _, Body) },
+    let_cond(V, E, Cs-Body, Env, Env1, S0, S1),
+    guard_conds(Cs, Env1, Plan, Label, S1, S).
+guard_conds([C|Cs], Env, Plan, Label, S0, S) -->
+    ex(C, Env, A, S0, S1),
+    f('if (~w) {', [A]),
+    guard_conds(Cs, Env, Plan, Label, S1, S),
+    l('}').
+
+%   `V = e`: evaluate e (in written order, so random numbers stay in
+%   canonical order) and name it if anything after uses it.
+let_cond(V, E, Later, Env, Env1, S0, S) -->
+    ex(E, Env, A, S0, S),
+    { used_vars(Later, Used) },
+    (   { memberchk(V, Used) }
+    ->  { cvar(V, CV), Env1 = [V|Env] },
+        f('int32_t ~w = ~w;', [CV, A])
+    ;   { Env1 = Env },
+        f('(void)~w;', [A])
+    ).
+
+firing(plan(_, Name, _, _, Levels, Clears, _, Body), Env, S0, S) -->
     foldl_dcg(remove_level, Levels),
     foldl_dcg(clear_type, Clears),
     { c_string(Name, NL) },
     f('RB_T(rb_trace_fire(~w));', [NL]),
-    body(Body, Env, S1, S),
-    l('}').
+    body(Body, Env, S0, S).
 
 remove_level(lv(K, T, true, _, _, _, _)) --> !, f('st_~w_remove(i~d);', [T, K]).
 remove_level(_) --> [].
@@ -821,6 +867,9 @@ conds([query(T, Args, _)|Cs], Env, Mode, S0, S) --> !,
     scan_open(Ty, Ops, Ix, [], [], Env, Env1, Closers),
     conds(Cs, Env1, Mode, S2, S),
     closers(Closers).
+conds([let(V, E, _)|Cs], Env, Mode, S0, S) --> !,
+    let_cond(V, E, Cs, Env, Env1, S0, S1),
+    conds(Cs, Env1, Mode, S1, S).
 conds([C|Cs], Env, Mode, S0, S) -->
     ex(C, Env, A, S0, S1),
     f('if (~w) {', [A]),

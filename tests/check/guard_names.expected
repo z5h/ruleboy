@@ -1,0 +1,4 @@
+tests/check/guard_names.rboy:11:11: `X` already has a value here; to compare, write `X == …`.
+tests/check/guard_names.rboy:13:49: `Y` only has a value inside the `not`, `or`, `count` or brackets where it was found.
+tests/check/guard_names.rboy:15:11: warning: `Z` is given a value here but never used; check the spelling, or remove it.
+tests/check/guard_names.rboy:17:36: This should be a number, but it is `true` or `false`.

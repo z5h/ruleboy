@@ -71,7 +71,9 @@ All values are small integers or named values; there are no floats, strings or c
 - **Negation.** `not` binds tighter than `,`, so a negated group needs parentheses: `not (ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2)` means no ghost is near.
 - **Counting.** `count(c1, …, ck)` is the number of solutions of the group, e.g. `count(coin(_, _))` or `count(ghost(GX, _), GX > 8)`.
 - **Joins.** A group may combine several queries: `ghost(GX, GY), coin(GX, CY), CY > GY`.
-- **Scope.** A local variable is bound only as a bare argument of a query. It may not be used before that query, outside its group, in an `or` operand that does not bind it, or in the rule body. Each operand of `or` and each `not` is its own scope.
+- **Naming a value.** A condition of a group may be `V = e`, where V is a variable with no value yet. It is always true and gives V the value of e for the conditions after it. It is evaluated in written order like any condition, so `S = random(0, 127)` draws its number at that point. Example: `X = SX + (TX - SX) * Y / 56, (X - BX) * (X - BX) <= R * R`. Writing `V = e` when V already has a value is an error; to compare, write `V == e`.
+- **Scope.** A local variable is bound only as a bare argument of a query or by `V = e`. It may not be used before that point, outside its group, or in an `or` operand that does not bind it. Each operand of `or`, each `not` and each `count` is its own scope.
+- **Locals in the body.** The locals bound by the guard’s own conditions (not inside `not`, `or`, `count` or brackets) may be used in the rule body. The body sees the values of the solution that made the guard true, which is the first one in canonical order. `player(X, Y) => ghost(GX, GY), abs(GX - X) < 3 | line(X, Y, GX, GY).` draws one line, to the first near ghost. To act on every match, make it a head.
 
 Which facts are readable is defined under Operational semantics.
 
@@ -157,7 +159,7 @@ input:
 - Heads match state facts and events alike.
 - **Clearing.** The head `-all{t1, …, tk}` removes every readable fact of the listed types when the rule fires. It always matches, once, even when there is nothing to remove, and binds no variables. A type it lists may not appear in another head of the same rule.
 
-**Guard.** A comma-separated group of conditions, all of which must hold. Conditions may use variables bound by the heads, `frame`, `every`, `random` and queries. A query may bind local variables for the conditions after it (Types, Queries).
+**Guard.** A comma-separated group of conditions, all of which must hold. Conditions may use variables bound by the heads, `frame`, `every`, `random` and queries. A query or a `V = e` condition may bind local variables for the conditions after it and for the body (Types, Queries).
 
 **Body.** Either `true`, nothing (`=> .`), or a comma-separated list of items, executed left to right:
 
@@ -165,7 +167,7 @@ input:
 - A grid or list (below), which inserts many facts at once.
 - An action, such as `draw(hero_pic, X * tile, Y * tile)` (Built-ins). Actions take effect immediately, except `restart`, which takes effect at the end of the frame.
 
-Every variable used in the body must be bound by a head. A rule body may not insert an event.
+Every variable used in the body must be bound by a head or by the guard’s own conditions (Types, Queries: Locals in the body). A rule body may not insert an event.
 
 **Grids and lists** write level data as text.
 
@@ -312,10 +314,14 @@ The random generator is seeded from hardware noise on the device, and from a cho
 | `rect(x, y, w, h)` | rectangle outline |
 | `line(x1, y1, x2, y2)` | line |
 | `pixel(x, y)` | one white pixel |
+| `circle(x, y, r)` | circle outline with centre (x, y) and radius r |
+| `disc(x, y, r)` | filled white circle with centre (x, y) and radius r |
 | `text(x, y, "…")` | text in the 6×8 built-in font |
 | `number(x, y, e)` | the decimal value of e |
 | `sound(s)` | start sound s, replacing any sound already playing |
 | `restart` | run the `restart` phase at the end of this frame |
+
+A circle or disc with r = 0 is one pixel; a negative r draws nothing, and r above 255 is drawn as 255. Its pixels are those of Arduboy2’s `drawCircle` and `fillCircle` (the midpoint algorithm).
 
 The screen is cleared at the start of each frame, so every visible object is drawn each frame, usually by rules in the last phase that remove nothing. Later drawing covers earlier drawing.
 
@@ -327,7 +333,7 @@ The compiler rejects a program with any error below. Each message gives the file
 
 - Unknown name, wrong number of arguments, or an argument of the wrong type.
 - An enum value that does not belong to the expected enum, or whose expected type is unknown.
-- A variable in a guard or body that no head binds, outside a query. A local variable bound anywhere but as a bare query argument, or used outside its scope (Types, Queries).
+- A variable in a guard or body that nothing binds: no head, query argument or `V = e` before it. A local variable used outside its scope (Types, Queries). `V = e` where V already has a value.
 - A rule with no heads.
 - A rule outside a phase block, or a phase block naming a phase that is neither declared nor `start` or `restart`; `start` or `restart` in the `phases` list.
 - A rule outside `start` and `restart` that matches no event, removes no matched fact, and inserts a type it does not clear with `-all{…}` (State-growth restriction).
@@ -348,6 +354,7 @@ The compiler rejects a program with any error below. Each message gives the file
 - A fact type or flag that is inserted but never matched or queried.
 - Two rules in one phase that can remove the same fact with different patterns. The warning names the earlier rule, which wins. Rules that remove it with the same pattern (equal up to renaming variables, like the four movement rules in the complete example) are the deliberate “first rule wins” idiom and get no warning.
 - A query-local variable used only once. It is probably a misspelled head variable; if not, write `_`.
+- A `V = e` whose V is never used.
 - A guard that is always false, or constant arithmetic that overflows.
 
 ## Compilation to C for ATmega32U4
@@ -488,7 +495,9 @@ list        = "list" legends string ;
 legends     = "{" legend { "," legend } "}" ;
 legend      = char "->" name ;
 
-group       = expr { "," expr } ;                     (* "," = and; scopes locals *)
+group       = cond { "," cond } ;                     (* "," = and; scopes locals *)
+cond        = var "=" expr                            (* names a value *)
+            | expr ;
 expr        = not_expr { "or" not_expr } ;
 not_expr    = "not" not_expr | cmp_expr ;
 cmp_expr    = add_expr [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) add_expr ] ;
@@ -647,4 +656,5 @@ Points this example shows:
 * **Saturation or wrap-around.** Stores saturate; screen-wrapping games would want wrap-around. Possibly a per-field option.
 * **Key conflicts.** Dropping the new fact is safe but silent on the device. Replacing the old fact is the alternative.
 * **Arduboy FX.** The external flash could hold large grids and sprite sheets.
+* **Naming a computed value (decided in M8).** `V = e` as a group condition; the guard's top-level locals, query locals included, reach the body with the first solution's values (Types, Queries).
 * **Queries in rule bodies (decided in M8).** Costed once per firing: each body query's chain times the product of the heads' matches (Matching cost).
