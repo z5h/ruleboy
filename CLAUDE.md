@@ -12,6 +12,7 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - make test       unit + golden tests (run before every commit)
 - make difftest   interpreter vs generated C (headless, and wasm under node)
 - make device     arduino-cli compile of all examples
+- make grammar    tree-sitter grammar: regenerate, test, parse every .rboy
 - make golden-update  rewrite .expected files; review the diff by hand
 - swipl compiler/ruleboy.pl <check|report|build|web|run|interp> file.rboy
 - swipl compiler/ruleboy.pl web file.rboy   web runner page out/NAME/NAME.html
@@ -33,6 +34,9 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
   spec. Never fix one by running golden-update: if the interpreter
   disagrees, find out which side is wrong.
 - Keep the dump format stable; change it only together with both producers.
+- A syntax change also updates editors/tree-sitter-ruleboy/grammar.js (and
+  its highlights.scm), then `make grammar`, which commits a regenerated
+  src/parser.c.
 - The front end (lexer, parser, resolve, check) will also serve a future
   language server and formatter (docs/implementation.md, Open decisions).
   Keep it pure, keep positions on every node, and don't bake in

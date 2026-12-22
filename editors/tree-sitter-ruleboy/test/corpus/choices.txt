@@ -1,0 +1,141 @@
+================================================================================
+key is a name except as a fact option
+================================================================================
+
+state key(x: 0..15, y: 0..6) key().
+state door(x: u8) cap 2 key(x).
+
+--------------------------------------------------------------------------------
+
+(program
+  (fact_decl
+    name: (name)
+    (field_decl
+      name: (name)
+      type: (range_type (bound (int)) (bound (int))))
+    (field_decl
+      name: (name)
+      type: (range_type (bound (int)) (bound (int))))
+    (key))
+  (fact_decl
+    name: (name)
+    (field_decl
+      name: (name)
+      type: (primitive_type))
+    (cap (int))
+    (key (name))))
+
+================================================================================
+flags, then rules, then the next phase block
+================================================================================
+
+start: first, second.
+  -first => best(0).
+input:
+  a, b => .
+
+--------------------------------------------------------------------------------
+
+(program
+  (phase_block
+    name: (name)
+    (flags (name) (name))
+    (rule
+      (head
+        (pattern name: (name)))
+      (body
+        (item name: (name) (int)))))
+  (phase_block
+    name: (name)
+    (rule
+      (head (pattern name: (name)))
+      (head (pattern name: (name))))))
+
+================================================================================
+guard or body is decided by the bar
+================================================================================
+
+p:
+  f(X) => g(X), h(X) | k(X).
+  f(X) => g(X), h(X).
+
+--------------------------------------------------------------------------------
+
+(program
+  (phase_block
+    name: (name)
+    (rule
+      (head (pattern name: (name) (var)))
+      (guard
+        (call name: (name) (var))
+        (call name: (name) (var)))
+      (body
+        (item name: (name) (var))))
+    (rule
+      (head (pattern name: (name) (var)))
+      (body
+        (item name: (name) (var))
+        (item name: (name) (var))))))
+
+================================================================================
+named rule, removed heads, clearing, sound action, grid
+================================================================================
+
+p:
+  go @ -all{wall, coin}, -player(_, -1), game(playing) => true.
+  -got => sound(blip), grid { '#' -> wall } "#.#" "...".
+
+--------------------------------------------------------------------------------
+
+(program
+  (phase_block
+    name: (name)
+    (rule
+      name: (name)
+      (clear_head (name) (name))
+      (head
+        (pattern name: (name) (wildcard) (negative (int))))
+      (head (pattern name: (name) (symbol)))
+      (body))
+    (rule
+      (head
+        (pattern name: (name)))
+      (body
+        (item (symbol))
+        (grid
+          (legends (legend (char) (name)))
+          (string)
+          (string))))))
+
+================================================================================
+precedence and naming a value
+================================================================================
+
+p:
+  s(X) => D = X - 1, not a(D) or -D * 2 + 1 < 3, count(b(_), c) > 0 | .
+
+--------------------------------------------------------------------------------
+
+(program
+  (phase_block
+    name: (name)
+    (rule
+      (head (pattern name: (name) (var)))
+      (guard
+        (let
+          name: (var)
+          value: (binary (var) (int)))
+        (binary
+          (not (call name: (name) (var)))
+          (binary
+            (binary
+              (binary
+                (unary (var))
+                (int))
+              (int))
+            (int)))
+        (binary
+          (count
+            (call name: (name) (wildcard))
+            (symbol))
+          (int))))))

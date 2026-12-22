@@ -1,0 +1,38 @@
+state key(x: 0..15) key(x).
+# <- keyword
+#     ^ type
+#         ^ variable.other.member
+#            ^ constant.numeric.integer
+#                   ^ keyword
+#                       ^ variable.other.member
+
+const tile = 8.
+#     ^ constant
+
+draw:
+# <- namespace
+  wall(X, Y) => draw(wall_pic, X * tile, Y * tile).
+# ^ type
+#      ^ variable
+#               ^ function.builtin
+#                    ^ constant
+#                                  ^ constant
+
+walk:
+  step @ held(left), -player(X, Y) => every(4), not wall(X - 1, Y) | player(X - 1, Y), sound(blip).
+# ^ label
+#        ^ type
+#                    ^ keyword.operator
+#                     ^ type
+#                                     ^ function.builtin
+#                                               ^ keyword.operator
+#                                                   ^ type
+#                                                                  ^ operator
+#                                                                    ^ type
+#                                                                                       ^ function.builtin
+  -got => frame < 10, count(coin(_, _)) == 0 | key(1, 2).
+#         ^ variable.builtin
+#                     ^ keyword.operator
+#                           ^ type
+#                                ^ variable.builtin
+#                                              ^ type

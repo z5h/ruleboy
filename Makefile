@@ -13,7 +13,7 @@ ARDUINO_LIBS := Arduboy2@6.0.0 ArduboyTones@1.0.3
 # Hand-written sketches that must always build (M0 smoke test).
 DEVICE_SKETCHES := $(wildcard tests/device/*/*.ino)
 
-.PHONY: all setup test golden-update difftest device dist clean
+.PHONY: all setup test golden-update difftest device grammar dist clean
 
 all: test
 
@@ -66,6 +66,12 @@ device:
 	    --build-path $(CURDIR)/$(OUT)/build/$$name \
 	    --output-dir $(OUT)/device/$$name $(OUT)/$$name; \
 	done
+
+# Regenerate the tree-sitter grammar's parser (editors/tree-sitter-ruleboy),
+# run its corpus and highlight tests, and parse every .rboy file the
+# compiler accepts. Needs the tree-sitter CLI; skipped without it.
+grammar:
+	SWIPL=$(SWIPL) tools/grammar_test.sh
 
 dist:
 	$(SWIPL) -o ruleboy -c compiler/ruleboy.pl

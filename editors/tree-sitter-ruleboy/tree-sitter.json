@@ -1,0 +1,16 @@
+{
+  "grammars": [
+    {
+      "name": "ruleboy",
+      "camelcase": "Ruleboy",
+      "scope": "source.ruleboy",
+      "path": ".",
+      "file-types": ["rboy"],
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "description": "Ruleboy grammar for tree-sitter"
+  }
+}

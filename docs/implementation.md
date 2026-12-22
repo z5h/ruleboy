@@ -91,6 +91,9 @@ ruleboy/
     difftest.pl             runs interpreter vs headless and web builds, compares dumps
     wasm_dump.mjs           runs the web build's .wasm under node, prints the dump
     gen_inputs.pl           random input scripts with fixed seeds
+    grammar_test.sh         tree-sitter grammar vs the compiler (make grammar)
+  editors/
+    tree-sitter-ruleboy/    tree-sitter grammar and highlight queries (Helix, mitos)
 ```
 
 The compiler writes a self-contained sketch folder, for example `out/coin_grab/`, holding `coin_grab.ino` plus copies of the runtime files. The Arduino toolchain needs nothing else, and the folder can be zipped and shared. `ruleboy web` also writes `out/coin_grab/coin_grab.html`, a single page that plays the game in a browser.
@@ -464,7 +467,11 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - **Board package.** Generic `arduino:avr:leonardo` works for the original Arduboy. The community Arduboy board package would be needed for Arduboy FX flash features.
 - **Faster edit loop.** The interpreter could drive the web page directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
 - **Parser error recovery.** Version 1 reports only the first syntax error. Recovering at `.` to report several is a later improvement.
-- **Editor support.** A small syntax-highlighting grammar (TextMate, for VS Code) would help children read rules.
+- **Editor support.** Children read their program in the web runner, which the compiler highlights itself (`web_source.pl`). For editors there is a tree-sitter grammar, `editors/tree-sitter-ruleboy/`, used by Helix and its forks; Neovim and Zed use tree-sitter too.
+  - It follows the spec's EBNF and only highlights; the compiler's parser stays the definition. `make grammar` regenerates `src/parser.c` (committed, since editors build from it), runs its corpus and highlight tests, and parses every `.rboy` file in the repository: a file that `ruleboy check` accepts must parse without errors. The compiler's parser deliberately accepts a little more (a rule with no heads, a string in a guard) so the checker can explain the mistake; tree-sitter may reject those.
+  - Without symbols, tree-sitter cannot tell a constant from an enum value or a zero-field query, so a bare name used as a value is one colour. Calls are built-ins by name, and otherwise fact types.
+  - No two highlight patterns match the same node, because editors disagree on which one wins.
+  - VS Code would need a TextMate grammar; not written yet.
 - **Language server and formatter (later).** Both should reuse this compiler’s lexer, parser, resolve and check passes, not reimplement them. Not needed yet, but these choices keep the door open, and each is a known gap to close before that work starts:
   - *Pure front end.* Passes take terms and return terms and messages, with no I/O or global state, so a long-running server can call them on every edit. (Already a CLAUDE.md rule.)
   - *Ranges, not just points.* Nodes carry a start `pos(L, C)`. Diagnostics, hover and go-to-definition need the end too; add end positions to tokens and nodes when the server is built.
