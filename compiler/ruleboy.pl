@@ -127,7 +127,7 @@ web_command(File, Options, Out, Status, Html) :-
         build(File, Checked, OutDir, Options, Ino),
         file_directory_name(Ino, Dir),
         file_base_name(Dir, Name),
-        web_page(Dir, Name, File, Result),
+        web_page(Dir, Name, File, Checked, Result),
         (   Result = ok(Html)
         ->  print_msgs(Out, File, [msg(info, web_built, none, [Html])]),
             Status = 0

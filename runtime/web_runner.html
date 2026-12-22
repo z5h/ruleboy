@@ -8,24 +8,58 @@
 <style>
   body { background: #222; color: #ddd; font: 14px/1.4 system-ui, sans-serif; margin: 16px; }
   h1 { font-size: 18px; margin: 0 0 12px; }
+  h2 { font-size: 14px; margin: 14px 0 4px; color: #bbb; }
   #main { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  canvas { background: #000; image-rendering: pixelated; border: 4px solid #444; }
-  #panel { flex: 1; min-width: 320px; }
+  #left { flex: 0 0 auto; width: 776px; max-width: 100%; }
+  canvas { background: #000; image-rendering: pixelated; border: 4px solid #444; max-width: 100%; }
+  #panel { flex: 1; min-width: 360px; }
   button { font: inherit; margin: 0 4px 4px 0; }
-  .status { margin: 4px 0 8px; font-family: ui-monospace, monospace; }
-  .err { color: #f77; }
-  pre { background: #111; padding: 8px; margin: 4px 0 12px; max-height: 260px; overflow: auto;
-        font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
-  h2 { font-size: 14px; margin: 8px 0 0; }
+  .status { margin: 4px 0; font-family: ui-monospace, monospace; }
   .keys { color: #999; }
-  details { margin-top: 16px; color: #999; }
+  .err { color: #f77; }
+  .mono, pre, #source { font: 12px/1.45 ui-monospace, monospace; }
+  pre { background: #111; padding: 8px; margin: 0; max-height: 200px; overflow: auto; white-space: pre-wrap; }
+  .box { background: #111; padding: 6px 8px; max-height: 420px; overflow: auto; }
+
+  /* The last frame, phase by phase */
+  .phase { margin: 0 0 8px; }
+  .phase > .name { color: #8cf; font-weight: 600; }
+  .rule { cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rule:hover { background: #1c2530; }
+  .rule .count { color: #fc6; }
+  .rule .rname { color: #888; }
+  .add { color: #8e8; }
+  .del { color: #f99; }
+  .act { color: #fc6; }
+  .muted { color: #777; }
+  .drawing .rule { display: inline; }
+
+  /* The store */
+  .trow { margin: 0 0 2px; }
+  .tname, details > summary { color: #8cf; }
+  #store .new { color: #8e8; }
+  details > summary { cursor: pointer; }
+
+  /* Source: the compiler's own highlighting */
+  #source { background: #111; padding: 6px 0; max-height: 520px; overflow: auto; white-space: pre; }
+  .ln { padding: 0 8px 0 0; }
+  .ln .no { display: inline-block; width: 3.5em; color: #555; text-align: right; margin-right: 1em; user-select: none; }
+  .ln.fired { background: #1d2a1d; }
+  .ln.flash { background: #3a3a10; }
+  .ln .badge { color: #fc6; margin-left: 1em; }
+  #source .kw { color: #c9f; } #source .var { color: #fd8; } #source .num { color: #9cf; }
+  #source .str { color: #9e9; } #source .com { color: #777; font-style: italic; }
+  #source .op { color: #f99; } #source .fact { color: #8cf; } #source .act { color: #fc6; }
+  #source .fn { color: #fb8; } #source .const { color: #9cf; } #source .asset { color: #e9e; }
+  #source .type { color: #8cf; } #source .enum { color: #9cf; } #source .phase { color: #8cf; font-weight: 600; }
+  details.lic { margin-top: 16px; color: #999; }
 </style>
 </head>
 <body>
 <h1>%%TITLE%%</h1>
 <div id="main">
-  <canvas id="screen" width="768" height="384"></canvas>
-  <div id="panel">
+  <div id="left">
+    <canvas id="screen" width="768" height="384"></canvas>
     <div>
       <button id="pause">Pause (P)</button>
       <button id="step">Step (N)</button>
@@ -34,16 +68,22 @@
       <button id="mute">Sound (M)</button>
     </div>
     <div class="status" id="status"></div>
-    <div class="keys">Arrow keys: D-pad. Z: A. X: B.</div>
+    <div class="keys">Arrow keys: D-pad. Z: A. X: B. Pause to look at a frame; Step runs one more.</div>
+    <h2>Program</h2>
+    <div id="source">%%SOURCE_HTML%%</div>
+  </div>
+  <div id="panel">
     <h2>Last frame, phase by phase</h2>
-    <pre id="frame"></pre>
+    <div class="box mono" id="frame"></div>
+    <h2>Facts after the frame</h2>
+    <div class="box mono" id="store"></div>
     <h2>Errors</h2>
     <pre id="errors"></pre>
-    <h2>Trace</h2>
+    <h2>Trace: rules that changed something, frame by frame</h2>
     <pre id="tracelog"></pre>
   </div>
 </div>
-<details>
+<details class="lic">
   <summary>Licenses</summary>
   <p>The screen drawing (font, lines, sprites) reproduces the Arduboy2 library, whose font and drawing code are covered by:</p>
   <pre>%%LICENSE%%</pre>
@@ -55,7 +95,9 @@
 <script>
 "use strict";
 const WASM = "%%WASM%%";
+const RULES = %%RULES_JSON%%;
 const SCALE = 6;
+const EVENTS = new Set(["pressed", "released", "held"]);
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -71,6 +113,7 @@ let inst = null, mem = null, fps = 60, seed = 1;
 let paused = false, tracing = false, muted = false;
 let buttons = 0;
 let frameBlocks = [], lastFrame = [];
+let prevFacts = [], frameStartFacts = [];
 let errorLog = [], traceLog = [];
 let nextDue = 0, dirty = true;
 
@@ -125,24 +168,20 @@ function start() {
     mem = inst.memory;
     fps = inst.rb_web_fps();
     seed = params.has("seed") ? Number(params.get("seed")) : 1 + Math.floor(Math.random() * 65535);
-    frameBlocks = []; errorLog = []; traceLog = [];
+    frameBlocks = []; errorLog = []; traceLog = []; prevFacts = [];
     inst.rb_web_start(seed);
     finishFrame();
     nextDue = performance.now();
   });
 }
 
+/* Keeps the blocks of the frame just run, and the facts before it. */
 function finishFrame() {
+  frameStartFacts = prevFacts;
   lastFrame = frameBlocks;
   frameBlocks = [];
-  if (tracing) {
-    const fired = [];
-    for (const b of lastFrame) for (const f of b.fires) fired.push(f.slice(5));
-    if (fired.length) {
-      traceLog.push("frame " + lastFrame[0].frame + ": " + fired.join(", "));
-      if (traceLog.length > 300) traceLog.shift();
-    }
-  }
+  if (lastFrame.length) prevFacts = lastFrame[lastFrame.length - 1].facts;
+  if (tracing) traceFrame();
   draw();
   dirty = true;
 }
@@ -167,13 +206,165 @@ function draw() {
   ctx.drawImage(small, 0, 0, 128 * SCALE, 64 * SCALE);
 }
 
+/* ---- Making sense of the dump ---- */
+
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const factType = f => f.split(" ")[1];
+const factText = f => f.slice(5);                 /* drop "fact " */
+const isEvent = f => EVENTS.has(factType(f));
+
+/* What changed from one list of fact lines to the next (as multisets). */
+function diff(before, after) {
+  const left = new Map();
+  for (const f of before) if (!isEvent(f)) left.set(f, (left.get(f) || 0) + 1);
+  const added = [];
+  for (const f of after) {
+    if (isEvent(f)) continue;
+    const n = left.get(f) || 0;
+    if (n > 0) left.set(f, n - 1); else added.push(f);
+  }
+  const removed = [];
+  for (const [f, n] of left) for (let i = 0; i < n; i++) removed.push(f);
+  return { added, removed };
+}
+
+/* Fire lines grouped by rule, in first-fired order: [[name, count]]. */
+function fireCounts(fires) {
+  const m = new Map();
+  for (const f of fires) { const r = f.slice(5); m.set(r, (m.get(r) || 0) + 1); }
+  return [...m];
+}
+
+const draws = r => RULES[r] && RULES[r].draws;
+
+function ruleLine(name, count) {
+  const info = RULES[name];
+  const text = info ? info.text : name;
+  const shown = /^[a-z_0-9]+:\d+$/.test(name) ? "" : '<span class="rname">' + esc(name) + ':</span> ';
+  return '<div class="rule" data-rule="' + esc(name) + '" title="' + esc(name + "  " + text) + '">' +
+         (count > 1 ? '<span class="count">×' + count + "</span> " : "") +
+         shown + esc(text) + "</div>";
+}
+
+function limited(lines, cls, sign) {
+  const max = 40, out = lines.slice(0, max).map(f => '<div class="' + cls + '">' + sign + " " + esc(factText(f)) + "</div>");
+  if (lines.length > max) out.push('<div class="muted">… and ' + (lines.length - max) + " more</div>");
+  return out.join("");
+}
+
+function showFrame() {
+  const parts = [];
+  if (lastFrame.length) {
+    const ev = lastFrame[0].facts.filter(isEvent).map(factText);
+    parts.push('<div class="muted">frame ' + lastFrame[0].frame + (ev.length ? " · " + esc(ev.join(", ")) : " · no buttons") + "</div>");
+  }
+  let before = frameStartFacts;
+  for (const b of lastFrame) {
+    const { added, removed } = diff(before, b.facts);
+    before = b.facts;
+    const counts = fireCounts(b.fires);
+    const changing = counts.filter(([r]) => !draws(r));
+    const drawing = counts.filter(([r]) => draws(r));
+    const acts = b.actions.map(a => a.slice(7)).filter(a => /^(sound|restart)\b/.test(a));
+    if (!changing.length && !added.length && !removed.length && !acts.length && !b.errors.length) {
+      if (drawing.length)
+        parts.push('<div class="phase"><span class="name">' + esc(b.phase) + '</span> <span class="muted">· drawing only: ' +
+                   drawing.reduce((n, [, c]) => n + c, 0) + " firings of " + drawing.length + " rules</span></div>");
+      continue;
+    }
+    let h = '<div class="phase"><div class="name">' + esc(b.phase) + "</div>";
+    h += changing.map(([r, c]) => ruleLine(r, c)).join("");
+    h += limited(removed, "del", "−") + limited(added, "add", "+");
+    h += acts.map(a => '<div class="act">' + esc(a) + "</div>").join("");
+    h += b.errors.map(e => '<div class="err">' + esc(e) + "</div>").join("");
+    if (drawing.length)
+      h += '<div class="muted">drawing: ' + drawing.reduce((n, [, c]) => n + c, 0) + " firings of " + drawing.length + " rules</div>";
+    parts.push(h + "</div>");
+  }
+  el("frame").innerHTML = parts.join("") || '<span class="muted">nothing yet</span>';
+}
+
+/* The facts after the frame, by type; this frame's new facts in green. */
+function showStore() {
+  const { added } = diff(frameStartFacts, prevFacts);
+  const isNew = new Map();
+  for (const f of added) isNew.set(f, (isNew.get(f) || 0) + 1);
+  const types = new Map();
+  for (const f of prevFacts) {
+    if (isEvent(f)) continue;
+    const t = factType(f);
+    if (!types.has(t)) types.set(t, []);
+    types.get(t).push(f);
+  }
+  const parts = [];
+  for (const [t, fs] of types) {
+    const items = fs.map(f => {
+      const n = isNew.get(f) || 0;
+      const v = esc(f.slice(6 + t.length)) || "(present)";
+      if (n > 0) { isNew.set(f, n - 1); return '<span class="new">' + v + "</span>"; }
+      return v;
+    });
+    if (fs.length > 8) {
+      const open = openTypes.has(t) ? " open" : "";
+      parts.push('<details data-type="' + esc(t) + '"' + open + "><summary>" + esc(t) + " (" + fs.length + ")</summary>" +
+                 items.join(" · ") + "</details>");
+    } else {
+      parts.push('<div class="trow"><span class="tname">' + esc(t) + "</span> " + items.join(" · ") + "</div>");
+    }
+  }
+  el("store").innerHTML = parts.join("") || '<span class="muted">no facts</span>';
+}
+const openTypes = new Set();
+el("store").addEventListener("toggle", e => {
+  const t = e.target.dataset && e.target.dataset.type;
+  if (t) { if (e.target.open) openTypes.add(t); else openTypes.delete(t); }
+}, true);
+
+/* Marks the rules that fired this frame in the source. */
+let marked = [];
+function markSource() {
+  for (const n of marked) { n.classList.remove("fired"); const b = n.querySelector(".badge"); if (b) b.remove(); }
+  marked = [];
+  const total = new Map();
+  for (const b of lastFrame) for (const [r, c] of fireCounts(b.fires)) total.set(r, (total.get(r) || 0) + c);
+  for (const [r, c] of total) {
+    const info = RULES[r];
+    if (!info) continue;
+    for (let l = info.line; l <= info.end; l++) {
+      const n = el("L" + l);
+      if (!n) continue;
+      n.classList.add("fired");
+      marked.push(n);
+      if (l === info.line) {
+        const s = document.createElement("span");
+        s.className = "badge";
+        s.textContent = "fired ×" + c;
+        n.appendChild(s);
+      }
+    }
+  }
+}
+
+function traceFrame() {
+  const fired = [];
+  for (const b of lastFrame)
+    for (const [r, c] of fireCounts(b.fires))
+      if (!draws(r)) fired.push(c > 1 ? r + " ×" + c : r);
+  if (fired.length) {
+    traceLog.push("frame " + lastFrame[0].frame + ": " + fired.join(", "));
+    if (traceLog.length > 300) traceLog.shift();
+  }
+}
+
 function showPanel() {
   const frames = inst.rb_web_frames();
   const err = inst.rb_web_error_flag();
   el("status").innerHTML = "frame " + frames + " · " + fps + " fps · seed " + seed +
     (paused ? " · paused" : "") +
     (err ? ' · <span class="err">error flag set</span>' : "");
-  el("frame").textContent = lastFrame.map(b => b.text).join("");
+  showFrame();
+  showStore();
+  markSource();
   el("errors").textContent = errorLog.join("\n");
   el("tracelog").textContent = tracing ? traceLog.join("\n") : "(off: press T)";
   el("pause").textContent = paused ? "Run (P)" : "Pause (P)";
@@ -181,6 +372,21 @@ function showPanel() {
   el("mute").textContent = muted ? "Sound on (M)" : "Mute (M)";
   dirty = false;
 }
+
+/* Clicking a rule in the panel shows it in the source. */
+el("frame").addEventListener("click", e => {
+  const d = e.target.closest(".rule");
+  const info = d && RULES[d.dataset.rule];
+  if (!info) return;
+  const n = el("L" + info.line);
+  if (!n) return;
+  const box = el("source");
+  box.scrollTop = n.offsetTop - box.offsetTop - box.clientHeight / 3;
+  for (let l = info.line; l <= info.end; l++) {
+    const m = el("L" + l);
+    if (m) { m.classList.add("flash"); setTimeout(() => m.classList.remove("flash"), 900); }
+  }
+});
 
 let lastPanel = 0;
 function tick(now) {
@@ -190,7 +396,7 @@ function tick(now) {
     let n = 0;
     while (now >= nextDue && n < 4) { runFrame(); nextDue += period; n++; }
   }
-  if (inst && dirty && (paused || now - lastPanel > 200)) { showPanel(); lastPanel = now; }
+  if (inst && dirty && (paused || now - lastPanel > 250)) { showPanel(); lastPanel = now; }
   requestAnimationFrame(tick);
 }
 

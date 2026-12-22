@@ -2,16 +2,17 @@
 
     Plan: docs/implementation.md, "Web (platform_web.c, web_runner.html)".
 
-    web_page/4 takes a sketch folder written by `ruleboy build` and adds
+    web_page/5 takes a sketch folder written by `ruleboy build` and adds
       - rb_font.h, Arduboy2's 5x7 font, read from the library in .arduino
         (make setup) so the page draws text exactly as the device does;
       - NAME.wasm, compiled by clang for wasm32 and linked by wasm-ld;
-      - NAME.html, web_runner.html with the wasm (base64), rb_trace.js and
+      - NAME.html, web_runner.html with the wasm (base64), rb_trace.js,
+        the highlighted source and rule table (web_source.pl) and
         Arduboy2's license text filled in.
 */
 
 :- module(web,
-          [ web_page/4,             % +Dir, +Name, +Source, -Result
+          [ web_page/5,             % +Dir, +Name, +Source, +Checked, -Result
             wasm_build/3            % +Dir, +Name, -Result
           ]).
 
@@ -20,19 +21,24 @@
 :- use_module(library(base64)).
 :- use_module(library(lists)).
 :- use_module(library(apply)).
+:- use_module(web_source).
 
-%!  web_page(+Dir, +Name, +Source, -Result)
+%!  web_page(+Dir, +Name, +Source, +Checked, -Result)
 %
-%   Result is ok(HtmlPath) or error(Msg), Msg a msg/4 term for
-%   messages.pl.
+%   Source is the .rboy file and Checked its checked program. Result is
+%   ok(HtmlPath) or error(Msg), Msg a msg/4 term for messages.pl.
 
-web_page(Dir, Name, Source, Result) :-
+web_page(Dir, Name, Source, Checked, Result) :-
     wasm_build(Dir, Name, R0),
     (   R0 = ok(Wasm)
     ->  arduboy_lib(Lib),
         directory_file_path(Lib, 'LICENSE.txt', LicenseFile),
         license_text(LicenseFile, License),
-        page(Dir, Name, Source, Wasm, License, Html),
+        Checked = checked(Syms, Rules),
+        read_file_to_codes(Source, Codes, [encoding(utf8)]),
+        source_html(Codes, Syms, SourceHtml),
+        rules_json(Codes, Rules, Syms, RulesJson),
+        page(Dir, Name, Source, Wasm, License, SourceHtml-RulesJson, Html),
         Result = ok(Html)
     ;   Result = R0
     ).
@@ -193,7 +199,9 @@ license_text(File, Text) :-
     ;   Text = All
     ).
 
-page(Dir, Name, Source, Wasm, License, Html) :-
+%   The program's own text goes in last, so nothing in it is taken for a
+%   placeholder.
+page(Dir, Name, Source, Wasm, License, SourceHtml-RulesJson, Html) :-
     runtime_file('web_runner.html', TemplateFile),
     runtime_file('rb_trace.js', TraceFile),
     read_file_to_string(TemplateFile, Template, []),
@@ -207,7 +215,8 @@ page(Dir, Name, Source, Wasm, License, Html) :-
     html_escape(License, LicenseText),
     foldl(fill, [ '%%SOURCE%%'-SourceText, '%%TITLE%%'-Title,
                   '%%LICENSE%%'-LicenseText, '%%TRACE_JS%%'-TraceJs,
-                  '%%WASM%%'-Base64 ],
+                  '%%WASM%%'-Base64, '%%RULES_JSON%%'-RulesJson,
+                  '%%SOURCE_HTML%%'-SourceHtml ],
           Template, Page),
     file_name_extension(Name, html, HtmlBase),
     directory_file_path(Dir, HtmlBase, Html),

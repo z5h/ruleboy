@@ -86,4 +86,26 @@ test(err_underscore_name) :- lex_error("_x", underscore_name, pos(1, 1)).
 test(err_char_literal) :- lex_error("'ab'", bad_char_literal, pos(1, 1)).
 test(err_non_ascii_name) :- lex_error("caf\u00e9", bad_char, pos(1, 4)).
 
+% Spans keep comments and the raw length of every token, escapes and hex
+% included (for highlighting).
+test(token_spans) :-
+    string_codes("p: # hi\n  x(0x2A, \"a\\\"b\") # end", Cs),
+    token_spans(Cs, Spans),
+    findall(K-L-C-N, ( member(S, Spans), span_info(S, K, L, C, N) ), Got),
+    Got == [ name-1-1-1, punct-1-2-1, comment-1-4-4,
+             name-2-3-1, punct-2-4-1, int-2-5-4, punct-2-9-1,
+             string-2-11-6, punct-2-17-1, comment-2-19-5 ].
+
+% The tokens of the spans are exactly the tokenizer's.
+test(token_spans_match_tokens) :-
+    read_file_to_codes('examples/maze_walk.rboy', Cs, []),
+    token_spans(Cs, Spans),
+    tokenize_codes(Cs, Toks),
+    findall(T, member(span(T, _), Spans), SpanToks0),
+    exclude(==(comment), SpanToks0, SpanToks),
+    append(SpanToks, [tok(eof, _, _)], Toks).
+
+span_info(span(comment, pos(L, C), N), comment, L, C, N) :- !.
+span_info(span(tok(K, _, pos(L, C)), N), K, L, C, N).
+
 :- end_tests(lexer).

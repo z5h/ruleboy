@@ -59,6 +59,7 @@ ruleboy/
     ir.pl                   rules -> loop-nest plans
     codegen.pl              IR -> C++ sketch
     web.pl                  sketch -> .wasm -> one HTML page (web runner)
+    web_source.pl           highlighted source and rule index for the page
     assets.pl               sprites, sounds, grids, lists -> PROGMEM data
     messages.pl             all user-facing message texts
   interp/
@@ -262,8 +263,9 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 - The generated sketch, `rb_common.c` and `platform_web.c` are compiled by clang for `wasm32` with `-ffreestanding -nostdlib` and linked by `wasm-ld` (Homebrew `lld`). No Emscripten and no C library: `platform_web.c` supplies the few memory functions the compiler may call. The `.wasm` is embedded in the page as base64.
 - The screen is a 1024-byte buffer in the Arduboy2 layout, drawn in C exactly as on the device, pixel for pixel: `rb_fill.h`, the clipping in `rb_draw.h`, Arduboy2's Bresenham lines, `drawSelfMasked` sprites, and its 5×7 font in a 6×8 cell that also clears the unlit pixels. The font is read at build time from the pinned Arduboy2 library in `.arduino/` (`make setup`), and the page carries that library's BSD license text.
 - JavaScript copies the buffer to a canvas scaled 6×, paces frames at `fps`, maps the arrow keys to the D-pad and Z and X to A and B, and plays sounds as a WebAudio square wave from the same tone arrays.
-- Built with `-DRB_TRACE`: the trace calls are WebAssembly imports, from which the page rebuilds the canonical dump lines. The side panel shows the store after each phase of the last frame, the rules that fired, and every error line with its rule, phase and frame.
-- Runner keys: P pauses, N advances one frame while paused, R restarts from power-on, T toggles a running trace of fired rules.
+- Built with `-DRB_TRACE`: the trace calls are WebAssembly imports, from which the page rebuilds the canonical dump lines. The side panel shows the last frame phase by phase as changes: each rule that removed or added facts (its source text, how many times it fired), then the facts it removed (`−`) and added (`+`). Rules that only draw are summed into one muted line per phase, and phases where nothing happened are left out. Below that, the store after the frame, grouped by type, with large groups folded and new facts marked; then every error line with its rule, phase and frame. Events (`pressed`, `released`, `held`) are shown as the frame's buttons, not as changes.
+- The program's source is shown under the screen, highlighted by the compiler's own lexer and symbol table (`web_source.pl`), so a name is coloured by what it is (phase, fact type, action, function, constant, asset). Lines of rules that fired in the last frame are marked with a count; clicking a rule in the panel scrolls to it.
+- Runner keys: P pauses, N advances one frame while paused, R restarts from power-on, T toggles a running log of the rules that changed something.
 
 ### Headless (`platform_headless.c`)
 

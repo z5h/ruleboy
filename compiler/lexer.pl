@@ -21,6 +21,7 @@
 :- module(lexer,
           [ tokenize_file/2,        % +File, -Tokens
             tokenize_codes/2,       % +Codes, -Tokens
+            token_spans/2,          % +Codes, -Spans
             keyword/1               % ?Atom
           ]).
 
@@ -30,6 +31,33 @@ tokenize_file(File, Tokens) :-
 
 tokenize_codes(Codes, Tokens) :-
     lex(Codes, 1, 1, Tokens).
+
+%!  token_spans(+Codes, -Spans)
+%
+%   Every token and comment with its extent, in source order, for
+%   highlighting (and later a formatter or language server). Spans are
+%   span(Token, Length) with Token as in tokenize_codes/2 (no eof), or
+%   span(comment, pos(L, C), Length). A token never spans lines. Lexical
+%   errors throw as in tokenize_codes/2.
+token_spans(Codes, Spans) :-
+    spans(Codes, 1, 1, Spans).
+
+spans([], _, _, []) :- !.
+spans([0'\n|Cs], L, _, Ss) :- !,
+    L1 is L + 1,
+    spans(Cs, L1, 1, Ss).
+spans([X|Cs], L, C, Ss) :-
+    blank(X), !,
+    C1 is C + 1,
+    spans(Cs, L, C1, Ss).
+spans([0'#|Cs], L, C, [span(comment, pos(L, C), N)|Ss]) :- !,
+    skip_comment(Cs, Rest, 1, N),
+    C1 is C + N,
+    spans(Rest, L, C1, Ss).
+spans(Cs, L, C, [span(T, N)|Ss]) :-
+    token(Cs, pos(L, C), T, Rest, N),
+    C1 is C + N,
+    spans(Rest, L, C1, Ss).
 
 %!  lex(+Codes, +Line, +Col, -Tokens)
 
