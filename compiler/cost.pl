@@ -12,6 +12,8 @@
     A field is fixed by a constant, or by a variable bound at an earlier
     level. An -all{...} head is a level with s the sum of its types' caps
     (the clearing scan) and m = 1. cost(r) = sum_i s_i * prod_{j<i} m_j.
+    Queries in the body add, once per firing, their own chain's cost times
+    the product of the heads' m (body_cost/3).
 
     Works on the checked program (check.pl).
 */
@@ -57,7 +59,48 @@ add_rule_cost(_-C, A0, A) :- A is A0 + C.
 
 rule_cost(Syms, Rule, Cost) :-
     rule_levels(Syms, Rule, Levels),
-    foldl(add_level, Levels, 0-1, Cost-_).
+    foldl(add_level, Levels, 0-1, Cost0-_),
+    body_cost(Syms, Rule, BodyCost),
+    Cost is Cost0 + BodyCost.
+
+%!  body_cost(+Syms, +Rule, -Cost)
+%
+%   Queries in the body run once per firing, and a rule fires at most
+%   once per head tuple, so each body query costs its own levels times
+%   the product of the heads' m (guard queries add no firings). Each
+%   outermost query, count or group in the body is its own chain.
+
+body_cost(Syms, rule(_, _, Heads, _, Body, _), Cost) :-
+    foldl(head_level(Syms), Heads, HLevels, [], Bound),
+    foldl(level_m, HLevels, 1, Firings),
+    phrase(query_units(Body), Units),
+    foldl(unit_cost(Syms, Bound), Units, 0, UnitsCost),
+    Cost is Firings * UnitsCost.
+
+level_m(level(_, _, M), P0, P) :- P is P0 * M.
+
+unit_cost(Syms, Bound, Unit, C0, C) :-
+    guard_queries(Unit, Queries),
+    foldl(query_level(Syms), Queries, Levels, Bound, _),
+    foldl(add_level, Levels, 0-1, UC-_),
+    C is C0 + UC.
+
+%   The outermost query, count(...) and group(...) terms, in written
+%   order.
+query_units(X) --> { var(X) }, !.
+query_units(Q) --> { query_unit(Q) }, !, [Q].
+query_units(L) --> { is_list(L) }, !, query_units_list(L).
+query_units(T) --> { compound(T) }, !,
+    { T =.. [_|Args] },
+    query_units_list(Args).
+query_units(_) --> [].
+
+query_units_list([]) --> [].
+query_units_list([X|Xs]) --> query_units(X), query_units_list(Xs).
+
+query_unit(query(_, _, _)).
+query_unit(count(_, _)).
+query_unit(group(_, _)).
 
 add_level(level(_, S, M), C0-Prod0, C-Prod) :-
     C is C0 + S * Prod0,

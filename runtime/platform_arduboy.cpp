@@ -17,6 +17,7 @@
 #include "rb_platform.h"
 #include "rb_fill.h"
 #include "rb_draw.h"
+#include "rb_text.h"
 
 static Arduboy2 arduboy;
 static ArduboyTones tones(arduboy.audio.enabled);
@@ -128,16 +129,28 @@ void rb_pixel(int32_t x, int32_t y)
         arduboy.drawPixel((int16_t)x, (int16_t)y, WHITE);
 }
 
+/* Text writes whole bytes (rb_text.h), with the same pixels as
+   arduboy.print, which draws pixel by pixel. */
+static rb_cursor text_cursor(int32_t x, int32_t y)
+{
+    rb_cursor c;
+    c.buf = arduboy.getBuffer();
+    c.font = Arduboy2::font5x7;
+    c.x = rb_near16(x);
+    c.y = rb_near16(y);
+    return c;
+}
+
 void rb_text(int32_t x, int32_t y, const char *pstr)
 {
-    arduboy.setCursor(rb_near16(x), rb_near16(y));
-    arduboy.print(reinterpret_cast<const __FlashStringHelper *>(pstr));
+    rb_cursor c = text_cursor(x, y);
+    rb_text_string(&c, pstr);
 }
 
 void rb_number(int32_t x, int32_t y, int32_t v)
 {
-    arduboy.setCursor(rb_near16(x), rb_near16(y));
-    arduboy.print((long)v);
+    rb_cursor c = text_cursor(x, y);
+    rb_text_number(&c, v);
 }
 
 void rb_sound(const uint16_t *tones_data)

@@ -18,6 +18,7 @@
 #include "rb_platform.h"
 #include "rb_fill.h"
 #include "rb_draw.h"
+#include "rb_text.h"
 #include "rb_font.h"
 
 static uint8_t screen[RB_SCREEN_W * RB_SCREEN_H / 8];
@@ -158,48 +159,28 @@ void rb_pixel(int32_t x, int32_t y)
     pixel(x, y, 1);
 }
 
-/* ---- Text: Arduboy2::write and drawChar, text size 1 ---- */
+/* ---- Text: the device's routine (rb_text.h) ---- */
 
-static int16_t cursor_x, cursor_y;
-
-static void put_char(uint8_t c)
+static rb_cursor text_cursor(int32_t x, int32_t y)
 {
-    int16_t i, j;
-    if (c == '\r') return;
-    if (c == '\n') {
-        cursor_x = 0;
-        cursor_y = (int16_t)(cursor_y + 8);
-        return;
-    }
-    for (i = 0; i < 6; i++) {
-        uint8_t column = i < 5 ? rb_font5x7[c * 5 + i] : 0;
-        for (j = 0; j < 7; j++) {       /* characterHeight 7 */
-            pixel(cursor_x + i, cursor_y + j, column & 1);
-            column >>= 1;
-        }
-        pixel(cursor_x + i, cursor_y + 7, 0);   /* the spacing row */
-    }
-    cursor_x = (int16_t)(cursor_x + 6);
+    rb_cursor c;
+    c.buf = screen;
+    c.font = rb_font5x7;
+    c.x = rb_near16(x);
+    c.y = rb_near16(y);
+    return c;
 }
 
 void rb_text(int32_t x, int32_t y, const char *pstr)
 {
-    cursor_x = rb_near16(x);
-    cursor_y = rb_near16(y);
-    while (*pstr) put_char((uint8_t)*pstr++);
+    rb_cursor c = text_cursor(x, y);
+    rb_text_string(&c, pstr);
 }
 
-/* Print::print(long): a minus sign, then the digits. */
 void rb_number(int32_t x, int32_t y, int32_t v)
 {
-    char digits[10];
-    int n = 0;
-    uint32_t u = (uint32_t)v;
-    cursor_x = rb_near16(x);
-    cursor_y = rb_near16(y);
-    if (v < 0) { put_char('-'); u = 0u - u; }
-    do { digits[n++] = (char)('0' + u % 10); u /= 10; } while (u);
-    while (n) put_char((uint8_t)digits[--n]);
+    rb_cursor c = text_cursor(x, y);
+    rb_text_number(&c, v);
 }
 
 #endif

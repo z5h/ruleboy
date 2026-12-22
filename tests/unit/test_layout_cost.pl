@@ -43,6 +43,14 @@ test(move_left_costs_8) :-
     rule_cost(Syms, R, Cost),
     Cost == 8.
 
+% A body query runs once per firing: 1 (player) + 1 * 112 (the wall
+% domain, scanned by count).
+test(body_query_costed_per_firing) :-
+    checked_file('tests/report/spec_costs.rboy', C),
+    rule_named(C, body_count, Syms, R),
+    rule_cost(Syms, R, Cost),
+    Cost == 113.
+
 test(field_ctypes) :-
     field_ctype(range(0, 15), T1, 1), T1 == int8_t,
     field_ctype(range(0, 200), T2, 1), T2 == uint8_t,

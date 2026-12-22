@@ -70,6 +70,7 @@ ruleboy/
     rb_config.h             build options (each sketch gets its own copy)
     rb_fill.h               filled rectangles into a page-ordered screen buffer
     rb_draw.h               clipping and drawing shared by the device and web
+    rb_text.h               text and numbers into the screen buffer, a byte per column
     platform_arduboy.cpp    Arduboy2 + ArduboyTones
     platform_web.c          WebAssembly: screen buffer, font, trace imports
     web_runner.html         page template: canvas, keys, sound, store viewer
@@ -247,6 +248,7 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 - With `-DRB_PROFILE` (`ruleboy build --profile`), the top-left corner shows the longest frame so far in microseconds, from the frame tick to just before `display()`. Compare it with 1000000 / fps.
 - Coordinates arrive as `int32_t` and are clipped here, so the library calls always get values in their own ranges (lines with Cohen–Sutherland).
 - `fill` and `erase` write the screen buffer directly, one masked byte per column and page (`rb_fill.h`), because Arduboy2's `fillRect` draws pixel by pixel. `tests/runtime/test_fill.c` checks it against a pixel-by-pixel reference; `make difftest` runs it.
+- `text` and `number` likewise write at most two masked bytes per character column (`rb_text.h`), with Arduboy2's own font (`Arduboy2::font5x7`) and exactly the pixels of `print` at its defaults. `tests/runtime/test_text.c` checks it against a copy of Arduboy2's `write`, `drawChar` and `drawPixel`.
 - Build options reach every file through `rb_config.h`, which `build` writes into the sketch folder.
 - Trace calls are compiled out with their strings (`RB_T`), so names cost no flash on the device.
 
@@ -453,7 +455,7 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
   - *RAM.* A program with a 28-byte store uses 1244 bytes of globals, so Arduboy2, ArduboyTones and the runtime take 1216 of the 2560 bytes. `-fstack-usage` gives frames of at most 30 bytes in generated code and about 90 bytes for the deepest library chain (printing a number); with a USB interrupt and return addresses, the worst case is about 230 bytes. The default store budget, 1000 bytes, leaves about 344 bytes of stack.
   - *Cycles.* Counted in the disassembly: a bit test (live or born) is about 30 cycles with its call, using a mask table in flash because AVR shifts by a variable amount one bit at a time; a pool candidate costs about 35 cycles and a set scan candidate about 50 (16-bit index arithmetic). The default cost limit lets matching use half of each frame at 50 cycles per check: 8000000 / fps / 50 = 160000 / fps checks.
   - *Still to confirm on hardware:* `ruleboy build --profile` shows the longest frame in microseconds. If the cost limit proves too loose or tight, change the constant in `ruleboy.pl` and in the spec.
-  - *coin_grab:* store 100 bytes; flash 15652 bytes (54%); globals 1324 bytes (51%); frame cost 428 of 5333 at 30 fps. Plays correctly in Ardens. The `--profile` build typically shows 22888 µs of the 33333 µs frame; matching accounts for only about 1.3 ms of that, and the estimated cause is drawing about 70 walls with `fill`, which Arduboy2 draws pixel by pixel. Drawing is not part of the cost model. `fill` now writes whole bytes (`rb_fill.h`; flash 15754 bytes), and the reading dropped below 9000 µs, rising to 12232 µs on the "You win!" screen. Text is now the largest cost (Arduboy2 draws it pixel by pixel, an estimated 200 µs a character); a byte-wise text routine is a candidate for M8.
+  - *coin_grab:* store 100 bytes; flash 15652 bytes (54%); globals 1324 bytes (51%); frame cost 428 of 5333 at 30 fps. Plays correctly in Ardens. The `--profile` build typically shows 22888 µs of the 33333 µs frame; matching accounts for only about 1.3 ms of that, and the estimated cause is drawing about 70 walls with `fill`, which Arduboy2 draws pixel by pixel. Drawing is not part of the cost model. `fill` now writes whole bytes (`rb_fill.h`; flash 15754 bytes), and the reading dropped below 9000 µs, rising to 12232 µs on the "You win!" screen. Text is now the largest cost (Arduboy2 draws it pixel by pixel, an estimated 200 µs a character); M8 added a byte-wise text routine (`rb_text.h`; flash 16122 bytes): the reading dropped to 7284 µs on most frames and 8836 µs on the "You win!" screen.
 - **Board package.** Generic `arduino:avr:leonardo` works for the original Arduboy. The community Arduboy board package would be needed for Arduboy FX flash features.
 - **Faster edit loop.** The interpreter could drive the web page directly, skipping the C compile. Iteration would be quicker, but the interpreter would then be both oracle and product, which weakens the differential tests.
 - **Parser error recovery.** Version 1 reports only the first syntax error. Recovering at `.` to report several is a later improvement.

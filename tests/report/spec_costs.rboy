@@ -14,3 +14,4 @@ draw:
   game(M), player(X, Y), wall(X, Y) => fill(X, Y, 1, 1).
   wall(X, Y) => fill(X, Y, 1, 1).
   player(X, Y), wall(WX, WY) => X == WX | fill(WX, WY, 1, 1).
+  body_count @ player(X, Y) => number(X, Y, count(wall(_, _))).

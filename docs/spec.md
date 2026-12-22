@@ -392,8 +392,9 @@ For head i in written order:
 - m\_i is the maximum number of matches: 1 if the head’s key fields are all fixed, otherwise s\_i.
 - An `-all{…}` head is a level with s\_i the sum of its types’ capacities (the clearing scan) and m\_i = 1.
 - Guard queries count as further levels after the heads, in written order, costed the same way. A group stops at its first solution, so this is an upper bound.
+- Queries in the body run once per firing, and a rule fires at most once per head tuple. Each outermost query, `count(…)` or group in the body is costed as its own chain of levels, and that cost is multiplied by the product of the heads’ m\_i (guard queries add no firings). For `player(X, Y) => number(X, Y, count(wall(_, _))).`, with `player` key() and `wall` a set of domain 112, cost = 1 + 1 × 112 = 113.
 
-The worst-case number of checks for a rule with n levels (heads plus guard queries) is:
+The worst-case number of checks for a rule with n levels (heads plus guard queries) is the following, plus its body queries’ cost:
 
 ```latex
 \mathrm{cost}(r) = \sum_{i=1}^{n} s_i \prod_{j<i} m_j
@@ -646,4 +647,4 @@ Points this example shows:
 * **Saturation or wrap-around.** Stores saturate; screen-wrapping games would want wrap-around. Possibly a per-field option.
 * **Key conflicts.** Dropping the new fact is safe but silent on the device. Replacing the old fact is the alternative.
 * **Arduboy FX.** The external flash could hold large grids and sprite sheets.
-* **Queries in rule bodies (M3).** The cost formula counts guard queries only. A query inside a body expression, such as `number(0, 0, count(coin(_, _)))`, also scans facts but is not counted. Should body queries be further levels, or be costed once per firing?
+* **Queries in rule bodies (decided in M8).** Costed once per firing: each body query's chain times the product of the heads' matches (Matching cost).
