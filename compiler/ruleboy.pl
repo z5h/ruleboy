@@ -14,6 +14,10 @@
       web     build, then the web runner page OUT/NAME/NAME.html (needs
               clang, wasm-ld and the Arduboy2 library from make setup)
       run     web, then open the page in the browser
+      hex     build, then compile for the Arduboy with arduino-cli; the
+              .hex (for Ardens) goes to OUT/NAME/build/
+      upload  hex, then send the game to the Arduboy (--port P to choose
+              the USB port; otherwise the Arduboy is found)
 
     Options: --store-budget N (default 1000 bytes), --cost-limit N
     (default 160000 / fps checks per frame), --debug (build: blink a
@@ -38,6 +42,8 @@
 :- use_module(codegen).
 :- use_module(messages).
 :- use_module(web).
+:- use_module(embedded).
+:- use_module(device).
 :- use_module(library(process)).
 :- use_module('../interp/interp').
 :- use_module('../interp/inputs').
@@ -52,14 +58,19 @@ main(Argv) :-
     (   Positional = [Cmd, File]
     ->  run_command(Cmd, File, Options, user_output, Status),
         halt(Status)
-    ;   usage,
+    ;   program_name(Prog),
+        print_text(user_error, usage, [Prog]),
         halt(2)
     ).
 
-usage :-
-    format(user_error,
-           "usage: swipl compiler/ruleboy.pl <parse|check|report|build|web|run|interp> file.rboy~n",
-           []).
+%   How the compiler was started: `ruleboy` when it is the standalone
+%   compiler (make dist), a saved state run as `swipl -x ruleboy`.
+program_name(Name) :-
+    current_prolog_flag(os_argv, Argv),
+    (   append(_, ['-x', State|_], Argv)
+    ->  file_base_name(State, Name)
+    ;   Name = 'swipl compiler/ruleboy.pl'
+    ).
 
 %!  run_command(+Command, +File, +Options, +Out, -Status)
 %
@@ -113,8 +124,13 @@ run_command(run, File, Options, Out, Status) :- !,
     ->  open_page(File, Html, Out, Status)
     ;   Status = Status0
     ).
+run_command(hex, File, Options, Out, Status) :- !,
+    device_command(hex, File, Options, Out, Status).
+run_command(upload, File, Options, Out, Status) :- !,
+    device_command(upload, File, Options, Out, Status).
 run_command(Cmd, _, _, Out, 2) :-
-    format(Out, "Unknown command `~w`.~n", [Cmd]).
+    program_name(Prog),
+    print_text(Out, unknown_command, [Cmd, Prog]).
 
 %!  web_command(+File, +Options, +Out, -Status, -Html)
 %
@@ -130,6 +146,34 @@ web_command(File, Options, Out, Status, Html) :-
         web_page(Dir, Name, File, Checked, Result),
         (   Result = ok(Html)
         ->  print_msgs(Out, File, [msg(info, web_built, none, [Html])]),
+            Status = 0
+        ;   Result = error(Msg),
+            print_msgs(Out, File, [Msg]),
+            Status = 1
+        )
+    ;   Status = Status0
+    ).
+
+%!  device_command(+What, +File, +Options, +Out, -Status)
+%
+%   build, then compile for the Arduboy with arduino-cli (hex), and
+%   send the game to it (upload). compiler/device.pl.
+
+device_command(What, File, Options, Out, Status) :-
+    checked_file(File, Options, Out, Checked, Status0),
+    (   Status0 == 0
+    ->  option(out(OutDir), Options, out),
+        build(File, Checked, OutDir, Options, Ino),
+        file_directory_name(Ino, Dir),
+        file_base_name(Dir, Name),
+        (   What == hex
+        ->  device_hex(Dir, OutDir, Name, Result),
+            Done = ok(Hex, Sizes)-hex_built-[Hex, Sizes]
+        ;   device_upload(Dir, OutDir, Name, Options, Result),
+            Done = ok(Port, Sizes)-uploaded-[Port, Sizes]
+        ),
+        (   Done = Result-Code-Args
+        ->  print_msgs(Out, File, [msg(info, Code, none, Args)]),
             Status = 0
         ;   Result = error(Msg),
             print_msgs(Out, File, [Msg]),
@@ -228,6 +272,7 @@ opt_type(cost_limit, cost_limit, nonneg).
 opt_type(inputs, inputs, file).
 opt_type(seed, seed, nonneg).
 opt_type(frames, frames, nonneg).
+opt_type(port, port, atom).
 
 %!  build(+File, +Checked, +OutDir, +Options, -Ino)
 %
@@ -254,29 +299,19 @@ build(File, Checked, OutDir, Options, Ino) :-
     atomic_list_concat(Defs, Lines),
     format(string(ConfigText), "/* Build options, written by ruleboy build. */~n~w", [Lines]),
     setup_call_cleanup(open(Config, write, CS), write(CS, ConfigText), close(CS)),
-    runtime_dir(RDir),
-    forall(runtime_file(R),
-           ( directory_file_path(RDir, R, From),
-             directory_file_path(Dir, R, To),
-             copy_file(From, To) )).
+    runtime_files(Rs),
+    maplist(write_runtime_file(Dir), Rs).
+
+%   The runtime files are carried by the compiler (embedded.pl).
+write_runtime_file(Dir, R) :-
+    runtime_text(R, Text),
+    directory_file_path(Dir, R, To),
+    setup_call_cleanup(open(To, write, S, [encoding(utf8)]),
+                       write(S, Text),
+                       close(S)).
 
 config_define(debug(true), '#define RB_DEBUG 1\n').
 config_define(profile(true), '#define RB_PROFILE 1\n').
-
-runtime_file('rb_platform.h').
-runtime_file('rb_fill.h').
-runtime_file('rb_draw.h').
-runtime_file('rb_text.h').
-runtime_file('rb_circle.h').
-runtime_file('rb_common.c').
-runtime_file('platform_headless.c').
-runtime_file('platform_arduboy.cpp').
-runtime_file('platform_web.c').
-
-runtime_dir(Dir) :-
-    module_property(ruleboy, file(F)),
-    file_directory_name(F, CDir),
-    directory_file_path(CDir, '../runtime', Dir).
 
 %!  script(+Options, -Script, -Status)
 %

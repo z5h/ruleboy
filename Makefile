@@ -13,7 +13,7 @@ ARDUINO_LIBS := Arduboy2@6.0.0 ArduboyTones@1.0.3
 # Hand-written sketches that must always build (M0 smoke test).
 DEVICE_SKETCHES := $(wildcard tests/device/*/*.ino)
 
-.PHONY: all setup test golden-update difftest device grammar dist clean
+.PHONY: all setup test golden-update difftest device grammar ruleboy dist clean
 
 all: test
 
@@ -73,8 +73,21 @@ device:
 grammar:
 	SWIPL=$(SWIPL) tools/grammar_test.sh
 
-dist:
+# The standalone compiler: one file, `ruleboy`, that needs only SWI-Prolog
+# installed (it runs the `swipl` on the PATH, or $SWIPL). It carries the
+# runtime files and Arduboy2's font (compiler/embedded.pl), so make setup
+# must have run. `dist` also checks that it needs nothing else from this
+# repository (tools/dist_test.sh).
+ARDUBOY2_FONT := .arduino/libraries/Arduboy2/src/Arduboy2Data.cpp
+
+ruleboy:
+	@test -f $(ARDUBOY2_FONT) || { \
+	  echo "Run make setup first: the compiler carries Arduboy2's font."; exit 1; }
 	$(SWIPL) -o ruleboy -c compiler/ruleboy.pl
+	$(SWIPL) tools/dist_header.pl ruleboy
+
+dist: ruleboy
+	SWIPL=$(SWIPL) tools/dist_test.sh
 
 clean:
 	rm -rf $(OUT) ruleboy

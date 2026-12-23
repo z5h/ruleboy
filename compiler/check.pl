@@ -33,7 +33,9 @@
       Constants are inlined as int(V, P); width and height as int(128|64, P).
 */
 
-:- module(check,
+%   Not called `check`: SWI-Prolog's library has a module of that name,
+%   and building the standalone compiler (make dist) loads it.
+:- module(rb_check,
           [ check/4                 % +Program, +Syms, -Checked, -Msgs
           ]).
 

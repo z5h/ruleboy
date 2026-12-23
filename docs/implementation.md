@@ -62,6 +62,8 @@ ruleboy/
     web_source.pl           highlighted source and rule index for the page
     assets.pl               sprites, sounds, grids, lists -> PROGMEM data
     messages.pl             all user-facing message texts
+    embedded.pl             runtime files and Arduboy2's font, read at load time
+    device.pl               hex and upload: arduino-cli, finding the Arduboy
   interp/
     interp.pl               reference interpreter (spec semantics)
     dump.pl                 canonical store dump format
@@ -92,6 +94,8 @@ ruleboy/
     wasm_dump.mjs           runs the web build's .wasm under node, prints the dump
     gen_inputs.pl           random input scripts with fixed seeds
     grammar_test.sh         tree-sitter grammar vs the compiler (make grammar)
+    dist_header.pl          standalone compiler: run the swipl on the PATH
+    dist_test.sh            standalone compiler vs the sources (make dist)
   editors/
     tree-sitter-ruleboy/    tree-sitter grammar and highlight queries (Helix, mitos)
 ```
@@ -381,14 +385,22 @@ Options: `--store-budget N` (default 1000), `--cost-limit N` (default 160000 / f
 **Device**
 
 ```
-arduino-cli compile --fqbn arduino:avr:leonardo out/game --output-dir out/game/build
-arduino-cli board list                                     # find the port
-arduino-cli upload -p <port> --fqbn arduino:avr:leonardo out/game
+swipl compiler/ruleboy.pl upload game.rboy                 # build, compile and send it to the Arduboy
+swipl compiler/ruleboy.pl upload game.rboy --port /dev/cu.usbmodem1101
+swipl compiler/ruleboy.pl hex    game.rboy                 # build and compile only: out/game/build/game.ino.hex
 ```
 
-The `.hex` file in `out/game/build/` (the one without `with_bootloader` in its name) loads directly into Ardens.
+`device.pl` runs `arduino-cli` for both. It uses arduino-cli's own settings, so the AVR core and libraries are those of the user's Arduino installation; to use the project's pinned libraries instead, set `ARDUINO_DIRECTORIES_USER=$PWD/.arduino` as the Makefile does.
 
-**Web:** `web` and `run` compile the generated sketch with `-DRB_PLATFORM_WEB -DRB_TRACE` for `wasm32` (clang plus `wasm-ld` from Homebrew `lld`) and embed it in the page. The font comes from the Arduboy2 library in `.arduino/` (`make setup`), written to `rb_font.h` in the sketch folder; the page carries Arduboy2's license text. The headless build uses `-DRB_PLATFORM_HEADLESS` and the host's `cc`.
+- First it checks for `arduino-cli`, the `arduino:avr` core and the Arduboy2 and ArduboyTones libraries, and for each one missing says the command that installs it (the libraries at the versions `make setup` pins).
+- It compiles with `--build-path OUT/build/NAME` and `--output-dir OUT/NAME/build`, and reports the flash and RAM the game uses, from arduino-cli's output. A game too big for the flash, and a Mac without Rosetta (the AVR tools are Intel binaries), get their own messages; any other compile failure is a bug in Ruleboy and shows arduino-cli's output.
+- Without `--port`, it reads `arduino-cli board list --json` and takes the serial port where arduino-cli recognises a Leonardo or Micro, or whose USB ids are Arduino's Leonardo or Micro ids (running a game, or in the bootloader). No such port, or more than one, is reported. The upload itself is arduino-cli's: it resets the board into the bootloader at 1200 baud and sends the `.hex`.
+- If the upload fails, the advice is Arduboy2's recovery: hold UP while switching on, which keeps the game from starting (and from disabling USB).
+- *Still to confirm on hardware:* `upload` has not yet sent a game to a real Arduboy. Checked so far: the tool, core and library checks, the size report, the "no Arduboy" message, and a failed upload to a wrong port.
+
+The `.hex` file (the one without `with_bootloader` in its name) also loads directly into Ardens.
+
+**Web:** `web` and `run` compile the generated sketch with `-DRB_PLATFORM_WEB -DRB_TRACE` for `wasm32` (clang plus `wasm-ld` from Homebrew `lld`) and embed it in the page. The font comes from the Arduboy2 library in `.arduino/` (`make setup`), read when the compiler is loaded and written to `rb_font.h` in the sketch folder; the page carries Arduboy2's license text. The headless build uses `-DRB_PLATFORM_HEADLESS` and the host's `cc`.
 
 **Make targets**
 
@@ -397,7 +409,15 @@ The `.hex` file in `out/game/build/` (the one without `with_bootloader` in its n
 | `make test` | plunit plus parse, check, and layout/cost golden tests |
 | `make difftest` | semantic corners plus the differential tests, headless and web builds |
 | `make device` | `arduino-cli compile` for the hand-written sketch and every example; hex files in `out/device/NAME/` |
-| `make dist` | a standalone compiler (`swipl -o ruleboy -c compiler/ruleboy.pl`) |
+| `make grammar` | the tree-sitter grammar: regenerate, test, parse every `.rboy` |
+| `make dist` | the standalone compiler `ruleboy`, then `tools/dist_test.sh` (below) |
+
+**Standalone compiler (`make dist`).** `ruleboy` is one file, used as `ruleboy check game.rboy` and so on; run alone it lists the commands. It needs SWI-Prolog installed; `web` and `run` also need clang and `lld`, and `hex` and `upload` need `arduino-cli` with the AVR core and the Arduboy libraries. Each command says how to install what it is missing.
+
+- It is a saved state (`swipl -o ruleboy -c`): a three-line shell script that runs SWI-Prolog, followed by a zip of the compiled program. SWI-Prolog's own script names the `swipl` of the build machine by its full path; `tools/dist_header.pl` rewrites it to run the `swipl` on the PATH (or `$SWIPL`), padded to the same length because the zip's offsets count from the start of the file. A `--stand_alone` build would not help: it still links SWI-Prolog's library, from `/Library/Frameworks` only.
+- A saved state holds compiled code, which other SWI-Prolog versions may refuse to load (it is built with 11.1 today). After an SWI-Prolog upgrade, run `make dist` again.
+- It reads no files of its own while it runs. `embedded.pl` reads the runtime files, the web runner's template and script, and Arduboy2's font and license when the compiler is loaded, and keeps them as facts, which the saved state carries. So `make setup` must have run before `make dist`.
+- `tools/dist_test.sh` builds a compiler from a copy of the sources, deletes the copy, and runs `check`, `report`, `interp` and `web` on every example with it and with `swipl compiler/ruleboy.pl`. The output, sketch folders and web pages must be the same, byte for byte.
 
 ## Milestones
 
@@ -479,4 +499,4 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
   - *Original spelling.* Tokens store decoded values (`0x2A` becomes 42, escapes are decoded). A formatter that preserves the author’s spelling needs the raw source text of each token as well.
   - *Error recovery.* The parser stops at the first syntax error. A server wants every error plus a partial AST, so recovery at each `.` (see Parser error recovery) becomes required.
   - *Messages map to diagnostics.* `msg(Severity, Code, Pos, Args)` with the text from `messages.pl` maps directly onto an LSP diagnostic, so keep all text there.
-- **Distribution.** A standalone saved state is enough for home use. A browser IDE running SWI-Prolog in WebAssembly is possible later, but turning C into a `.hex` would still need a server or a local toolchain.
+- **Distribution.** A standalone saved state is enough for home use (`make dist`). It still needs SWI-Prolog installed, best the version that built it; a fully self-contained binary would need SWI-Prolog linked in statically. A browser IDE running SWI-Prolog in WebAssembly is possible later, but turning C into a `.hex` would still need a server or a local toolchain.

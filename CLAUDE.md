@@ -13,8 +13,12 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - make difftest   interpreter vs generated C (headless, and wasm under node)
 - make device     arduino-cli compile of all examples
 - make grammar    tree-sitter grammar: regenerate, test, parse every .rboy
+- make dist       standalone compiler ./ruleboy (needs make setup), tested
+                  against the sources
 - make golden-update  rewrite .expected files; review the diff by hand
-- swipl compiler/ruleboy.pl <check|report|build|web|run|interp> file.rboy
+- swipl compiler/ruleboy.pl <check|report|build|web|run|hex|upload|interp> file.rboy
+- swipl compiler/ruleboy.pl upload file.rboy [--port P]   onto the Arduboy
+  (set ARDUINO_DIRECTORIES_USER=$PWD/.arduino for the pinned libraries)
 - swipl compiler/ruleboy.pl web file.rboy   web runner page out/NAME/NAME.html
 - swipl compiler/ruleboy.pl interp file.rboy --inputs s.txt [--seed N] [--frames N]
 - swipl compiler/ruleboy.pl parse file.rboy [--pos]   AST dump (golden tests)

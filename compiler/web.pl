@@ -4,7 +4,8 @@
 
     web_page/5 takes a sketch folder written by `ruleboy build` and adds
       - rb_font.h, Arduboy2's 5x7 font, read from the library in .arduino
-        (make setup) so the page draws text exactly as the device does;
+        (make setup) when the compiler is loaded (embedded.pl), so the
+        page draws text exactly as the device does;
       - NAME.wasm, compiled by clang for wasm32 and linked by wasm-ld;
       - NAME.html, web_runner.html with the wasm (base64), rb_trace.js,
         the highlighted source and rule table (web_source.pl) and
@@ -22,6 +23,7 @@
 :- use_module(library(lists)).
 :- use_module(library(apply)).
 :- use_module(web_source).
+:- use_module(embedded).
 
 %!  web_page(+Dir, +Name, +Source, +Checked, -Result)
 %
@@ -31,9 +33,7 @@
 web_page(Dir, Name, Source, Checked, Result) :-
     wasm_build(Dir, Name, R0),
     (   R0 = ok(Wasm)
-    ->  arduboy_lib(Lib),
-        directory_file_path(Lib, 'LICENSE.txt', LicenseFile),
-        license_text(LicenseFile, License),
+    ->  arduboy2(ok(_, License)),
         Checked = checked(Syms, Rules),
         read_file_to_codes(Source, Codes, [encoding(utf8)]),
         source_html(Codes, Syms, SourceHtml),
@@ -60,42 +60,19 @@ wasm_build(Dir, Name, Result) :-
 % ---------------------------------------------------------------------
 % The font
 
-arduboy_lib(Lib) :-
-    module_property(web, file(F)),
-    file_directory_name(F, CDir),
-    directory_file_path(CDir, '../.arduino/libraries/Arduboy2', Lib0),
-    absolute_file_name(Lib0, Lib).
-
-%   Writes Dir/rb_font.h from the font5x7 array in Arduboy2Data.cpp.
+%   Writes Dir/rb_font.h from Arduboy2's font, which the compiler read
+%   when it was loaded (embedded.pl).
 font_header(Dir, Result) :-
-    arduboy_lib(Lib),
-    directory_file_path(Lib, 'src/Arduboy2Data.cpp', Data),
-    (   exists_file(Data)
-    ->  read_file_to_string(Data, Text, []),
-        font_bytes(Text, Bytes),
-        length(Bytes, 1280),
-        directory_file_path(Dir, 'rb_font.h', Header),
+    arduboy2(A),
+    (   A = ok(Bytes, _)
+    ->  directory_file_path(Dir, 'rb_font.h', Header),
         setup_call_cleanup(open(Header, write, S),
                            write_font(S, Bytes),
                            close(S)),
         Result = ok
-    ;   Result = error(msg(error, no_arduboy_lib, none, [Lib]))
+    ;   A = missing(Lib),
+        Result = error(msg(error, no_arduboy_lib, none, [Lib]))
     ).
-
-font_bytes(Text, Bytes) :-
-    sub_string(Text, B, _, _, "font5x7[] = {"),
-    sub_string(Text, B, _, 0, From),
-    sub_string(From, Open, _, _, "{"),
-    sub_string(From, Close, _, _, "};"),
-    Start is Open + 1,
-    Len is Close - Start,
-    sub_string(From, Start, Len, _, Body), !,
-    split_string(Body, ",\n", " \t\r", Tokens),
-    convlist(hex_byte, Tokens, Bytes).
-
-hex_byte(Token, Byte) :-
-    sub_string(Token, 0, 2, _, "0x"),
-    number_string(Byte, Token).
 
 write_font(S, Bytes) :-
     format(S, "/* Arduboy2's font5x7 (BSD license, see the page), written by ruleboy web. */~n", []),
@@ -188,24 +165,11 @@ noise(L) :- sub_string(L, _, _, _, "xcrun_db").
 % ---------------------------------------------------------------------
 % The page
 
-%   The license section of Arduboy2's LICENSE.txt, between Doxygen's
-%   \verbatim and \endverbatim.
-license_text(File, Text) :-
-    read_file_to_string(File, All, []),
-    (   sub_string(All, B, _, _, "\\verbatim\n"),
-        sub_string(All, E, _, _, "\\endverbatim"),
-        Start is B + 10, Len is E - Start, Len > 0
-    ->  sub_string(All, Start, Len, _, Text)
-    ;   Text = All
-    ).
-
 %   The program's own text goes in last, so nothing in it is taken for a
 %   placeholder.
 page(Dir, Name, Source, Wasm, License, SourceHtml-RulesJson, Html) :-
-    runtime_file('web_runner.html', TemplateFile),
-    runtime_file('rb_trace.js', TraceFile),
-    read_file_to_string(TemplateFile, Template, []),
-    read_file_to_string(TraceFile, TraceJs, []),
+    runtime_text('web_runner.html', Template),
+    runtime_text('rb_trace.js', TraceJs),
     read_file_to_codes(Wasm, Codes, [type(binary)]),
     atom_codes(WasmAtom, Codes),
     base64(WasmAtom, Base64),
@@ -227,12 +191,6 @@ page(Dir, Name, Source, Wasm, License, SourceHtml-RulesJson, Html) :-
 fill(Key-Value, T0, T) :-
     atomic_list_concat(Parts, Key, T0),
     atomic_list_concat(Parts, Value, T).
-
-runtime_file(Base, Path) :-
-    module_property(web, file(F)),
-    file_directory_name(F, CDir),
-    directory_file_path(CDir, '../runtime', RDir),
-    directory_file_path(RDir, Base, Path).
 
 html_escape(In, Out) :-
     atom_codes(In, Cs),

@@ -10,6 +10,7 @@
 :- module(messages,
           [ msg_line/3,             % +File, +Msg, -String
             print_msgs/3,           % +Stream, +File, +Msgs
+            print_text/3,           % +Stream, +Code, +Args
             print_report/2          % +Stream, +Report
           ]).
 
@@ -44,6 +45,14 @@ print_msgs(Out, File, Msgs) :-
            ( msg_line(File, M, Line),
              format(Out, "~s~n", [Line]) )).
 
+%!  print_text(+Out, +Code, +Args)
+%
+%   A message that is about no file, such as the usage text.
+
+print_text(Out, Code, Args) :-
+    msg_text(Code, Args, Text),
+    format(Out, "~w~n", [Text]).
+
 msg_line(File, msg(Sev, Code, Pos, Args), Line) :-
     msg_text(Code, Args, Text),
     severity_prefix(Sev, Prefix),
@@ -67,6 +76,25 @@ part_string(Fmt-Args, S) :- format(string(S), Fmt, Args).
 
 %!  message(+Code, +Args)// is semidet.
 
+% ---- the command line
+
+message(usage, [Prog]) -->
+    [ "Usage: ~w COMMAND game.rboy~n"-[Prog],
+      "  check   look for mistakes~n"-[],
+      "  report  check, then show the memory and the time each rule may take~n"-[],
+      "  build   write the Arduboy sketch, out/game/game.ino~n"-[],
+      "  web     write a web page that plays the game, out/game/game.html~n"-[],
+      "  run     write the web page and open it~n"-[],
+      "  upload  put the game on the Arduboy (plugged in and switched on)~n"-[],
+      "  hex     write the .hex file, for Ardens or for uploading yourself~n"-[],
+      "  interp  run the game in the test interpreter and print what happens~n"-[],
+      "  parse   print the program as Ruleboy reads it~n"-[],
+      "Options: -o DIR (instead of out), --debug, --profile, --store-budget N,~n"-[],
+      "--cost-limit N; for upload: --port PORT; for interp: --inputs FILE,~n"-[],
+      "--seed N, --frames N."-[] ].
+message(unknown_command, [Cmd, Prog]) -->
+    [ "`~w` is not a command; run `~w` alone to see the commands."-[Cmd, Prog] ].
+
 % ---- files
 
 message(file_not_found, []) -->
@@ -83,6 +111,35 @@ message(web_compile_failed, [Output]) -->
     [ "The web build failed, which is a bug in Ruleboy; please report it with this output:~n~w"-[Output] ].
 message(open_page, [Path]) -->
     [ "Open `~w` in a browser to play."-[Path] ].
+
+% ---- the Arduboy (device.pl)
+
+message(no_arduino_cli, []) -->
+    [ "I can't find `arduino-cli`, which puts games on the Arduboy; install it (on a Mac: `brew install arduino-cli`)."-[] ].
+message(no_avr_core, []) -->
+    [ "arduino-cli can't build for the Arduboy yet; run `arduino-cli core update-index` and then `arduino-cli core install arduino:avr`."-[] ].
+message(no_arduboy_libs, [Missing, Specs]) -->
+    { atomic_list_concat(Missing, ' and ', Names),
+      ( Missing = [_] -> Word = library ; Word = libraries ) },
+    [ "arduino-cli doesn't have the ~w ~w yet; run `arduino-cli lib install ~w`."-[Names, Word, Specs] ].
+message(need_rosetta, []) -->
+    [ "The Arduino tools need Rosetta on this Mac; run `softwareupdate --install-rosetta`, then try again."-[] ].
+message(too_big_flash, [Flash, Max]) -->
+    [ "The game needs ~d bytes of the Arduboy's flash, but there are only ~d; make it smaller, for example with fewer sprites or less text."-[Flash, Max] ].
+message(device_compile_failed, [Output]) -->
+    [ "The Arduboy build failed, which is a bug in Ruleboy; please report it with this output:~n~w"-[Output] ].
+message(hex_built, [Hex, Sizes]) -->
+    { sizes_text(Sizes, Uses) },
+    [ "Wrote `~w`~w."-[Hex, Uses] ].
+message(uploaded, [Port, Sizes]) -->
+    { sizes_text(Sizes, Uses) },
+    [ "The game is on the Arduboy (`~w`)~w."-[Port, Uses] ].
+message(no_arduboy, []) -->
+    [ "I can't find an Arduboy; plug it in with a USB cable that carries data, switch it on, and try again."-[] ].
+message(many_arduboys, [Ports]) -->
+    [ "I found more than one board (~w); choose one with `--port`."-[Ports] ].
+message(upload_failed, [Port, Output]) -->
+    [ "I couldn't send the game to the Arduboy on `~w`; turn it off, hold UP while you turn it on, and try again. What arduino-cli said:~n~w"-[Port, Output] ].
 
 % ---- lexical errors
 
@@ -347,6 +404,13 @@ describe_token(tok(eof, _, _), "the end of the file") :- !.
 describe_token(tok(string, _, _), "a string") :- !.
 describe_token(tok(char, C, _), T) :- !, format(string(T), "`'~w'`", [C]).
 describe_token(tok(_, V, _), T) :- format(string(T), "`~w`", [V]).
+
+%   ", which uses ... of flash and ... of RAM" after a device build, or
+%   nothing when arduino-cli did not say.
+sizes_text(none, "").
+sizes_text(sizes(F, MF, R, MR), T) :-
+    format(string(T), ", which uses ~d of ~d bytes of flash and ~d of ~d bytes of RAM",
+           [F, MF, R, MR]).
 
 show_code(Code, S) :-
     (   Code > 32, Code \== 0'`, Code \== 127
