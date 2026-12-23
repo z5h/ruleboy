@@ -71,4 +71,18 @@ test(compile_other_failure_is_a_bug) :-
     compile_outcome(exit(1), "error: something else\n", Outcome),
     Outcome = error(msg(error, device_compile_failed, none, [_])).
 
+% The project's libraries (make setup) are used unless the user chose
+% others with ARDUINO_DIRECTORIES_USER.
+test(project_libraries_used) :-
+    arduino_env(none, ['/r/.arduino', '/w/.arduino'], Env),
+    Env == ['ARDUINO_DIRECTORIES_USER'='/r/.arduino'].
+
+test(own_setting_kept) :-
+    arduino_env("/mine", ['/r/.arduino'], Env),
+    Env == [].
+
+test(no_project_libraries) :-
+    arduino_env(none, [], Env),
+    Env == [].
+
 :- end_tests(device).

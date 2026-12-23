@@ -9,11 +9,16 @@
   body { background: #222; color: #ddd; font: 14px/1.4 system-ui, sans-serif; margin: 16px; }
   h1 { font-size: 18px; margin: 0 0 12px; }
   h2 { font-size: 14px; margin: 14px 0 4px; color: #bbb; }
-  #main { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-  #left { flex: 0 0 auto; width: 776px; max-width: 100%; }
-  canvas { background: #000; image-rendering: pixelated; border: 4px solid #444; max-width: 100%; }
-  #panel { flex: 1; min-width: 360px; }
-  button { font: inherit; margin: 0 4px 4px 0; }
+  /* Top: the buttons in a column, and the screen beside them.
+     Under it: the program and the panels, side by side. */
+  #top { display: flex; gap: 12px; align-items: flex-start; }
+  #controls { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; width: 140px; }
+  #game { flex: 0 1 auto; min-width: 0; }
+  canvas { display: block; background: #000; image-rendering: pixelated; border: 4px solid #444;
+           width: min(768px, calc(100vw - 200px)); height: auto; }
+  #bottom { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-top: 8px; }
+  #program, #panel { flex: 1 1 0; min-width: 360px; }
+  button { font: inherit; text-align: left; }
   .status { margin: 4px 0; font-family: ui-monospace, monospace; }
   .keys { color: #999; }
   .err { color: #f77; }
@@ -41,7 +46,7 @@
   details > summary { cursor: pointer; }
 
   /* Source: the compiler's own highlighting */
-  #source { background: #111; padding: 6px 0; max-height: 520px; overflow: auto; white-space: pre; }
+  #source { background: #111; padding: 6px 0; max-height: 75vh; overflow: auto; white-space: pre; }
   .ln { padding: 0 8px 0 0; }
   .ln .no { display: inline-block; width: 3.5em; color: #555; text-align: right; margin-right: 1em; user-select: none; }
   .ln.fired { background: #1d2a1d; }
@@ -53,22 +58,36 @@
   #source .fn { color: #fb8; } #source .const { color: #9cf; } #source .asset { color: #e9e; }
   #source .type { color: #8cf; } #source .enum { color: #9cf; } #source .phase { color: #8cf; font-weight: 600; }
   details.lic { margin-top: 16px; color: #999; }
+
+  /* Full view (F): only the buttons and the screen, as large as the
+     window allows at 2:1, with the status line under it. */
+  /* !important: rules like `#bottom { display: flex }` select by id, which
+     would otherwise win over this class rule. */
+  body.full .side { display: none !important; }
+  body.full { margin: 8px; }
+  body.full #top { justify-content: center; }
+  body.full canvas { width: min(calc(100vw - 180px), calc((100vh - 56px) * 2)); }
 </style>
 </head>
 <body>
-<h1>%%TITLE%%</h1>
-<div id="main">
-  <div id="left">
+<h1 class="side">%%TITLE%%</h1>
+<div id="top">
+  <div id="controls">
+    <button id="pause">Pause (P)</button>
+    <button id="step">Step (N)</button>
+    <button id="restart" title="Start again as if just switched on: every fact is lost">Power on (R)</button>
+    <button id="trace">Trace (T)</button>
+    <button id="mute">Sound (M)</button>
+    <button id="view" title="Switch between only the game, and the game with the program and panels">Full view (F)</button>
+  </div>
+  <div id="game">
     <canvas id="screen" width="768" height="384"></canvas>
-    <div>
-      <button id="pause">Pause (P)</button>
-      <button id="step">Step (N)</button>
-      <button id="restart">Restart (R)</button>
-      <button id="trace">Trace (T)</button>
-      <button id="mute">Sound (M)</button>
-    </div>
     <div class="status" id="status"></div>
-    <div class="keys">Arrow keys: D-pad. Z: A. X: B. Pause to look at a frame; Step runs one more.</div>
+    <div class="keys side">Arrow keys: D-pad. Z: A. X: B. Pause to look at a frame; Step runs one more.</div>
+  </div>
+</div>
+<div id="bottom" class="side">
+  <div id="program">
     <h2>Program</h2>
     <div id="source">%%SOURCE_HTML%%</div>
   </div>
@@ -83,7 +102,7 @@
     <pre id="tracelog"></pre>
   </div>
 </div>
-<details class="lic">
+<details class="lic side">
   <summary>Licenses</summary>
   <p>The screen drawing (font, lines, sprites) reproduces the Arduboy2 library, whose font and drawing code are covered by:</p>
   <pre>%%LICENSE%%</pre>
@@ -367,10 +386,18 @@ function showPanel() {
   markSource();
   el("errors").textContent = errorLog.join("\n");
   el("tracelog").textContent = tracing ? traceLog.join("\n") : "(off: press T)";
-  el("pause").textContent = paused ? "Run (P)" : "Pause (P)";
-  el("trace").textContent = tracing ? "Trace off (T)" : "Trace (T)";
-  el("mute").textContent = muted ? "Sound on (M)" : "Mute (M)";
+  setLabel("pause", paused ? "Run (P)" : "Pause (P)");
+  setLabel("trace", tracing ? "Trace off (T)" : "Trace (T)");
+  setLabel("mute", muted ? "Sound on (M)" : "Mute (M)");
   dirty = false;
+}
+
+/* Changes a button's text only when it differs. Replacing the text while
+   the mouse is down on the button (the panel redraws several times a
+   second) makes browsers drop the click. */
+function setLabel(id, text) {
+  const b = el(id);
+  if (b.textContent !== text) b.textContent = text;
 }
 
 /* Clicking a rule in the panel shows it in the source. */
@@ -409,6 +436,20 @@ function stepOnce() { if (paused && inst) runFrame(); }
 function toggleTrace() { tracing = !tracing; dirty = true; }
 function toggleMute() { muted = !muted; if (muted && osc) { osc.stop(); osc = null; } dirty = true; }
 
+/* Full view: only the game. The choice is remembered for the next page;
+   ?view=full or ?view=panels in the address chooses too. */
+function setFull(full) {
+  document.body.classList.toggle("full", full);
+  setLabel("view", full ? "Show panels (F)" : "Full view (F)");
+}
+function toggleFull() {
+  const full = !document.body.classList.contains("full");
+  setFull(full);
+  try { localStorage.setItem("ruleboy.full", full ? "1" : "0"); } catch (_) {}
+}
+if (params.has("view")) setFull(params.get("view") === "full");
+else { let saved = null; try { saved = localStorage.getItem("ruleboy.full"); } catch (_) {} setFull(saved === "1"); }
+
 addEventListener("keydown", e => {
   soundOn();
   if (e.code in BUTTON) { buttons |= 1 << BUTTON[e.code]; e.preventDefault(); return; }
@@ -418,6 +459,7 @@ addEventListener("keydown", e => {
   else if (e.code === "KeyR") start();
   else if (e.code === "KeyT") toggleTrace();
   else if (e.code === "KeyM") toggleMute();
+  else if (e.code === "KeyF") toggleFull();
 });
 addEventListener("keyup", e => {
   if (e.code in BUTTON) { buttons &= ~(1 << BUTTON[e.code]); e.preventDefault(); }
@@ -429,6 +471,7 @@ el("step").onclick = stepOnce;
 el("restart").onclick = () => { soundOn(); start(); };
 el("trace").onclick = toggleTrace;
 el("mute").onclick = () => { soundOn(); toggleMute(); };
+el("view").onclick = toggleFull;
 
 start().then(() => requestAnimationFrame(tick));
 </script>

@@ -32,30 +32,32 @@ To keep this predictable, each frame is split into a few **phases** that you nam
 
 **If you've programmed before,** the change to get used to is that there are no variables to update and no `if` statements in order. You describe what's true and what changes, and the order of phases and rules decides who goes first. Programmers who know Prolog or CHR (Constraint Handling Rules) will recognise the rule form. The difference is that Ruleboy doesn't keep applying rules until nothing changes: it applies them once per phase, which suits a game that has to draw a new picture every 30th of a second.
 
-**Why a new language for this?** The Arduboy is tiny: 2.5 kilobytes of memory, less than a millionth of a laptop's. Ruleboy knows every fact type's size in advance, so it can tell you, before you play, whether your game fits and whether it's fast enough. And because the whole game is facts, a browser can show you every fact and every rule that ran in any frame, which makes it much easier to see why a game does what it does.
+**Why a new language for this?** The Arduboy is tiny: 2.5 kilobytes of memory, less than a millionth of a laptop's. Ruleboy knows every fact type's size in advance, so it can tell you, before you play, whether your game fits and whether it's fast enough. And because the whole game is facts, a browser can show you every fact, and every rule that ran, frame by frame, which makes it much easier to see why a game does what it does.
 
 ## Try it
 
-On a Mac (other systems need the same tools from their own package managers):
+On a Mac (other systems need the same tools from their own package managers), from this folder:
 
 ```
+xcode-select --install   # clang, if you don't have it yet
 brew install swi-prolog arduino-cli lld
-make setup        # the Arduino AVR core and the Arduboy libraries, kept in .arduino/
+make setup        # the Arduino AVR core, and the Arduboy libraries in .arduino/
 make dist         # the compiler as one file, ./ruleboy
 ./ruleboy run examples/coin_grab.rboy
 ```
 
-`run` opens the game in your browser. Use the arrow keys, Z for A and X for B. P pauses, N steps one frame, R restarts.
+`run` opens the game in your browser, from the page it writes, `out/coin_grab/coin_grab.html`. Use the arrow keys, Z for A and X for B. P pauses, N steps one frame, R starts again as if the Arduboy had just been switched on, and F shows only the game, as large as the window allows.
 
-Without `make dist`, run the compiler straight from its sources: `swipl compiler/ruleboy.pl run examples/coin_grab.rboy`.
+`./ruleboy` still needs SWI-Prolog installed, and it uses the Arduboy libraries from this folder's `.arduino/`, so keep the folder. Copy `ruleboy` into a folder on your PATH (such as `~/.local/bin`) to type just `ruleboy` anywhere; the [tutorial](docs/getting-started.md) does. Without `make dist`, run the compiler straight from its sources: `swipl compiler/ruleboy.pl run examples/coin_grab.rboy`.
 
-Other commands: `check` (look for mistakes), `report` (memory and time each rule may take), `build` (the Arduino sketch), `hex` (the compiled game, which the [Ardens](https://github.com/tiberiusbrown/Ardens) emulator can play), and `upload` (put it on an Arduboy plugged in over USB). Run `ruleboy` alone for the list.
+Other commands: `check` (look for mistakes), `report` (memory and time each rule may take), `build` (the Arduino sketch), `hex` (the compiled game, which the [Ardens](https://github.com/tiberiusbrown/Ardens) emulator can play), and `upload` (put it on an Arduboy plugged in over USB). [Commands](docs/commands.md) explains them all, with their options and the web page's keys.
 
 ## Documentation
 
 | Document | For |
 | --- | --- |
 | [Getting started](docs/getting-started.md) | Learning Ruleboy by building a small game, step by step |
+| [Commands](docs/commands.md) | Every `ruleboy` command and option, and the web page's keys and panels |
 | [Language specification](docs/spec.md) | Every part of the language, exactly |
 | [Project layout](docs/project-layout.md) | Finding your way around the code: every folder and file, and what it does |
 | [Implementation plan](docs/implementation.md) | How the compiler, runtime and tests are built, and why |
@@ -64,3 +66,7 @@ Other commands: `check` (look for mistakes), `report` (memory and time each rule
 ## Status
 
 Ruleboy works end to end: the compiler, the browser runner and the Arduboy build. Three example games and the tutorial game are tested on every change. It is still young: the language may change, and the error messages are still being reviewed with children. `upload` has not yet been tried on a real Arduboy; the games have been played in the Ardens emulator.
+
+## License
+
+Ruleboy is under the BSD 3-Clause license: see [LICENSE](LICENSE). The web runner draws text with the Arduboy2 library's font, under that library's own BSD license, which each web page includes.

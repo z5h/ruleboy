@@ -1,22 +1,23 @@
 # Maze walk: the maze is bigger than the screen, and the view follows
 # you. Find the key, open the door with it, and walk out through the
-# stairs. Hold an arrow to keep walking.
+# stairs. Tap an arrow to take one step, or hold it to keep walking.
 
 fps 30.
 const tile = 8.
 const cx = 60.            # where the player is drawn on the screen
 const cy = 24.
-const step = 4.           # frames per step while an arrow is held
+const step = 4.           # frames between steps while an arrow is held
 
 enum mode = playing | won.
 
 state wall(x: 0..31, y: 0..16) key(x, y).
-# Only one of each: `cap 1` stores them in 3 bytes instead of a bit for
-# every square of the maze, and drawing them checks 1 fact, not 544.
+# Only one of each: `cap 1` stores them in 3 bytes instead of two bits
+# for every square of the maze, and drawing them checks 1 fact, not 544.
 state door(x: 0..31, y: 0..16) cap 1.
 state key(x: 0..31, y: 0..16) cap 1.
 state stairs(x: 0..31, y: 0..16) cap 1.
 state player(x: 0..31, y: 0..16) key().
+state wait(n: 0..step) key().     # counts down to a held arrow's next step
 state carrying key().
 state seconds(n: u16) key().
 state best(n: u16) key().
@@ -55,15 +56,15 @@ sound pick_snd = [1500:40, 2000:60].
 sound door_snd = [300:60, 450:60, 600:90].
 sound win_snd = [523:100, 659:100, 784:100, 1046:300].
 
-phases walk, find, draw.
+phases keys, walk, find, draw.
 
 # No best time yet: 65535 stands for "none" and is not shown.
 start: first.
   -first => best(65535).
 
 restart:
-  -all{wall, door, key, stairs, player, carrying, seconds, game} =>
-    seconds(0), game(playing),
+  -all{wall, door, key, stairs, player, wait, carrying, seconds, game} =>
+    seconds(0), game(playing), wait(0),
     grid { '#' -> wall, 'D' -> door, 'k' -> key, 'E' -> stairs, '@' -> player }
       "################################"
       "#@.....#.........#.............#"
@@ -83,13 +84,24 @@ restart:
       "#.........#..........#.....#...#"
       "################################".
 
+keys:
+  # A button just pressed may step at once.
+  pressed(_), -wait(_) => wait(0).
+
 walk:
-  # One tile every few frames while an arrow is held, unless a wall or a
+  # A held arrow takes one tile when the wait is over, unless a wall or a
   # closed door is in the way. The first rule that fits wins.
-  game(playing), held(left),  -player(X, Y) => every(step), not wall(X - 1, Y), not door(X - 1, Y) | player(X - 1, Y).
-  game(playing), held(right), -player(X, Y) => every(step), not wall(X + 1, Y), not door(X + 1, Y) | player(X + 1, Y).
-  game(playing), held(up),    -player(X, Y) => every(step), not wall(X, Y - 1), not door(X, Y - 1) | player(X, Y - 1).
-  game(playing), held(down),  -player(X, Y) => every(step), not wall(X, Y + 1), not door(X, Y + 1) | player(X, Y + 1).
+  game(playing), held(left),  -player(X, Y), -wait(W) => W == 0, not wall(X - 1, Y), not door(X - 1, Y)
+    | player(X - 1, Y), wait(step - 1).
+  game(playing), held(right), -player(X, Y), -wait(W) => W == 0, not wall(X + 1, Y), not door(X + 1, Y)
+    | player(X + 1, Y), wait(step - 1).
+  game(playing), held(up),    -player(X, Y), -wait(W) => W == 0, not wall(X, Y - 1), not door(X, Y - 1)
+    | player(X, Y - 1), wait(step - 1).
+  game(playing), held(down),  -player(X, Y), -wait(W) => W == 0, not wall(X, Y + 1), not door(X, Y + 1)
+    | player(X, Y + 1), wait(step - 1).
+  # Otherwise the wait counts down. (It starts at step - 1 because the
+  # new count is seen in the next frame.)
+  -wait(N) => N > 0 | wait(N - 1).
   # The clock runs while you play.
   game(playing), -seconds(S) => every(30) | seconds(S + 1).
   # After a win, A records the best time and starts again.

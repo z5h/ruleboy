@@ -3,6 +3,10 @@
 %   - every ```ruleboy block in docs/getting-started.md is a run of
 %     consecutive lines of one of docs/tutorial/*.rboy, and every one in
 %     README.md of a tutorial step or an example;
+%   - in the tutorial, the blocks under "## Step N" come from stepN.rboy,
+%     and together show every line that stepN.rboy adds to step N-1
+%     (blank lines and top-level comments aside), so a reader who follows
+%     the text ends up with the step's program;
 %   - the spec's complete example is examples/coin_grab.rboy;
 %   - every tutorial step and example checks with no errors or warnings.
 %
@@ -20,6 +24,7 @@ main :-
     expand_file_name('examples/*.rboy', Examples),
     append(Steps, Examples, Programs),
     findall(P, ( excerpt_problem('docs/getting-started.md', Steps, P)
+               ; step_problem('docs/getting-started.md', P)
                ; excerpt_problem('README.md', Programs, P)
                ; spec_example_problem(P)
                ; member(F, Programs), check_problem(F, P) ),
@@ -44,6 +49,54 @@ excerpt_problem(Doc, Files, Problem) :-
     format(atom(Problem),
            "~w:~d: this code block is not in ~w; change the block or the program so they match",
            [Doc, Line, Files]).
+
+%   A tutorial step whose section shows a block from another file, or
+%   leaves out a line that the step adds.
+step_problem(Doc, Problem) :-
+    file_lines(Doc, Lines),
+    step_section(Lines, N, Section),
+    format(atom(File), 'docs/tutorial/step~d.rboy', [N]),
+    file_lines(File, Program),
+    (   code_block(Section, ruleboy, _, Block),
+        \+ append([_, Block, _], Program),
+        format(atom(Problem),
+               "~w, Step ~d: a code block is not in ~w:~n~w",
+               [Doc, N, File, Block])
+    ;   added_lines(N, Program, Added),
+        findall(B, code_block(Section, ruleboy, _, B), Blocks),
+        append(Blocks, Shown),
+        member(L, Added),
+        \+ memberchk(L, Shown),
+        format(atom(Problem),
+               "~w, Step ~d: ~w adds this line, but no code block in the step shows it:~n~w",
+               [Doc, N, File, L])
+    ).
+
+%   step_section(+Lines, -N, -Section): the lines under "## Step N: …",
+%   up to the next "## " heading.
+step_section(Lines, N, Section) :-
+    append(_, [Heading|Rest], Lines),
+    string_concat("## Step ", T, Heading),
+    split_string(T, ":", "", [NS|_]),
+    number_string(N, NS),
+    (   append(Section, [Next|_], Rest),
+        string_concat("## ", _, Next)
+    ->  true
+    ;   Section = Rest
+    ).
+
+%   The lines of step N's program that step N-1's doesn't have, except
+%   blank lines and comments at the start of a line.
+added_lines(N, Program, Added) :-
+    N0 is N - 1,
+    format(atom(Prev), 'docs/tutorial/step~d.rboy', [N0]),
+    (   exists_file(Prev) -> file_lines(Prev, Before) ; Before = [] ),
+    include(new_code_line(Before), Program, Added).
+
+new_code_line(Before, L) :-
+    \+ string_concat("#", _, L),
+    split_string(L, "", " ", [S]), S \== "",
+    \+ memberchk(L, Before).
 
 block_count(Doc, N) :-
     file_lines(Doc, Lines),

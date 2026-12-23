@@ -3,10 +3,11 @@
 
     Plan: docs/implementation.md, "Device".
 
-    arduino-cli uses its own settings, so the AVR core and the libraries
-    are those of the user's Arduino installation; set
-    ARDUINO_DIRECTORIES_USER to use others (the Makefile uses .arduino/).
-    Each step first checks what it needs and says how to install what is
+    The libraries come from the project's .arduino/ (make setup) when it
+    has them: the one next to the compiler's sources, or else one in the
+    current folder. Otherwise, or when ARDUINO_DIRECTORIES_USER is set,
+    they are those of arduino-cli's own settings. The AVR core is always
+    arduino-cli's own. Each step first checks what it needs and says how to install what is
     missing. The parsing of arduino-cli's output is kept in pure
     predicates (arduboy_ports/2, compile_outcome/3), which have unit tests.
 */
@@ -15,7 +16,8 @@
           [ device_hex/4,           % +Dir, +OutDir, +Name, -Result
             device_upload/5,        % +Dir, +OutDir, +Name, +Options, -Result
             arduboy_ports/2,        % +BoardListDict, -Ports
-            compile_outcome/3       % +ExitStatus, +Output, -Outcome
+            compile_outcome/3,      % +ExitStatus, +Output, -Outcome
+            arduino_env/3           % +Current, +ProjectDirs, -Env
           ]).
 
 :- use_module(library(process)).
@@ -239,12 +241,51 @@ upload(Cli, Dir, Port, Result) :-
     ).
 
 % ---------------------------------------------------------------------
+% Which libraries
+
+%   The folder of this file, recorded when it is loaded (so the standalone
+%   compiler knows where its sources were built from).
+term_expansion((:- record_source_dir), source_dir(Here)) :-
+    prolog_load_context(directory, Here).
+
+:- record_source_dir.
+
+%!  arduino_env(+Current, +ProjectDirs, -Env)
+%
+%   The environment arduino-cli runs with. Current is the value of
+%   ARDUINO_DIRECTORIES_USER, or none; ProjectDirs the project .arduino/
+%   folders that hold the libraries, best first. A value already set is
+%   kept; otherwise the first project folder is used, if there is one.
+
+arduino_env(none, [Dir|_], ['ARDUINO_DIRECTORIES_USER'=Dir]) :- !.
+arduino_env(_, _, []).
+
+env(Env) :-
+    (   getenv('ARDUINO_DIRECTORIES_USER', Value) -> Current = Value
+    ;   Current = none
+    ),
+    source_dir(Here),
+    directory_file_path(Here, '../.arduino', Next),
+    include(has_libraries, [Next, '.arduino'], Found),
+    maplist(absolute_path, Found, Dirs),
+    arduino_env(Current, Dirs, Env).
+
+has_libraries(Dir) :-
+    directory_file_path(Dir, 'libraries/Arduboy2', Lib),
+    exists_directory(Lib).
+
+absolute_path(Dir, Abs) :-
+    absolute_file_name(Dir, Abs, [file_type(directory)]).
+
+% ---------------------------------------------------------------------
 
 %   Runs arduino-cli with Args; Output is its stdout and stderr together,
 %   without colours.
 run(Cmd, Args, Status, Output) :-
+    env(Env),
     process_create(Cmd, ['--no-color'|Args],
-                   [ stdout(pipe(O)), stderr(pipe(E)), process(P) ]),
+                   [ stdout(pipe(O)), stderr(pipe(E)), process(P),
+                     environment(Env) ]),
     read_string(O, _, Out),
     read_string(E, _, Err),
     close(O), close(E),

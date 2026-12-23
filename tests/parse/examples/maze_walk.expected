@@ -9,6 +9,7 @@ fact_type(state, door, [field(x, range(int(0), int(31))), field(y, range(int(0),
 fact_type(state, key, [field(x, range(int(0), int(31))), field(y, range(int(0), int(16)))], [cap(1)])
 fact_type(state, stairs, [field(x, range(int(0), int(31))), field(y, range(int(0), int(16)))], [cap(1)])
 fact_type(state, player, [field(x, range(int(0), int(31))), field(y, range(int(0), int(16)))], [key([])])
+fact_type(state, wait, [field(n, range(int(0), name(step)))], [key([])])
 fact_type(state, carrying, [], [key([])])
 fact_type(state, seconds, [field(n, u16)], [key([])])
 fact_type(state, best, [field(n, u16)], [key([])])
@@ -22,16 +23,19 @@ sprite(stairs_pic, [[row("......##"), row("......##"), row("....####"), row("...
 sound(pick_snd, [note(1500, 40), note(2000, 60)])
 sound(door_snd, [note(300, 60), note(450, 60), note(600, 90)])
 sound(win_snd, [note(523, 100), note(659, 100), note(784, 100), note(1046, 300)])
-phases([walk, find, draw])
+phases([keys, walk, find, draw])
 phase_block(start, [flag(first)]):
   rule(none, start, [head(true, first, [])], [], [call(best, [int(65535)])])
 phase_block(restart, []):
-  rule(none, restart, [all([wall, door, key, stairs, player, carrying, seconds, game])], [], [call(seconds, [int(0)]), call(game, [name(playing)]), grid([legend(#, wall), legend('D', door), legend(k, key), legend('E', stairs), legend(@, player)], [row("################################"), row("#@.....#.........#.............#"), row("#.####.#.#######.#.###########.#"), row("#.#....#.#.....#.#.#.........#.#"), row("#.#.####.#.###.#.#.#.#######.#.#"), row("#.#......#.#k#.#...#.#.....#.#.#"), row("#.########.#.#.#####.#.###.#.#.#"), row("#..........#...#.....#.#E#.#...#"), row("###.########.###.#####.#D#.#####"), row("#...#......#...#.#.....#.#.....#"), row("#.###.####.###.#.#.#####.#####.#"), row("#.....#..#...#.#.#.........#...#"), row("#######.##.#.#.#.#########.#.###"), row("#.......#..#.#...#.......#.#...#"), row("#.#######.##.#####.#####.#.###.#"), row("#.........#..........#.....#...#"), row("################################")])])
+  rule(none, restart, [all([wall, door, key, stairs, player, wait, carrying, seconds, game])], [], [call(seconds, [int(0)]), call(game, [name(playing)]), call(wait, [int(0)]), grid([legend(#, wall), legend('D', door), legend(k, key), legend('E', stairs), legend(@, player)], [row("################################"), row("#@.....#.........#.............#"), row("#.####.#.#######.#.###########.#"), row("#.#....#.#.....#.#.#.........#.#"), row("#.#.####.#.###.#.#.#.#######.#.#"), row("#.#......#.#k#.#...#.#.....#.#.#"), row("#.########.#.#.#####.#.###.#.#.#"), row("#..........#...#.....#.#E#.#...#"), row("###.########.###.#####.#D#.#####"), row("#...#......#...#.#.....#.#.....#"), row("#.###.####.###.#.#.#####.#####.#"), row("#.....#..#...#.#.#.........#...#"), row("#######.##.#.#.#.#########.#.###"), row("#.......#..#.#...#.......#.#...#"), row("#.#######.##.#####.#####.#.###.#"), row("#.........#..........#.....#...#"), row("################################")])])
+phase_block(keys, []):
+  rule(none, keys, [head(false, pressed, [anon]), head(true, wait, [anon])], [], [call(wait, [int(0)])])
 phase_block(walk, []):
-  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(left)]), head(true, player, [var('X'), var('Y')])], [call(every, [name(step)]), not(call(wall, [bin(-, var('X'), int(1)), var('Y')])), not(call(door, [bin(-, var('X'), int(1)), var('Y')]))], [call(player, [bin(-, var('X'), int(1)), var('Y')])])
-  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(right)]), head(true, player, [var('X'), var('Y')])], [call(every, [name(step)]), not(call(wall, [bin(+, var('X'), int(1)), var('Y')])), not(call(door, [bin(+, var('X'), int(1)), var('Y')]))], [call(player, [bin(+, var('X'), int(1)), var('Y')])])
-  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(up)]), head(true, player, [var('X'), var('Y')])], [call(every, [name(step)]), not(call(wall, [var('X'), bin(-, var('Y'), int(1))])), not(call(door, [var('X'), bin(-, var('Y'), int(1))]))], [call(player, [var('X'), bin(-, var('Y'), int(1))])])
-  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(down)]), head(true, player, [var('X'), var('Y')])], [call(every, [name(step)]), not(call(wall, [var('X'), bin(+, var('Y'), int(1))])), not(call(door, [var('X'), bin(+, var('Y'), int(1))]))], [call(player, [var('X'), bin(+, var('Y'), int(1))])])
+  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(left)]), head(true, player, [var('X'), var('Y')]), head(true, wait, [var('W')])], [bin(==, var('W'), int(0)), not(call(wall, [bin(-, var('X'), int(1)), var('Y')])), not(call(door, [bin(-, var('X'), int(1)), var('Y')]))], [call(player, [bin(-, var('X'), int(1)), var('Y')]), call(wait, [bin(-, name(step), int(1))])])
+  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(right)]), head(true, player, [var('X'), var('Y')]), head(true, wait, [var('W')])], [bin(==, var('W'), int(0)), not(call(wall, [bin(+, var('X'), int(1)), var('Y')])), not(call(door, [bin(+, var('X'), int(1)), var('Y')]))], [call(player, [bin(+, var('X'), int(1)), var('Y')]), call(wait, [bin(-, name(step), int(1))])])
+  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(up)]), head(true, player, [var('X'), var('Y')]), head(true, wait, [var('W')])], [bin(==, var('W'), int(0)), not(call(wall, [var('X'), bin(-, var('Y'), int(1))])), not(call(door, [var('X'), bin(-, var('Y'), int(1))]))], [call(player, [var('X'), bin(-, var('Y'), int(1))]), call(wait, [bin(-, name(step), int(1))])])
+  rule(none, walk, [head(false, game, [name(playing)]), head(false, held, [name(down)]), head(true, player, [var('X'), var('Y')]), head(true, wait, [var('W')])], [bin(==, var('W'), int(0)), not(call(wall, [var('X'), bin(+, var('Y'), int(1))])), not(call(door, [var('X'), bin(+, var('Y'), int(1))]))], [call(player, [var('X'), bin(+, var('Y'), int(1))]), call(wait, [bin(-, name(step), int(1))])])
+  rule(none, walk, [head(true, wait, [var('N')])], [bin(>, var('N'), int(0))], [call(wait, [bin(-, var('N'), int(1))])])
   rule(none, walk, [head(false, game, [name(playing)]), head(true, seconds, [var('S')])], [call(every, [int(30)])], [call(seconds, [bin(+, var('S'), int(1))])])
   rule(none, walk, [head(false, game, [name(won)]), head(false, pressed, [name(a)]), head(false, seconds, [var('S')]), head(true, best, [var('B')])], [], [call(best, [call(min, [var('B'), var('S')])]), call(restart, [])])
 phase_block(find, []):

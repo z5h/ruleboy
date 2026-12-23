@@ -11,9 +11,9 @@ const big = 10.           # the largest blast
 enum mode = playing | over.
 
 state city(i: 0..5) key(i).
-state missile(sx: 0..127, tx: 0..127, x: 0..127, y: 0..56) cap 8.
-state rocket(tx: 0..127, ty: 0..47, t: 0..12) cap 3.
-state blast(x: 0..127, y: 0..63, r: 0..10, growing: bool) cap 12.
+state missile(sx: 0..127, tx: 0..127, x: 0..127, y: 0..ground) cap 8.
+state rocket(tx: 0..127, ty: 0..47, t: 0..rise) cap 3.
+state blast(x: 0..127, y: 0..63, r: 0..big, growing: bool) cap 12.
 state sight(x: 0..127, y: 0..47) key().
 state timer(n: 0..255) key().
 state score(n: u16) key().

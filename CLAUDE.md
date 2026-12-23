@@ -6,10 +6,12 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - docs/spec.md defines the language. docs/implementation.md defines the build.
 - docs/spec.md is written for a smart teenager: plain words, terms explained
   or in its Glossary, but every rule exact. Keep that voice when editing it.
-- docs/getting-started.md, README.md and docs/project-layout.md describe the
-  same things for other readers; a language or layout change updates them
-  too. The tutorial's code blocks are excerpts of docs/tutorial/*.rboy, and
-  tests/run_docs.pl (in make test) checks they still match.
+- docs/getting-started.md, docs/commands.md, README.md and
+  docs/project-layout.md describe the same things for other readers; a
+  language, command or layout change updates them too. The tutorial's code
+  blocks are excerpts of docs/tutorial/*.rboy, and tests/run_docs.pl (in
+  make test) checks they still match, and that each step's section shows
+  every line its step adds.
 - If the spec is ambiguous or seems wrong, stop and ask. Do not guess;
   record the question under "Open questions" in docs/spec.md.
 

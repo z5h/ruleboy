@@ -339,7 +339,7 @@ Let S be the facts visible when the step starts. During the step, the **readable
 | `random(lo, hi)` | a whole number from lo to hi, both included, from a 16-bit *xorshift* random number generator |
 | `every(n)` | `true` when `frame % n == 0`, that is, once every n frames |
 
-On the Arduboy, the random number generator starts from electrical noise, so each game is different. In the web runner and the tests it starts from a chosen *seed*, so that a game can be played again exactly. Calls happen in canonical order, so a given seed always produces the same game.
+On the Arduboy, the random number generator starts from electrical noise, so each game is different. In the web runner and the tests it starts from a number called the *seed*, so that a game can be played again exactly. The web runner picks a seed at random and shows it under the screen; add `?seed=N` to the page's address to play with seed N again. Calls happen in canonical order, so a given seed always produces the same game.
 
 **Actions** (in bodies only). Coordinates are in pixels from the top-left corner. Anything off the screen is simply not drawn (*clipped*).
 
@@ -382,7 +382,7 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - A state type without `cap` that has neither `key()` nor set storage.
 - In a grid or list: a legend type without exactly two (grid) or one (list) whole number or range fields; a legend character listed twice; a character whose column or row is outside the range of its field; more facts of one type than its `cap`, or two facts with the same key. A list with more than one row.
 - Sprite rows of different lengths; a sprite larger than 128×64; animation frames of different sizes; a character in a sprite row other than `#`, `.` or a space.
-- A name declared twice, except the consecutive frames of one sprite. Built-in names can't be declared: the button events, `button` and its values, the phases `start` and `restart`, `frame`, `width`, `height`, the functions and the actions.
+- A name declared twice, except the consecutive frames of one sprite. A constant, enum, fact type, flag, sprite or sound can't have a built-in name: the button events, `button` and its values, `start` and `restart`, `frame`, `width`, `height`, the functions and the actions. Phases and rules may reuse them, because their names are never used as values (a phase called `draw` is common), and so may the values of your own enums (see [Name resolution](#name-resolution)).
 - A string anywhere except in sprite, grid and list rows or as the text of `text`.
 - A rule body that adds an event (a button event or a flag).
 - Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside the `i16` range, or a range whose low bound is above its high bound; a sound's pitch or length outside 0…65535.
@@ -402,7 +402,7 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 
 The compiler turns a program into one C++ file (an Arduino *sketch*, `.ino`) that uses the Arduboy2 and ArduboyTones libraries and builds with the standard Arduino tools. The same file runs on the Arduboy and in the Ardens emulator.
 
-The **web runner** compiles the same generated code to WebAssembly, with a small layer for the screen, buttons and sound, and with tracing switched on, all in one web page. Because the code is shared, the web runner behaves exactly like the Arduboy. It shows the store after each step, the rules that fired and what they changed, and every error, with its rule, phase and frame.
+The **web runner** compiles the same generated code to WebAssembly, with a small layer for the screen, buttons and sound, and with tracing switched on, all in one web page. Because the code is shared, the web runner behaves exactly like the Arduboy. For the latest frame, it shows phase by phase the rules that fired and the facts they removed and added, then every fact in the store; and it lists every error, with its rule, phase and frame.
 
 This section describes the parts of compilation that a game author can see: how facts are stored, how much memory they take, and how much work rules may do.
 
@@ -419,7 +419,7 @@ For example, `state wall(x: 0..15, y: 0..6) key(x, y).` is a set: 16 × 7 = 112 
 
 - A pool type takes cap × (the bytes of one fact's fields), plus ⌈2 × cap / 8⌉ bytes of flags (⌈…⌉ means rounded up).
 - A set type takes 2 × ⌈domain / 8⌉ bytes.
-- All the types together, the *store*, must fit in a budget, set by a compiler option; the default is 1000 bytes. (The Arduboy's libraries and Ruleboy's runtime use about 1216 of the 2560 bytes of RAM, and the rest is needed for the *stack*, the memory a running program uses for its calculations.)
+- All the types together, the *store*, must fit in a budget, set by the compiler option `--store-budget N`; the default is 1000 bytes. (The Arduboy's libraries and Ruleboy's runtime use about 1216 of the 2560 bytes of RAM, and the rest is needed for the *stack*, the memory a running program uses for its calculations.)
 
 Sprites, sounds, grids and lists are kept in flash, and take no store memory. For the complete example below, the store needs 100 bytes:
 
@@ -470,7 +470,7 @@ Number the levels of a rule: its heads, in the order written, then the queries o
 
 Level i is reached at most m\_1 × … × m\_(i−1) times, and each time looks at s\_i candidates, so the worst case for a rule with n levels is the following, plus the cost of its body queries (below):
 
-```latex
+```math
 \mathrm{cost}(r) = \sum_{i=1}^{n} s_i \prod_{j<i} m_j
 ```
 
@@ -478,7 +478,7 @@ For the rule above, cost = 1 + 6 + 1 + 1 = 9: one `game` fact, six possible `pre
 
 Queries in the body run once per firing, and a rule fires at most once per head tuple. So each outermost query, `count(…)` or group in the body is costed as its own chain of levels, and that cost, multiplied by the product of the heads' m\_i (guard queries add no firings), is added to the rule's cost. For `player(X, Y) => number(X, Y, count(wall(_, _))).`, with `player` having `key()` and `wall` a set of domain 112, cost = 1 + 1 × 112 = 113.
 
-The compiler reports the cost of every rule and every frame (`ruleboy report`), and refuses a program in which a frame costs more than the limit, which a compiler option sets. The default, 160000 / fps checks, lets matching use about half of each frame at roughly 50 processor cycles per check, leaving the rest for drawing and the display. `start` and `restart` run between frames; their costs are reported separately and don't count toward a frame. The number of heads only matters through this cost, so there is no fixed limit on heads.
+The compiler reports the cost of every rule and every frame (`ruleboy report`), and refuses a program in which a frame costs more than the limit, which the compiler option `--cost-limit N` sets. The default, 160000 / fps checks, lets matching use about half of each frame at roughly 50 processor cycles per check, leaving the rest for drawing and the display. `start` and `restart` run between frames; their costs are reported separately and don't count toward a frame. The number of heads only matters through this cost, so there is no fixed limit on heads.
 
 ### Runtime errors
 
@@ -678,7 +678,9 @@ What this example shows:
 
 ## Open questions
 
-- [ ] **Saved data (to do).** Let chosen fact types survive power-off by storing them in EEPROM (the Arduboy's small permanent memory).
+These are things the language doesn't do yet, or may do differently later. Nothing here changes what a program means today.
+
+* **Saved data.** Let chosen fact types survive power-off by storing them in EEPROM (the Arduboy's small permanent memory).
 
 * **Budgets.** The defaults (1000 bytes; 160000 / fps checks) come from the device build: measured RAM and stack use, and cycles per check counted in the compiled machine code. Confirm the cost limit on hardware with `ruleboy build --profile`.
 * **Head reordering.** The compiler could reorder heads to lower the cost, but that changes canonical order. It is safe only for rules that remove nothing and perform no actions.
@@ -686,8 +688,6 @@ What this example shows:
 * **Saturation or wrap-around.** Stored values saturate; games where things leave one edge of the screen and come back at the other would want wrap-around instead. Possibly a per-field option.
 * **Key conflicts.** Dropping the new fact is safe but silent on the device. Replacing the old fact is the alternative.
 * **Arduboy FX.** The FX model's extra flash could hold large grids and sprite sheets.
-* **Naming a computed value (decided in M8).** `V = e` as a group condition; the guard's top-level locals, query locals included, reach the body with the first solution's values (see [Queries](#queries)).
-* **Queries in rule bodies (decided in M8).** Costed once per firing: each body query's chain times the product of the heads' matches (see [Matching cost](#matching-cost)).
 
 ## Glossary
 

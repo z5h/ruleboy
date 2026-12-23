@@ -8,9 +8,9 @@ enum mode = playing | over.
 state basket(x: 0..116) key().
 state star(x: 0..124, y: 0..63) cap 3.
 state score(n: u16) key().
+state caught key().
 state misses(n: 0..3) key().
 state game(m: mode) key().
-state caught key().
 state missed key().
 
 sprite basket_pic = art

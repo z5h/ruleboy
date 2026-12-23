@@ -8,15 +8,19 @@ Every step is a complete program in [`docs/tutorial/`](tutorial/). Type it in yo
 
 ## Before you start
 
-You need the `ruleboy` compiler. The [README](../README.md#try-it) says how to get it.
+You need the `ruleboy` compiler. The [README](../README.md#try-it) says how to get it. `make dist` puts it in the project folder, as the file `ruleboy`. Copy it into a folder on your PATH, such as `~/.local/bin` or `/usr/local/bin`, so you can type `ruleboy` anywhere. (Or, from the project folder, type `./ruleboy` instead of `ruleboy`.)
 
-To play a program in your browser:
+Make a folder for your game, and save each step there as you type it in. Then, to play a program in your browser:
 
 ```
 ruleboy run star.rboy
 ```
 
-This checks the program, builds it, and opens a page where it runs. The page shows the Arduboy's screen, and under it your program. Use the arrow keys for the Arduboy's arrows, Z for A and X for B. P pauses and N steps one frame at a time; the panel on the right then shows what each rule did.
+To play one of the finished steps instead, give its path: `ruleboy run docs/tutorial/step1.rboy` from the project folder.
+
+`run` checks the program, builds it, and opens a page where it runs. The page is saved as `out/star/star.html`, in the folder you ran the command in. All the commands are listed in [Commands](commands.md).
+
+The page shows the Arduboy's screen, with buttons to its left. Under it are your program and, beside that, a panel that shows what each rule did. Use the arrow keys for the Arduboy's arrows, Z for A and X for B. P pauses and N steps one frame at a time.
 
 If something is wrong with the program, `ruleboy` says what and where instead, like this:
 
@@ -59,16 +63,16 @@ draw:
 
 Line by line:
 
-- `fps 30.` The game runs at 30 frames per second. Every line in Ruleboy ends with a full stop.
+- `fps 30.` The game runs at 30 frames per second. Every declaration and every rule ends with a full stop, even when it takes several lines.
 - `state basket(x: 0..116) key().` declares a kind of fact, called a **fact type**. A basket fact has one **field**, `x`, a whole number from 0 to 116. (The screen is 128 pixels wide and the basket is 12, so 116 is as far right as it fits.) `key()` means there is at most one basket.
 - `sprite basket_pic = art …` is a picture, drawn with text: `#` is a lit pixel and `.` an unlit one.
 - `phases draw.` lists the phases of each frame. For now there is just one, `draw`.
 - `start: first.` begins the rules of `start`, a phase that runs once, when the game is switched on. `first` is a **flag**: a fact that Ruleboy puts there when the phase begins.
 - `-first => basket(58).` is a rule. Before the `=>` are its **heads**, the facts it needs. After it is its **body**, what it does. The `-` means "remove this fact". So: when `first` is there, remove it and add a basket at x = 58. Because `first` is there only once, this rule runs only once.
-- `draw:` begins the rules of the `draw` phase.
+- `draw:` begins the rules of the `draw` phase. It ends with a colon, not a full stop, because the rules after it belong to it.
 - `basket(X) => draw(basket_pic, X, 60).` For the basket, whatever its x, draw the picture there, 60 pixels down. `X` is a **variable**: names that start with a capital letter take their value from the fact that matched. This rule has no `-`, so it removes nothing and runs again every frame. That's how drawing works: the screen is cleared at the start of every frame, and the draw rules paint everything again.
 
-Run it with `ruleboy run step1.rboy`. You should see the basket at the bottom of the screen. It can't move yet.
+Save it as `star.rboy` and run it with `ruleboy run star.rboy`. You should see the basket at the bottom of the screen. It can't move yet.
 
 ## Step 2: moving the basket
 
@@ -194,22 +198,35 @@ Here's a question to think about. If two stars land in the basket in the same fr
 
 ## Step 5: missing, and playing again
 
-The last step makes it a real game: three missed stars and it's over, and A starts a new game.
+The last step makes it a real game: three missed stars and it's over, and A starts a new game. It changes most parts of the program, so each part that changes is shown whole. If you get lost, the finished game is in [`tutorial/step5.rboy`](tutorial/step5.rboy).
+
+### New declarations
+
+Add these after `fps 30.`:
 
 ```ruleboy
 enum mode = playing | over.
 ```
 
-An **enum** is a type with a few named values. The game is either `playing` or `over`:
+An **enum** is a type with a few named values. The game is either `playing` or `over`.
+
+Add three fact types after `caught` from step 4: the number of misses, whether the game is on, and a signal for a missed star.
 
 ```ruleboy
 state misses(n: 0..3) key().
 state game(m: mode) key().
-state caught key().
 state missed key().
 ```
 
-Starting again needs a second built-in phase, `restart`. It runs once at power-on (right after `start`), and again after any frame in which a rule says `restart`. It replaces `start` completely:
+And a second sound, after `blip`:
+
+```ruleboy
+sound thud = [200:120].
+```
+
+### Starting, and starting again
+
+Starting again needs a second built-in phase, `restart`. It runs once when the game is switched on, right after `start`, and again after any frame in which a rule says `restart`. Everything a new game needs is set up here, so **delete the `start` rule from step 4** (both lines, `start: first.` and `-first => …`) and put this in its place:
 
 ```ruleboy
 restart:
@@ -217,9 +234,13 @@ restart:
     basket(58), score(0), misses(0), game(playing).
 ```
 
-`-all{…}` is a special head. It removes *every* fact of the listed types, and it always matches, even when there are none. So this rule clears the old game and sets up a new one. Anything it doesn't clear would carry over to the next game; a best score could work that way.
+`-all{…}` is a special head. It removes *every* fact of the listed types, and it always matches, even when there are none. So this rule clears the old game and sets up a new one.
 
-Every rule that should stop when the game is over now starts with `game(playing)`:
+A program can have both phases. `start` is for things set up only once, when the game is switched on; `restart` for things set up again for every game. Anything `restart` doesn't clear carries over to the next game. A best score could work that way: `start` adds it, and `restart` leaves it alone.
+
+### Stopping when the game is over
+
+The rules that move things should only run while the game is on, so they get a new first head, `game(playing)`. Here is the whole `move` phase now:
 
 ```ruleboy
 move:
@@ -228,23 +249,42 @@ move:
   game(over), pressed(a) => restart.
 ```
 
-The last rule calls the action `restart` when A is pressed after the game is over.
+The last rule is new: when the game is over and A is pressed, it calls the action `restart`.
 
-A star that reaches the ground now counts as a miss:
+The `fall` phase changes in two ways. Its rules get `game(playing)` too, and the last rule, which made a star disappear at the ground, is replaced by one that counts a miss:
 
 ```ruleboy
+fall: tick.
+  # Once a second, a new star appears at the top, at most three at a time.
+  game(playing), -tick => every(30), count(star(_, _)) < 3 | star(random(0, 124), 0).
+  # Every other frame, each star falls one pixel.
+  game(playing), -star(X, Y) => every(2), Y < 60 | star(X, Y + 1).
+  # A star that reaches the ground is missed.
   game(playing), -star(X, Y), -misses(M) => Y >= 60 | misses(M + 1), missed.
 ```
 
-And the third miss ends the game:
+Make sure the old rule (`-star(X, Y) => Y >= 60 | true.`) is gone. If it stayed, it would come first, win every time, and no miss would ever count.
+
+The `catch` phase gets a second rule, which ends the game at the third miss:
 
 ```ruleboy
+catch:
+  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+    | score(N + 1), caught.
   -game(playing), misses(3) => game(over).
 ```
 
-Finally, draw the misses and the game-over box, and play a sound for a miss:
+The catch rule doesn't need `game(playing)`: once the game is over, nothing moves, so no star can land in the basket.
+
+### Drawing
+
+Finally, the whole `draw` phase: it also shows the misses and the game-over box, and plays a sound for a miss.
 
 ```ruleboy
+draw:
+  basket(X) => draw(basket_pic, X, 60).
+  star(X, Y) => draw(star_pic, X, Y).
+  score(N) => text(0, 0, "Score"), number(36, 0, N).
   misses(M) => text(80, 0, "Miss"), number(110, 0, M).
   game(over) => erase(28, 22, 72, 20), text(37, 24, "Game over"), text(37, 32, "A: again").
   -caught => sound(blip).
@@ -253,13 +293,15 @@ Finally, draw the misses and the game-over box, and play a sound for a miss:
 
 `erase` draws a black box, so the text is easy to read over the stars.
 
-The whole game is in [`tutorial/step5.rboy`](tutorial/step5.rboy). Run it, and play.
+Run it, and play.
 
 ## Looking inside
 
-Pause the game with P, and step with N. The panel beside the screen shows, phase by phase, every rule that changed something in the last frame: its text, how often it ran, and the facts it removed (`−`) and added (`+`). Under that is every fact in the game. Rules that only draw are counted, not listed. Lines of rules that ran are marked in the program under the screen.
+Pause the game with P, and step with N. The panel beside your program shows, phase by phase, every rule that changed something in the last frame: its text, how often it ran, and the facts it removed (`−`) and added (`+`). Under that is every fact in the game. Rules that only draw are counted, not listed. Lines of rules that ran are marked in the program.
 
-When the game doesn't do what you expect, this is the place to look. Find the frame where it goes wrong, and see which rule ran, or which one didn't.
+When the game doesn't do what you expect, this is the place to look. Find the frame where it goes wrong, and see which rule ran, or which one didn't. Below the facts is a list of **Errors**: if a fact seems to vanish, look there. A fact is dropped, for example, when its type already has as many facts as its `cap` allows.
+
+R starts the game again as if the Arduboy had just been switched on. That isn't the same as your `restart` rule: R throws away every fact, even ones your `restart` keeps on purpose, like a best score. The other keys are listed in [Commands](commands.md#the-web-page).
 
 You can give a rule a name, so it's easier to spot there and in `ruleboy`'s messages: write the name and `@` in front of it, as in `catch_star @ basket(B), -star(X, Y), … => …`. A rule without a name is called after its phase and line, like `catch:50`.
 
@@ -268,17 +310,17 @@ You can give a rule a name, so it's easier to spot there and in `ruleboy`'s mess
 - Make the basket faster, or the stars fall faster as the score grows (look at how `every(2)` could depend on the score).
 - Add a best score that survives a new game. Which rule must not clear it?
 - Make some stars worth more: give `star` a third field.
-- Run `ruleboy report step5.rboy`. It shows how much memory each fact type uses, and how much work each rule may do in a frame. The Arduboy is small, and Ruleboy checks that your game fits.
+- Run `ruleboy report star.rboy`. It shows how much memory each fact type uses, and how much work each rule may do in a frame. The Arduboy is small, and Ruleboy checks that your game fits.
 
 ## Putting it on an Arduboy
 
 With an Arduboy plugged in and switched on:
 
 ```
-ruleboy upload step5.rboy
+ruleboy upload star.rboy
 ```
 
-This needs `arduino-cli` and two Arduboy libraries; if something is missing, `ruleboy` says how to install it. Without an Arduboy, `ruleboy hex step5.rboy` writes a `.hex` file that the [Ardens](https://github.com/tiberiusbrown/Ardens) emulator can play.
+This needs `arduino-cli` and two Arduboy libraries. `make setup` installs them in the project's `.arduino/` folder, and `ruleboy` finds them there. If something is missing, `ruleboy` says how to install it. Without an Arduboy, `ruleboy hex star.rboy` writes `out/star/build/star.ino.hex`, which the [Ardens](https://github.com/tiberiusbrown/Ardens) emulator can play.
 
 ## Compared with C++
 
@@ -300,9 +342,9 @@ catch:
     }
 ```
 
-The C++ version is about twice as long (119 lines to 56, not counting blank lines and comments), mostly because it has to say how: the array of stars, the `live` marker on each, the loops, the order in which everything happens each frame. In Ruleboy, the store, the loops and the order of a frame come from the facts and phases you declare.
+The C++ version is about twice as long (102 lines to 44, not counting blank lines and comments), mostly because it has to say how: the array of stars, the `live` marker on each, the loops, the order in which everything happens each frame. In Ruleboy, the store, the loops and the order of a frame come from the facts and phases you declare.
 
-The C++ version is smaller on the Arduboy: 9830 bytes of flash to Ruleboy's 12924, and 1250 bytes of RAM to 1278. The difference is Ruleboy's runtime and the more general code it generates; both versions leave most of the Arduboy's 28672 bytes free.
+The C++ version is smaller on the Arduboy: 9830 bytes of flash to Ruleboy's 12930, and 1250 bytes of RAM to 1278. The difference is Ruleboy's runtime and the more general code it generates; both versions leave most of the Arduboy's 28672 bytes free.
 
 What Ruleboy gives in return: it checks before you play that the game fits in memory and can't take too long in a frame; the web runner shows every fact and every rule that ran; and every rule's effect is in one place, instead of spread through `loop()`.
 
