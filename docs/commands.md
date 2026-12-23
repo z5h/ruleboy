@@ -53,13 +53,14 @@ The page made by `run` and `web` plays the game, and shows what is happening ins
 | Key | Button on the page | What it does |
 |---|---|---|
 | arrow keys | | the Arduboy's arrows |
-| Z, X | | the Arduboy's A and B |
+| Z or A | | the Arduboy's A button |
+| X or S | | the Arduboy's B button |
 | P | Pause | pause, or carry on |
 | N | Step | while paused, run one more frame |
 | R | Power on | start again as if the Arduboy had just been switched on, with a new random seed (or the one in the address) |
 | T | Trace | keep a log of every frame, not just the last |
 | M | Sound | sound on or off |
-| F | Full view | only the game, as large as the window allows; F again brings back the program and the panels. The page remembers your choice, and `?view=full` or `?view=panels` in the address chooses too |
+| F | Full view | only the game, as large as the window allows; F again ("Show code/trace") brings back the program and the panels. The page remembers your choice, and `?view=full` or `?view=panels` in the address chooses too |
 
 **R is not your program's `restart`.** It throws away every fact and runs `start` and `restart` from the beginning, like switching the Arduboy off and on. Facts that your `restart` keeps on purpose, such as a best score, are lost too. To test those, play through to your game's own restart.
 

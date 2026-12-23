@@ -21,6 +21,10 @@
   button { font: inherit; text-align: left; }
   .status { margin: 4px 0; font-family: ui-monospace, monospace; }
   .keys { color: #999; }
+  .legend { margin-top: 10px; border-collapse: collapse; font-size: 12px; color: #aaa; }
+  .legend th { text-align: left; font-weight: 600; color: #bbb; padding-bottom: 2px; }
+  .legend td { padding: 1px 8px 1px 0; vertical-align: top; }
+  .legend td:first-child { font-family: ui-monospace, monospace; color: #ddd; white-space: nowrap; }
   .err { color: #f77; }
   .mono, pre, #source { font: 12px/1.45 ui-monospace, monospace; }
   pre { background: #111; padding: 8px; margin: 0; max-height: 200px; overflow: auto; white-space: pre-wrap; }
@@ -78,12 +82,18 @@
     <button id="restart" title="Start again as if just switched on: every fact is lost">Power on (R)</button>
     <button id="trace">Trace (T)</button>
     <button id="mute">Sound (M)</button>
-    <button id="view" title="Switch between only the game, and the game with the program and panels">Full view (F)</button>
+    <button id="view" title="Switch between only the game, and the game with its code and trace">Full view (F)</button>
+    <table class="legend">
+      <tr><th colspan="2">Arduboy buttons</th></tr>
+      <tr><td>↑ ↓ ← →</td><td>up, down, left, right</td></tr>
+      <tr><td>Z or A</td><td>button A</td></tr>
+      <tr><td>X or S</td><td>button B</td></tr>
+    </table>
   </div>
   <div id="game">
     <canvas id="screen" width="768" height="384"></canvas>
     <div class="status" id="status"></div>
-    <div class="keys side">Arrow keys: D-pad. Z: A. X: B. Pause to look at a frame; Step runs one more.</div>
+    <div class="keys side">Pause to look at a frame; Step runs one more.</div>
   </div>
 </div>
 <div id="bottom" class="side">
@@ -429,7 +439,17 @@ function tick(now) {
 
 /* ---- Keys and buttons ---- */
 
-const BUTTON = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3, KeyZ: 4, KeyX: 5 };
+/* The Arduboy's buttons: the arrows, A on Z or A, B on X or S. */
+const BUTTON = { ArrowLeft: 0, ArrowRight: 1, ArrowUp: 2, ArrowDown: 3,
+                 KeyZ: 4, KeyA: 4, KeyX: 5, KeyS: 5 };
+
+/* A button is down while any of its keys is: letting go of Z while A is
+   still held keeps button A down. */
+const keysDown = new Set();
+function setButtons() {
+  buttons = 0;
+  for (const k of keysDown) buttons |= 1 << BUTTON[k];
+}
 
 function togglePause() { paused = !paused; nextDue = performance.now(); dirty = true; }
 function stepOnce() { if (paused && inst) runFrame(); }
@@ -440,7 +460,7 @@ function toggleMute() { muted = !muted; if (muted && osc) { osc.stop(); osc = nu
    ?view=full or ?view=panels in the address chooses too. */
 function setFull(full) {
   document.body.classList.toggle("full", full);
-  setLabel("view", full ? "Show panels (F)" : "Full view (F)");
+  setLabel("view", full ? "Show code/trace (F)" : "Full view (F)");
 }
 function toggleFull() {
   const full = !document.body.classList.contains("full");
@@ -452,7 +472,7 @@ else { let saved = null; try { saved = localStorage.getItem("ruleboy.full"); } c
 
 addEventListener("keydown", e => {
   soundOn();
-  if (e.code in BUTTON) { buttons |= 1 << BUTTON[e.code]; e.preventDefault(); return; }
+  if (e.code in BUTTON) { keysDown.add(e.code); setButtons(); e.preventDefault(); return; }
   if (e.repeat) return;
   if (e.code === "KeyP") togglePause();
   else if (e.code === "KeyN") stepOnce();
@@ -462,9 +482,9 @@ addEventListener("keydown", e => {
   else if (e.code === "KeyF") toggleFull();
 });
 addEventListener("keyup", e => {
-  if (e.code in BUTTON) { buttons &= ~(1 << BUTTON[e.code]); e.preventDefault(); }
+  if (e.code in BUTTON) { keysDown.delete(e.code); setButtons(); e.preventDefault(); }
 });
-addEventListener("blur", () => { buttons = 0; });
+addEventListener("blur", () => { keysDown.clear(); setButtons(); });
 
 el("pause").onclick = () => { soundOn(); togglePause(); };
 el("step").onclick = stepOnce;

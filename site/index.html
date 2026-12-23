@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- The Ruleboy website, published by GitHub Pages (.github/workflows/pages.yml).
+     The code sample must be lines of a tutorial step or example
+     (tests/run_docs.pl checks). play/star_catch.html is made by `make site`. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruleboy: a rule language for Arduboy games</title>
+<style>
+  body { background: #222; color: #ddd; font: 17px/1.55 system-ui, sans-serif;
+         max-width: 40em; margin: 0 auto; padding: 32px 20px; }
+  h1 { font-size: 34px; margin: 0; }
+  .tag { color: #999; margin: 4px 0 28px; }
+  a { color: #8cf; }
+  pre { background: #111; padding: 12px 16px; overflow-x: auto;
+        font: 15px/1.5 ui-monospace, monospace; border-left: 3px solid #444; }
+  .links { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0; }
+  .links a { background: #333; padding: 10px 16px; text-decoration: none; border-radius: 4px; }
+  .links a.main { background: #8cf; color: #111; font-weight: 600; }
+  .links a:hover { background: #444; }
+  .links a.main:hover { background: #ace; }
+  footer { color: #777; font-size: 14px; margin-top: 40px; }
+</style>
+</head>
+<body>
+
+<h1>Ruleboy</h1>
+<p class="tag">A small rule language for making games on the <a href="https://www.arduboy.com/">Arduboy</a>.</p>
+
+<p>A Ruleboy game is made of <strong>facts</strong> and <strong>rules</strong>. Facts are small true statements about the game right now: <em>the basket is at x = 58</em>, <em>there's a star at (40, 12)</em>. Rules say how facts change. Every frame, each rule whose facts are there runs on its own, so there are no loops to write.</p>
+
+<p>Here is how the basket in Star catch moves:</p>
+
+<pre><code class="language-ruleboy">move:
+  held(left),  -basket(X) =&gt; X &gt;= 2   | basket(X - 2).
+  held(right), -basket(X) =&gt; X &lt;= 114 | basket(X + 2).</code></pre>
+
+<p><em>When left is held and there's a basket at X, and X is at least 2, remove that basket and add one at X − 2.</em> The <code>-</code> means "remove this fact".</p>
+
+<p>The compiler checks, before you play, that the game fits in the Arduboy's 2.5&nbsp;KB of memory and can't take too long in a frame. It turns the game into C++ for the Arduboy, and into a web page that shows every fact and every rule that ran.</p>
+
+<div class="links">
+  <a class="main" href="play/star_catch.html">Play Star catch in your browser</a>
+  <a href="https://github.com/z5h/ruleboy/blob/main/docs/getting-started.md">Build it yourself: the tutorial</a>
+  <a href="https://github.com/z5h/ruleboy">The code on GitHub</a>
+</div>
+
+<p>In Star catch, move the basket with the arrow keys and catch the falling stars. Three misses and the game is over; Z or A (the Arduboy's A button) plays again. P pauses the game, and the panels below it show what each rule did.</p>
+
+<footer>Ruleboy is open source, under the BSD 3-Clause license.</footer>
+
+</body>
+</html>

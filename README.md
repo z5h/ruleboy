@@ -2,6 +2,8 @@
 
 A small rule language for making games on the [Arduboy](https://www.arduboy.com/), a credit-card-sized game console.
 
+**[Website](https://z5h.github.io/ruleboy/)** · **[Play Star catch in your browser](https://z5h.github.io/ruleboy/play/star_catch.html)**
+
 ## Bottom line up front
 
 *This section is a quick summary for technical readers. If any term is unfamiliar, just skip to [the plain-language explanation](#what-is-it-in-plain-words) below.*
@@ -46,7 +48,7 @@ make dist         # the compiler as one file, ./ruleboy
 ./ruleboy run examples/coin_grab.rboy
 ```
 
-`run` opens the game in your browser, from the page it writes, `out/coin_grab/coin_grab.html`. Use the arrow keys, Z for A and X for B. P pauses, N steps one frame, R starts again as if the Arduboy had just been switched on, and F shows only the game, as large as the window allows.
+`run` opens the game in your browser, from the page it writes, `out/coin_grab/coin_grab.html`. Use the arrow keys, Z or A for the A button, and X or S for B. P pauses, N steps one frame, R starts again as if the Arduboy had just been switched on, and F shows only the game, as large as the window allows.
 
 `./ruleboy` still needs SWI-Prolog installed, and it uses the Arduboy libraries from this folder's `.arduino/`, so keep the folder. Copy `ruleboy` into a folder on your PATH (such as `~/.local/bin`) to type just `ruleboy` anywhere; the [tutorial](docs/getting-started.md) does. Without `make dist`, run the compiler straight from its sources: `swipl compiler/ruleboy.pl run examples/coin_grab.rboy`.
 

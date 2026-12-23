@@ -29,7 +29,7 @@ The **compiler** reads a `.rboy` file, checks it, and writes an Arduino sketch: 
 | `README.md` | What Ruleboy is, how to try it, and where the documents are |
 | `LICENSE` | The BSD 3-Clause license |
 | `CLAUDE.md` | Working rules for Claude Code (an AI coding assistant) in this repository; also a good summary of the project's rules for people |
-| `Makefile` | `make setup`, `test`, `difftest`, `device`, `grammar`, `dist` (see below) |
+| `Makefile` | `make setup`, `test`, `difftest`, `device`, `grammar`, `dist`, `site` (see below) |
 | `docs/` | The documents, and the tutorial's programs |
 | `compiler/` | The compiler, in SWI-Prolog |
 | `interp/` | The reference interpreter, in SWI-Prolog |
@@ -38,6 +38,8 @@ The **compiler** reads a `.rboy` file, checks it, and writes an Arduino sketch: 
 | `tests/` | All tests and their expected outputs |
 | `tools/` | Test drivers and build helpers |
 | `editors/` | Syntax highlighting for editors |
+| `site/` | The website, [z5h.github.io/ruleboy](https://z5h.github.io/ruleboy/): `index.html`, and `play/star_catch.html`, the tutorial's game as a web page (made by `make site`, and committed) |
+| `.github/workflows/pages.yml` | Publishes `site/` with GitHub Pages whenever it changes on `main` |
 
 Made by the build, and not in git (see `.gitignore`):
 
@@ -138,7 +140,7 @@ Complete games, each tested on every change: checked, built for the Arduboy, and
 | --- | --- |
 | `run_unit.pl` | Runs every file in `unit/` |
 | `run_golden.pl` | Runs the golden tests: a command's output compared with a checked-in `.expected` file |
-| `run_docs.pl` | Checks the documents against the code: the tutorial's code blocks, the spec's complete example, and that the tutorial and examples check cleanly |
+| `run_docs.pl` | Checks the documents against the code: the tutorial's code blocks (and that each step shows what it adds), the README's and the website's code samples, the spec's complete example, and that the tutorial and examples check cleanly |
 | `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, layout and cost, interpreter, web source, device |
 | `parse/` | `parse` golden tests: the AST of each input, or its syntax error (`err_*.rboy`) |
 | `check/` | `check` golden tests: one input per error and warning, with the exact message text and position |
@@ -174,6 +176,7 @@ Complete games, each tested on every change: checked, built for the Arduboy, and
 | `make device` | Compiles every example for the Arduboy |
 | `make grammar` | Regenerates and tests the tree-sitter grammar |
 | `make dist` | Builds the standalone compiler `./ruleboy`, and tests it |
+| `make site` | Rebuilds the website's game page, `site/play/star_catch.html`, from tutorial step 5. Run it when step 5 or the web runner changes, and commit the result |
 
 ## Where to change what
 

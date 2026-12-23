@@ -7,6 +7,8 @@
 %     and together show every line that stepN.rboy adds to step N-1
 %     (blank lines and top-level comments aside), so a reader who follows
 %     the text ends up with the step's program;
+%   - the website's code samples (site/index.html) are runs of lines of a
+%     tutorial step or an example, and its game page exists;
 %   - the spec's complete example is examples/coin_grab.rboy;
 %   - every tutorial step and example checks with no errors or warnings.
 %
@@ -26,6 +28,7 @@ main :-
     findall(P, ( excerpt_problem('docs/getting-started.md', Steps, P)
                ; step_problem('docs/getting-started.md', P)
                ; excerpt_problem('README.md', Programs, P)
+               ; site_problem(Programs, P)
                ; spec_example_problem(P)
                ; member(F, Programs), check_problem(F, P) ),
             Problems),
@@ -97,6 +100,42 @@ new_code_line(Before, L) :-
     \+ string_concat("#", _, L),
     split_string(L, "", " ", [S]), S \== "",
     \+ memberchk(L, Before).
+
+%   A code sample on the website that isn't in Files, or a missing game
+%   page. Samples are <code class="language-ruleboy"> elements, with
+%   &lt; &gt; &amp; for < > &.
+site_problem(Files, Problem) :-
+    Site = 'site/index.html',
+    read_file_to_string(Site, Page, [encoding(utf8)]),
+    maplist(file_lines, Files, Texts),
+    (   site_sample(Page, Sample),
+        split_string(Sample, "\n", "", Block),
+        \+ ( member(T, Texts), append([_, Block, _], T) ),
+        format(atom(Problem), "~w: this code sample is not in ~w:~n~w",
+               [Site, Files, Sample])
+    ;   \+ site_sample(Page, _),
+        format(atom(Problem), "~w: no ruleboy code sample found", [Site])
+    ;   \+ exists_file('site/play/star_catch.html'),
+        Problem = "site/play/star_catch.html is missing; run make site"
+    ).
+
+site_sample(Page, Sample) :-
+    Open = "<code class=\"language-ruleboy\">",
+    sub_string(Page, B, _, _, Open),
+    string_length(Open, LO),
+    Start is B + LO,
+    sub_string(Page, Start, _, 0, From),
+    sub_string(From, Len, _, _, "</code>"), !,
+    sub_string(From, 0, Len, _, Escaped),
+    unescape(Escaped, Sample).
+
+unescape(S0, S) :-
+    foldl(replace, ["&lt;"-"<", "&gt;"-">", "&amp;"-"&"], S0, S).
+
+replace(From-To, S0, S) :-
+    atomic_list_concat(Parts, From, S0),
+    atomic_list_concat(Parts, To, A),
+    atom_string(A, S).
 
 block_count(Doc, N) :-
     file_lines(Doc, Lines),

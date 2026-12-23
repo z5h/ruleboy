@@ -24,9 +24,12 @@ A rule language for Arduboy games, compiled by SWI-Prolog to C++.
 - make dist       standalone compiler ./ruleboy (needs make setup), tested
                   against the sources
 - make golden-update  rewrite .expected files; review the diff by hand
+- make site       site/play/star_catch.html from tutorial step 5 (committed;
+                  rerun when step 5 or runtime/web_runner.html changes)
 - swipl compiler/ruleboy.pl <check|report|build|web|run|hex|upload|interp> file.rboy
 - swipl compiler/ruleboy.pl upload file.rboy [--port P]   onto the Arduboy
-  (set ARDUINO_DIRECTORIES_USER=$PWD/.arduino for the pinned libraries)
+  (uses the pinned libraries in .arduino/ unless ARDUINO_DIRECTORIES_USER
+  is set)
 - swipl compiler/ruleboy.pl web file.rboy   web runner page out/NAME/NAME.html
 - swipl compiler/ruleboy.pl interp file.rboy --inputs s.txt [--seed N] [--frames N]
 - swipl compiler/ruleboy.pl parse file.rboy [--pos]   AST dump (golden tests)

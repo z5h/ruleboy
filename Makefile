@@ -15,7 +15,7 @@ ARDUINO_LIBS := Arduboy2@6.0.0 ArduboyTones@1.0.3
 DEVICE_SKETCHES := $(wildcard tests/device/*/*.ino) \
                    docs/tutorial/star_catch_native/star_catch_native.ino
 
-.PHONY: all setup test golden-update difftest device grammar ruleboy dist clean
+.PHONY: all setup test golden-update difftest device grammar ruleboy dist site clean
 
 all: test
 
@@ -91,6 +91,15 @@ ruleboy:
 
 dist: ruleboy
 	SWIPL=$(SWIPL) tools/dist_test.sh
+
+# The website's playable game (site/, published by GitHub Pages): tutorial
+# step 5, built as star_catch so the page is titled after the game. The
+# page is committed, so rerun this when step 5 or the runtime changes.
+site:
+	@mkdir -p $(OUT)/site site/play
+	cp docs/tutorial/step5.rboy $(OUT)/site/star_catch.rboy
+	$(SWIPL) compiler/ruleboy.pl web $(OUT)/site/star_catch.rboy -o $(OUT)/site
+	cp $(OUT)/site/star_catch/star_catch.html site/play/star_catch.html
 
 clean:
 	rm -rf $(OUT) ruleboy

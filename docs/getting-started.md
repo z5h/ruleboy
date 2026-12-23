@@ -20,7 +20,7 @@ To play one of the finished steps instead, give its path: `ruleboy run docs/tuto
 
 `run` checks the program, builds it, and opens a page where it runs. The page is saved as `out/star/star.html`, in the folder you ran the command in. All the commands are listed in [Commands](commands.md).
 
-The page shows the Arduboy's screen, with buttons to its left. Under it are your program and, beside that, a panel that shows what each rule did. Use the arrow keys for the Arduboy's arrows, Z for A and X for B. P pauses and N steps one frame at a time.
+The page shows the Arduboy's screen, with buttons to its left. Under it are your program and, beside that, a panel that shows what each rule did. Use the arrow keys for the Arduboy's arrows, Z or A for its A button, and X or S for B; a small table beside the screen reminds you. P pauses and N steps one frame at a time.
 
 If something is wrong with the program, `ruleboy` says what and where instead, like this:
 
