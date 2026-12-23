@@ -40,65 +40,7 @@ The code generator and the interpreter share only the front end and the layout d
 
 ## Repository layout
 
-```
-ruleboy/
-  CLAUDE.md                 instructions for Claude Code (see below)
-  docs/
-    spec.md                 exported language spec
-    implementation.md       this document
-  compiler/                 SWI-Prolog
-    ruleboy.pl              CLI entry point (check, build, interp, report)
-    lexer.pl                characters -> tokens with positions
-    parser.pl               tokens -> AST, syntax errors
-    ast.pl                  AST term definitions and accessors
-    resolve.pl              name resolution, enum typing, scopes
-    check.pl                type checks and the spec's static errors/warnings
-    arith.pl                32-bit integer arithmetic with C semantics (shared)
-    layout.pl               set vs pool storage, slot sizes, memory report
-    cost.pl                 worst-case matching cost per rule and frame
-    ir.pl                   rules -> loop-nest plans
-    codegen.pl              IR -> C++ sketch
-    web.pl                  sketch -> .wasm -> one HTML page (web runner)
-    web_source.pl           highlighted source and rule index for the page
-    assets.pl               sprites, sounds, grids, lists -> PROGMEM data
-    messages.pl             all user-facing message texts
-    embedded.pl             runtime files and Arduboy2's font, read at load time
-    device.pl               hex and upload: arduino-cli, finding the Arduboy
-  interp/
-    interp.pl               reference interpreter (spec semantics)
-    dump.pl                 canonical store dump format
-  runtime/
-    rb_platform.h           the platform interface the generated code calls
-    rb_common.c             PRNG, error flag, integer helpers
-    rb_config.h             build options (each sketch gets its own copy)
-    rb_fill.h               filled rectangles into a page-ordered screen buffer
-    rb_draw.h               clipping and drawing shared by the device and web
-    rb_text.h               text and numbers into the screen buffer, a byte per column
-    rb_circle.h             circles and discs (Arduboy2's pixels; discs as byte fills)
-    platform_arduboy.cpp    Arduboy2 + ArduboyTones
-    platform_web.c          WebAssembly: screen buffer, font, trace imports
-    web_runner.html         page template: canvas, keys, sound, store viewer
-    rb_trace.js             the page's trace imports: rebuild the dump
-    platform_headless.c     no window: scripted input, dumps to stdout
-  examples/
-    coin_grab.rboy
-    sky_guard.rboy          missiles, rockets and chain-reaction blasts (M8)
-    maze_walk.rboy          a maze larger than the screen; the view follows the player (M8)
-  tests/
-    parse/                  inputs + expected AST or syntax error
-    check/                  inputs + expected messages (golden files)
-    diff/                   programs + input scripts for differential tests
-    unit/                   plunit tests per compiler module
-  tools/
-    difftest.pl             runs interpreter vs headless and web builds, compares dumps
-    wasm_dump.mjs           runs the web build's .wasm under node, prints the dump
-    gen_inputs.pl           random input scripts with fixed seeds
-    grammar_test.sh         tree-sitter grammar vs the compiler (make grammar)
-    dist_header.pl          standalone compiler: run the swipl on the PATH
-    dist_test.sh            standalone compiler vs the sources (make dist)
-  editors/
-    tree-sitter-ruleboy/    tree-sitter grammar and highlight queries (Helix, mitos)
-```
+[Project layout](project-layout.md) describes every folder and file, and where to make common changes.
 
 The compiler writes a self-contained sketch folder, for example `out/coin_grab/`, holding `coin_grab.ino` plus copies of the runtime files. The Arduino toolchain needs nothing else, and the folder can be zipped and shared. `ruleboy web` also writes `out/coin_grab/coin_grab.html`, a single page that plays the game in a browser.
 
@@ -210,6 +152,54 @@ Each rule becomes `plan(RuleId, Levels, Guard, Body)`:
 - Each rule function starts with a comment naming the rule and its `.rboy` line. (`#line` directives were considered, but they make errors in the generated code itself harder to find.)
 - Every expression is evaluated into `int32_t` temporaries in written order, because C leaves the order of a call's arguments unspecified, and random numbers and error lines depend on it.
 - A firing can only remove facts of its own removed heads (an `-all{…}` type cannot appear in another head), so before each candidate a loop re-checks only the outer levels that are removed heads, and stops if one is gone.
+- **Commit** (`rb_commit`): for each type in dump order, apply the key check to the born facts in canonical order and turn those that pass into live ones. Input events and flags are never born.
+
+### Main loop
+
+Power-on and each frame follow the spec's Operational semantics step by step. Each `run_<phase>()` adds the phase's flags, runs its step, commits, clears its flags and (with tracing) writes the dump block. The code for `coin_grab`:
+
+```
+void rb_power_on(void) {
+  run_start();
+  run_restart();
+}
+
+void rb_run_frame(uint8_t buttons) {
+  rb_buttons(buttons);              // pressed, released and held masks
+  for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_pressed_mask >> b) & 1) st_pressed_add(b);
+  for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_released_mask >> b) & 1) st_released_add(b);
+  for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_held_mask >> b) & 1) st_held_add(b);
+  rb_plat_clear();
+  run_input();                      // one call per declared phase
+  run_ghosts();
+  run_collide();
+  run_draw();
+  st_pressed_clear();
+  st_released_clear();
+  st_held_clear();
+  rb_plat_display();
+  rb_frames++;
+  if (rb_restart_req) {
+    rb_restart_req = 0;             // cleared first: a restart asked for during
+    run_restart();                  // restart runs after the next frame
+  }
+}
+
+#ifdef ARDUINO
+void setup() {
+  rb_plat_init(rb_fps);
+  rb_seed(rb_plat_seed());
+  rb_power_on();
+}
+
+void loop() {
+  if (!rb_plat_frame_ready()) return;
+  rb_run_frame(rb_plat_buttons());
+}
+#endif
+```
+
+The headless and web platforms call `rb_power_on` and `rb_run_frame` themselves, with buttons from the input script or the keyboard.
 
 ```
 // guard helper for: ghost(GX, GY), abs(GX - X) + abs(GY - Y) < 2
@@ -223,7 +213,7 @@ static bool g_draw_4(int32_t X, int32_t Y) {
 }
 ```
 
-### Assets (`assets.pl`)
+### Assets (in `codegen.pl`)
 
 - **Sprites:** stored in the Arduboy2 `Sprites` format: width, height, then one byte per column per 8-pixel page, least significant bit at the top. All of an animated sprite’s frames go in one array, and `draw` passes the frame index (`frame` / p) mod n to `Sprites::drawSelfMasked`.
 - **Sounds:** an ArduboyTones `uint16_t` array of frequency/duration pairs ending with `TONES_END`, with frequency 0 as a rest.
@@ -341,6 +331,7 @@ Each line after the header is one frame and lists the buttons held (`L R U D A B
 | Semantic corners | small programs whose expected dumps were checked by hand against the spec | `tests/diff/corners/` |
 | Differential | interpreter vs headless C, 20 random scripts × 600 frames per program | `tests/diff/`, `examples/` |
 | Device smoke | `arduino-cli compile` succeeds; flash and RAM within limits; manual run in Ardens | CI plus manual |
+| Documents | the tutorial's and README's code blocks are excerpts of real programs; the spec's complete example is `coin_grab.rboy`; the tutorial steps and examples check without warnings | `tests/run_docs.pl` |
 
 The semantic corner tests should cover at least:
 

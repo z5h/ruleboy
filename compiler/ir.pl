@@ -1,6 +1,6 @@
 /*  IR: the checked program lowered to loop-nest plans.
 
-    Spec: docs/spec.md, "Compilation to C for ATmega32U4". Plan:
+    Spec: docs/spec.md, "Compilation: Rule code". Plan:
     docs/implementation.md, "IR (ir.pl)".
 
     program_ir(+Checked, -IR) gives

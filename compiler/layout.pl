@@ -1,6 +1,6 @@
 /*  Storage layout: set vs pool, field C types, memory.
 
-    Spec: docs/spec.md, "Compilation to C: Storage" and "Memory".
+    Spec: docs/spec.md, "Compilation: Storage" and "Memory".
 
     The layout is a fixed function of the declarations, so the generated
     code and the interpreter agree on canonical order. These predicates

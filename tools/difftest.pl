@@ -8,7 +8,8 @@
       - the semantic corners (every .rboy file in tests/diff/corners), each with its
         NAME.inputs script (if any) and the options of its `# golden:`
         line;
-      - every .rboy file in tests/diff and examples, each with 20 random
+      - every .rboy file in tests/diff, examples and docs/tutorial (the
+        getting-started game, step by step), each with 20 random
         scripts of 600 frames (tools/gen_inputs.pl, seeds 1 to 20).
 
     Each program is built into out/difftest/NAME/ and compiled with
@@ -52,8 +53,9 @@ default_cases(Cases) :-
     expand_file_name('tests/diff/corners/*.rboy', Cs),
     expand_file_name('tests/diff/*.rboy', Ds),
     expand_file_name('examples/*.rboy', Es),
+    expand_file_name('docs/tutorial/*.rboy', Ts),
     findall(corner(F), member(F, Cs), C1),
-    append(Ds, Es, Rs),
+    append([Ds, Es, Ts], Rs),
     findall(random(F), member(F, Rs), C2),
     append(C1, C2, Cases).
 

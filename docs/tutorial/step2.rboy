@@ -1,0 +1,23 @@
+# Star catch, step 2: move the basket with left and right.
+
+fps 30.
+
+state basket(x: 0..116) key().
+
+sprite basket_pic = art
+  "#..........#"
+  "#..........#"
+  "############"
+  ".##########.".
+
+phases move, draw.
+
+start: first.
+  -first => basket(58).
+
+move:
+  held(left),  -basket(X) => X >= 2   | basket(X - 2).
+  held(right), -basket(X) => X <= 114 | basket(X + 2).
+
+draw:
+  basket(X) => draw(basket_pic, X, 60).

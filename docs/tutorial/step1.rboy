@@ -1,0 +1,19 @@
+# Star catch, step 1: a basket on the screen.
+
+fps 30.
+
+state basket(x: 0..116) key().
+
+sprite basket_pic = art
+  "#..........#"
+  "#..........#"
+  "############"
+  ".##########.".
+
+phases draw.
+
+start: first.
+  -first => basket(58).
+
+draw:
+  basket(X) => draw(basket_pic, X, 60).

@@ -10,8 +10,10 @@ export ARDUINO_DIRECTORIES_USER := $(CURDIR)/.arduino
 
 ARDUINO_LIBS := Arduboy2@6.0.0 ArduboyTones@1.0.3
 
-# Hand-written sketches that must always build (M0 smoke test).
-DEVICE_SKETCHES := $(wildcard tests/device/*/*.ino)
+# Hand-written sketches that must always build: the M0 smoke test, and the
+# tutorial game written natively in C++ for comparison.
+DEVICE_SKETCHES := $(wildcard tests/device/*/*.ino) \
+                   docs/tutorial/star_catch_native/star_catch_native.ino
 
 .PHONY: all setup test golden-update difftest device grammar ruleboy dist clean
 
@@ -25,6 +27,7 @@ setup:
 test:
 	$(SWIPL) -q tests/run_unit.pl
 	$(SWIPL) -q tests/run_golden.pl
+	$(SWIPL) -q tests/run_docs.pl
 
 # Rewrites every .expected file. Review the git diff by hand before committing.
 golden-update:

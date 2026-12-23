@@ -1,6 +1,6 @@
 /*  Worst-case matching cost per rule, phase and frame.
 
-    Spec: docs/spec.md, "Compilation to C: Matching cost".
+    Spec: docs/spec.md, "Compilation: Matching cost".
 
     The levels of a rule are its heads, in written order, then the queries
     of its guard, in written order. For level i:

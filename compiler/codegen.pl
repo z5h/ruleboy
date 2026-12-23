@@ -1,7 +1,8 @@
 /*  C output: the IR (ir.pl) as one Arduino sketch.
 
-    Spec: docs/spec.md, "Compilation to C for ATmega32U4". Plan:
-    docs/implementation.md, "C output (codegen.pl)" and "Assets".
+    Spec: docs/spec.md, "Compilation" and "Operational semantics". Plan:
+    docs/implementation.md, "C output (codegen.pl)", "Main loop" and
+    "Assets".
 
     generate(+IR, +SourceName, -Text) gives the text of the .ino file. It
     includes runtime/rb_platform.h and needs rb_common.c plus one platform
@@ -472,7 +473,7 @@ dump_value(sprite, V) --> !, f('rb_trace_name(rb_sprite_names[~w]);', [V]).
 dump_value(sound, V) --> !, f('rb_trace_name(rb_sound_names[~w]);', [V]).
 dump_value(_, V) --> f('rb_trace_int((int32_t)(~w));', [V]).
 
-%   Commit (spec, Compilation: Commit): types in dump order. Input
+%   Commit (spec, Step: Commit): types in dump order. Input
 %   events and flags are never born, so they need none.
 commit_all(Types) -->
     l('static void rb_commit(void) {'),

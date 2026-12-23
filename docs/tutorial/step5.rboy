@@ -1,0 +1,61 @@
+# Star catch: move the basket with left and right, and catch the falling
+# stars. Three missed stars end the game; press A to play again.
+
+fps 30.
+
+enum mode = playing | over.
+
+state basket(x: 0..116) key().
+state star(x: 0..124, y: 0..63) cap 3.
+state score(n: u16) key().
+state misses(n: 0..3) key().
+state game(m: mode) key().
+state caught key().
+state missed key().
+
+sprite basket_pic = art
+  "#..........#"
+  "#..........#"
+  "############"
+  ".##########.".
+
+sprite star_pic = art
+  ".#."
+  "###"
+  ".#.".
+
+sound blip = [1500:30, 2000:50].
+sound thud = [200:120].
+
+phases move, fall, catch, draw.
+
+restart:
+  -all{basket, star, score, misses, game} =>
+    basket(58), score(0), misses(0), game(playing).
+
+move:
+  game(playing), held(left),  -basket(X) => X >= 2   | basket(X - 2).
+  game(playing), held(right), -basket(X) => X <= 114 | basket(X + 2).
+  game(over), pressed(a) => restart.
+
+fall: tick.
+  # Once a second, a new star appears at the top, at most three at a time.
+  game(playing), -tick => every(30), count(star(_, _)) < 3 | star(random(0, 124), 0).
+  # Every other frame, each star falls one pixel.
+  game(playing), -star(X, Y) => every(2), Y < 60 | star(X, Y + 1).
+  # A star that reaches the ground is missed.
+  game(playing), -star(X, Y), -misses(M) => Y >= 60 | misses(M + 1), missed.
+
+catch:
+  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+    | score(N + 1), caught.
+  -game(playing), misses(3) => game(over).
+
+draw:
+  basket(X) => draw(basket_pic, X, 60).
+  star(X, Y) => draw(star_pic, X, Y).
+  score(N) => text(0, 0, "Score"), number(36, 0, N).
+  misses(M) => text(80, 0, "Miss"), number(110, 0, M).
+  game(over) => erase(28, 22, 72, 20), text(37, 24, "Game over"), text(37, 32, "A: again").
+  -caught => sound(blip).
+  -missed => sound(thud).

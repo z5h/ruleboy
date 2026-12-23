@@ -24,7 +24,7 @@ fi
 ok=0
 bad=0
 rejected=0
-for f in examples/*.rboy tests/*/*.rboy tests/*/*/*.rboy; do
+for f in examples/*.rboy docs/tutorial/*.rboy tests/*/*.rboy tests/*/*/*.rboy; do
     [ -f "$f" ] || continue
     "$SWIPL" compiler/ruleboy.pl parse "$f" >/dev/null 2>&1 || continue
     if out=$(cd "$GRAMMAR" && tree-sitter parse -q "../../$f" 2>/dev/null); then

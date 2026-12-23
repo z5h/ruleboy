@@ -1,0 +1,48 @@
+# Star catch, step 4: catch stars and keep the score.
+
+fps 30.
+
+state basket(x: 0..116) key().
+state star(x: 0..124, y: 0..63) cap 3.
+state score(n: u16) key().
+state caught key().
+
+sprite basket_pic = art
+  "#..........#"
+  "#..........#"
+  "############"
+  ".##########.".
+
+sprite star_pic = art
+  ".#."
+  "###"
+  ".#.".
+
+sound blip = [1500:30, 2000:50].
+
+phases move, fall, catch, draw.
+
+start: first.
+  -first => basket(58), score(0).
+
+move:
+  held(left),  -basket(X) => X >= 2   | basket(X - 2).
+  held(right), -basket(X) => X <= 114 | basket(X + 2).
+
+fall: tick.
+  # Once a second, a new star appears at the top, at most three at a time.
+  -tick => every(30), count(star(_, _)) < 3 | star(random(0, 124), 0).
+  # Every other frame, each star falls one pixel.
+  -star(X, Y) => every(2), Y < 60 | star(X, Y + 1).
+  # A star that reaches the ground disappears.
+  -star(X, Y) => Y >= 60 | true.
+
+catch:
+  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+    | score(N + 1), caught.
+
+draw:
+  basket(X) => draw(basket_pic, X, 60).
+  star(X, Y) => draw(star_pic, X, Y).
+  score(N) => text(0, 0, "Score"), number(36, 0, N).
+  -caught => sound(blip).
