@@ -1,0 +1,22 @@
+# golden: frames=1
+# Pictures, distances and angles (spec, Built-ins): sizes, onscreen and
+# touches at their edges, dx and dy at compass points and halves, angle
+# rounding and wrapping, distance rounding and overflow.
+phases p.
+state go key().
+sprite pic = art
+  "###"
+  "#.#".
+const size = width(pic) * 10 + height(pic).
+start: first.
+  -first => go.
+p:
+  go => number(0, 0, size).
+  go => onscreen(pic, 125, 62) | pixel(1, 0).
+  go => onscreen(pic, 126, 0) | pixel(2, 0).
+  go => touches(pic, 0, 0, pic, 2, 1) | pixel(3, 0).
+  go => touches(pic, 0, 0, pic, 3, 0) | pixel(4, 0).
+  go => number(1, 0, dx(10, 90)), number(1, 1, dy(10, 0)), number(1, 2, dx(1, 30)), number(1, 3, dx(-1, 30)), number(1, 4, dy(10, -45)).
+  go => number(2, 0, angle(0, 0, 1, -1)), number(2, 1, angle(0, 0, -1, -1000)), number(2, 2, angle(5, 5, 5, 5)), number(2, 3, angle(0, 0, -3, 0)).
+  go => number(3, 0, distance(0, 0, 3, 4)), number(3, 1, distance(0, 0, 2, 2)), number(3, 2, manhattan(1, 2, -3, 7)).
+  go => number(4, 0, distance(0, 0, 2147483647, 2147483647)).

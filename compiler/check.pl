@@ -372,7 +372,8 @@ sym_value(fact(_, Fs, _, _, _, _), N, P, name(N, P), err) --> !,
     err(arity, [N, W, 0], P).
 sym_value(sprite(_, _, _, _), N, P, sprite(N, P), sprite) --> !.
 sym_value(sound(_, _), N, P, sound(N, P), sound) --> !.
-sym_value(function(A), N, P, name(N, P), err) --> !,
+sym_value(function(Ts, _), N, P, name(N, P), err) --> !,
+    { length(Ts, A) },
     err(arity, [N, A, 0], P).
 sym_value(S, N, P, name(N, P), err) -->
     { sym_kind(S, K) },
@@ -390,12 +391,20 @@ call_sym(fact(_, Fields, _, _, _, _), F, Args, P, Ctx, Sc0, Sc, query(F, RArgs, 
     ;   arity_error(F, Fields, Args, P),
         { Sc = Sc0, RArgs = [] }
     ).
-call_sym(function(A), F, Args, P, Ctx, Sc0, Sc, fn(F, RArgs, P), T) --> !,
-    { F == every -> T = bool ; T = int },
-    (   { length(Args, A) }
-    ->  int_args(Args, Ctx, Sc0, Sc, RArgs)
-    ;   { length(Args, G), Sc = Sc0, RArgs = [] },
+call_sym(function(Types, T), F, Args, P, Ctx, Sc0, Sc, fn(F, RArgs, P), T) --> !,
+    (   { same_length(Args, Types) }
+    ->  typed_args(Args, Types, Ctx, Sc0, Sc, RArgs)
+    ;   { length(Types, A), length(Args, G), Sc = Sc0, RArgs = [] },
         err(arity, [F, A, G], P)
+    ).
+%   width(p) and height(p): the size of a sprite (spec, Built-ins:
+%   Functions about pictures). Alone, `width` is the screen's width.
+call_sym(value(F), F, Args, P, Ctx, Sc0, Sc, fn(F, RArgs, P), int) -->
+    { memberchk(F, [width, height]) }, !,
+    (   { Args = [_] }
+    ->  typed_args(Args, [sprite], Ctx, Sc0, Sc, RArgs)
+    ;   { Sc = Sc0, RArgs = [] },
+        err(size_needs_sprite, [F], P)
     ).
 call_sym(action(_), F, Args, P, _, Sc, Sc, call(F, Args, P), err) --> !,
     err(action_in_expr, [F], P).
@@ -403,10 +412,10 @@ call_sym(S, F, Args, P, _, Sc, Sc, call(F, Args, P), err) -->
     { sym_kind(S, K) },
     err(not_callable, [F, K], P).
 
-int_args([], _, Sc, Sc, []) --> [].
-int_args([A|As], Ctx, Sc0, Sc, [R|Rs]) -->
-    ex(A, int, Ctx, Sc0, Sc1, R, _),
-    int_args(As, Ctx, Sc1, Sc, Rs).
+typed_args([], [], _, Sc, Sc, []) --> [].
+typed_args([A|As], [T|Ts], Ctx, Sc0, Sc, [R|Rs]) -->
+    ex(A, T, Ctx, Sc0, Sc1, R, _),
+    typed_args(As, Ts, Ctx, Sc1, Sc, Rs).
 
 qargs([], [], _, Sc, Sc, []) --> [].
 qargs([A|As], [field(_, FT)|Fs], Ctx, Sc0, Sc, [R|Rs]) -->

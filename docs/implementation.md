@@ -229,6 +229,7 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 - **Frame driver:** turns the platform’s button bitmask into `pressed`, `released` and `held` events by comparing it with the previous frame. This is done here, not per platform, so that every platform derives the events the same way.
 - **PRNG:** xorshift16 with the shifts 7, 9, 8 (`x ^= x << 7; x ^= x >> 9; x ^= x << 8;`), seed never 0. `random(lo, hi)` is `lo + x % (hi - lo + 1)`. The interpreter implements the identical algorithm.
 - Integer helpers, the error flag, the `frame` counter and the step counter.
+- **Pictures, distances and angles** (`rb_onscreen`, `rb_touches`, `rb_dx`, `rb_dy`, `rb_angle`, `rb_distance`, `rb_manhattan`): integer-only, exactly as the spec defines them. The sine and tangent tables live in flash (`PROGMEM`, 182 and 360 bytes), and the same numbers are in `arith.pl`, which the interpreter uses; a unit test checks both against the spec's formulas. Sums that could overflow are done in 64 bits, `angle` finds its degree by binary search in the tangent table, and `distance` takes an integer square root. Steps that can overflow run in the same order as in `arith.pl`, so the error lines match. The linker drops whatever a game doesn't use. The sketch gives each sprite's size with `rb_sprite_w` and `rb_sprite_h`, so a sprite stored in a field works too.
 
 ### Platform interface (`rb_platform.h`)
 

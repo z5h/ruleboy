@@ -114,3 +114,146 @@ int32_t rb_every(int32_t n)
 {
     return rb_rem(rb_frame_value(), n) == 0;
 }
+
+/* ---- Pictures, distances and angles (spec, Built-ins). The interpreter's
+   versions are in compiler/arith.pl; the steps that can overflow run in
+   the same order there, so the error traces match. */
+
+/* A 64-bit result as int32: wraps and sets the error flag if too big. */
+static int32_t rb_wrap64(int64_t r)
+{
+    if (r < INT32_MIN || r > INT32_MAX) rb_overflow();
+    return (int32_t)(uint32_t)(uint64_t)r;
+}
+
+int32_t rb_onscreen(int32_t w, int32_t h, int32_t x, int32_t y)
+{
+    return x >= 0 && y >= 0 && (int64_t)x + w <= 128 && (int64_t)y + h <= 64;
+}
+
+int32_t rb_touches(int32_t w1, int32_t h1, int32_t x1, int32_t y1,
+                   int32_t w2, int32_t h2, int32_t x2, int32_t y2)
+{
+    return x1 < (int64_t)x2 + w2 && x2 < (int64_t)x1 + w1 &&
+           y1 < (int64_t)y2 + h2 && y2 < (int64_t)y1 + h1;
+}
+
+/* S(d) = sin(d degrees) x 16384, rounded, d = 0..90 (spec, Built-ins). */
+static const uint16_t rb_sines[91] PROGMEM = {
+    0, 286, 572, 857, 1143, 1428, 1713, 1997, 2280, 2563, 2845, 3126,
+    3406, 3686, 3964, 4240, 4516, 4790, 5063, 5334, 5604, 5872, 6138,
+    6402, 6664, 6924, 7182, 7438, 7692, 7943, 8192, 8438, 8682, 8923,
+    9162, 9397, 9630, 9860, 10087, 10311, 10531, 10749, 10963, 11174,
+    11381, 11585, 11786, 11982, 12176, 12365, 12551, 12733, 12911,
+    13085, 13255, 13421, 13583, 13741, 13894, 14044, 14189, 14330,
+    14466, 14598, 14726, 14849, 14968, 15082, 15191, 15296, 15396,
+    15491, 15582, 15668, 15749, 15826, 15897, 15964, 16026, 16083,
+    16135, 16182, 16225, 16262, 16294, 16322, 16344, 16362, 16374,
+    16382, 16384
+};
+
+/* T(k) = tan((k + 1/2) degrees) x 65536, rounded, k = 0..89. */
+static const uint32_t rb_tangents[90] PROGMEM = {
+    572, 1716, 2861, 4008, 5158, 6310, 7467, 8628, 9794, 10967,
+    12146, 13333, 14529, 15734, 16949, 18175, 19413, 20663, 21928,
+    23208, 24503, 25815, 27146, 28496, 29866, 31259, 32675, 34116,
+    35583, 37078, 38604, 40161, 41751, 43377, 45042, 46746, 48494,
+    50288, 52130, 54024, 55973, 57981, 60053, 62191, 64402, 66690,
+    69061, 71520, 74075, 76733, 79502, 82390, 85408, 88567, 91878,
+    95355, 99014, 102871, 106945, 111258, 115834, 120702, 125893,
+    131445, 137399, 143806, 150722, 158218, 166373, 175284, 185068,
+    195866, 207854, 221246, 236315, 253409, 272977, 295614, 322120,
+    353601, 391628, 438512, 497795, 575202, 680617, 832714, 1071504,
+    1501021, 2502719, 7509682
+};
+
+/* sin of an angle already reduced to 0..359. */
+static int32_t rb_sine(int32_t b)
+{
+    if (b <= 90) return (int32_t)pgm_read_word(&rb_sines[b]);
+    if (b <= 180) return (int32_t)pgm_read_word(&rb_sines[180 - b]);
+    if (b <= 270) return -(int32_t)pgm_read_word(&rb_sines[b - 180]);
+    return -(int32_t)pgm_read_word(&rb_sines[360 - b]);
+}
+
+static int32_t rb_degrees(int32_t a)
+{
+    int32_t b = a % 360;
+    return b < 0 ? b + 360 : b;
+}
+
+/* p / 16384, rounded to nearest, halves away from zero. */
+static int32_t rb_scaled(int64_t p)
+{
+    int64_t r = p >= 0 ? (p + 8192) >> 14 : -((-p + 8192) >> 14);
+    return rb_wrap64(r);
+}
+
+int32_t rb_dx(int32_t len, int32_t a)
+{
+    return rb_scaled((int64_t)len * rb_sine(rb_degrees(a)));
+}
+
+int32_t rb_dy(int32_t len, int32_t a)
+{
+    int32_t b = rb_degrees(a) + 90;
+    if (b >= 360) b -= 360;
+    return rb_scaled(-(int64_t)len * rb_sine(b));
+}
+
+/* D(u, v): how many k have v x 65536 >= u x T(k). T only grows, so
+   a binary search finds the first k where it fails. */
+static int32_t rb_quarter(int64_t u, int64_t v)
+{
+    int32_t lo = 0, hi = 90;
+    int64_t vs = v * 65536;
+    while (lo < hi) {
+        int32_t mid = (lo + hi) / 2;
+        if (vs >= u * (int64_t)pgm_read_dword(&rb_tangents[mid])) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+
+int32_t rb_angle(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    int64_t e = rb_sub(x2, x1);
+    int64_t n = rb_sub(y1, y2);
+    int32_t a;
+    if (e >= 0 && n > 0) a = rb_quarter(n, e);
+    else if (e > 0 && n <= 0) a = 90 + rb_quarter(e, -n);
+    else if (e <= 0 && n < 0) a = 180 + rb_quarter(-n, -e);
+    else if (e < 0 && n >= 0) a = 270 + rb_quarter(-e, n);
+    else a = 0;
+    return a == 360 ? 0 : a;
+}
+
+/* The whole-number square root, rounded down. */
+static uint32_t rb_isqrt(uint64_t n)
+{
+    uint64_t r = 0, bit = (uint64_t)1 << 62;
+    while (bit > n) bit >>= 2;
+    while (bit) {
+        if (n >= r + bit) { n -= r + bit; r = (r >> 1) + bit; }
+        else r >>= 1;
+        bit >>= 2;
+    }
+    return (uint32_t)r;
+}
+
+int32_t rb_distance(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    int64_t dx = rb_sub(x2, x1);
+    int64_t dy = rb_sub(y2, y1);
+    uint64_t n = (uint64_t)(dx * dx) + (uint64_t)(dy * dy);
+    uint64_t r = rb_isqrt(n);
+    if (n - r * r > r) r++;
+    return rb_wrap64((int64_t)r);
+}
+
+int32_t rb_manhattan(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
+{
+    int32_t a = rb_abs(rb_sub(x2, x1));
+    int32_t b = rb_abs(rb_sub(y2, y1));
+    return rb_add(a, b);
+}

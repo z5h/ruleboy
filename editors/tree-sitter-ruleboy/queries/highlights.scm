@@ -48,9 +48,13 @@
 ; Calls in conditions: built-in functions, or queries of facts
 
 ((call name: (name) @function.builtin)
-  (#any-of? @function.builtin "abs" "min" "max" "random" "every"))
+  (#any-of? @function.builtin
+    "abs" "min" "max" "random" "every" "width" "height" "onscreen"
+    "touches" "dx" "dy" "angle" "distance" "manhattan"))
 ((call name: (name) @type)
-  (#not-any-of? @type "abs" "min" "max" "random" "every"))
+  (#not-any-of? @type
+    "abs" "min" "max" "random" "every" "width" "height" "onscreen"
+    "touches" "dx" "dy" "angle" "distance" "manhattan"))
 
 ; Bare names used as values: built-in values, or constants, enum values,
 ; sprites and sounds

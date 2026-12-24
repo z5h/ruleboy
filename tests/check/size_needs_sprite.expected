@@ -1,0 +1,6 @@
+tests/check/size_needs_sprite.rboy:6:13: `height(…)` takes one sprite name, like `height(player_pic)`.
+tests/check/size_needs_sprite.rboy:10:24: `width(…)` takes one sprite name, like `width(player_pic)`.
+tests/check/size_needs_sprite.rboy:11:30: This should be a sprite, but it is a number.
+tests/check/size_needs_sprite.rboy:12:20: This should be a sprite, but it is a number.
+tests/check/size_needs_sprite.rboy:13:11: `touches` takes 6 values, but this has 5.
+tests/check/size_needs_sprite.rboy:14:25: `dx` takes 2 values, but this has 1.

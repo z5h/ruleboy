@@ -126,6 +126,7 @@ sketch(Info, Plans, Source) -->
     l('static const uint8_t rb_bit[8] PROGMEM = { 1, 2, 4, 8, 16, 32, 64, 128 };'),
     l('#define RB_BIT(n) pgm_read_byte(&rb_bit[(n) & 7])'),
     l(''),
+    sprite_sizes(Info),
     foldl_dcg(type_store(Info), Types),
     commit_all(Types),
     dump_all(Types),
@@ -137,6 +138,27 @@ sketch(Info, Plans, Source) -->
 
 foldl_dcg(_, []) --> [].
 foldl_dcg(G, [X|Xs]) --> call(G, X), foldl_dcg(G, Xs).
+
+% ---- sprite sizes, for width, height, onscreen and touches (spec,
+% Built-ins: Functions about pictures). A sprite value is its number.
+
+sprite_sizes(info(_, _, [], _, _, _, _, _)) --> !.
+sprite_sizes(info(_, _, Sprites, _, _, _, _, _)) -->
+    size_fn(rb_sprite_w, Sprites),
+    size_fn(rb_sprite_h, Sprites),
+    l('').
+
+size_fn(Fn, Sprites) -->
+    f('RB_FN int32_t ~w(int32_t s) {', [Fn]),
+    l('switch (s) {'),
+    foldl_dcg(size_case(Fn), Sprites),
+    l('}'),
+    l('return 0;'),
+    l('}').
+
+size_case(Fn, sp(_, Id, _, W, H)) -->
+    { Fn == rb_sprite_w -> V = W ; V = H },
+    f('case ~d: return ~d;', [Id, V]).
 
 % ---- names for the dump
 
@@ -192,7 +214,9 @@ sprite_data(sp(N, _, Frames, W, H)) -->
                    Cmax is W - 1, between(0, Cmax, C),
                    page_byte(F, H, P, C, B) ),
               Bytes) },
-    f('static const uint8_t spr_~w[] PROGMEM = {', [N]),
+    %   unused: a sprite that is only measured (width, onscreen, ...) or
+    %   never used is fine, and a warning would fail the web build.
+    f('static const uint8_t spr_~w[] PROGMEM __attribute__((unused)) = {', [N]),
     f('~d, ~d,', [W, H]),
     byte_rows(Bytes),
     l('};').
@@ -228,7 +252,7 @@ sound_data(snd(N, _, Notes)) -->
     { findall(V, ( member(Hz-Ms, Notes), member(V, [Hz, Ms]) ), Vs),
       append(Vs, ['RB_TONES_END'], Ws),
       comma(Ws, L) },
-    f('static const uint16_t snd_~w[] PROGMEM = { ~w };', [N, L]).
+    f('static const uint16_t snd_~w[] PROGMEM __attribute__((unused)) = { ~w };', [N, L]).
 
 string_data(I-S) -->
     { c_string(S, Lit) },
@@ -969,6 +993,22 @@ fn_call(min, [A, B], T) --> f('int32_t ~w = ~w < ~w ? ~w : ~w;', [T, A, B, A, B]
 fn_call(max, [A, B], T) --> f('int32_t ~w = ~w > ~w ? ~w : ~w;', [T, A, B, A, B]).
 fn_call(random, [A, B], T) --> f('int32_t ~w = rb_random(~w, ~w);', [T, A, B]).
 fn_call(every, [A], T) --> f('int32_t ~w = rb_every(~w);', [T, A]).
+fn_call(width, [S], T) --> f('int32_t ~w = rb_sprite_w(~w);', [T, S]).
+fn_call(height, [S], T) --> f('int32_t ~w = rb_sprite_h(~w);', [T, S]).
+fn_call(onscreen, [S, X, Y], T) -->
+    f('int32_t ~w = rb_onscreen(rb_sprite_w(~w), rb_sprite_h(~w), ~w, ~w);',
+      [T, S, S, X, Y]).
+fn_call(touches, [S1, X1, Y1, S2, X2, Y2], T) -->
+    f('int32_t ~w = rb_touches(rb_sprite_w(~w), rb_sprite_h(~w), ~w, ~w, rb_sprite_w(~w), rb_sprite_h(~w), ~w, ~w);',
+      [T, S1, S1, X1, Y1, S2, S2, X2, Y2]).
+fn_call(dx, [L, A], T) --> f('int32_t ~w = rb_dx(~w, ~w);', [T, L, A]).
+fn_call(dy, [L, A], T) --> f('int32_t ~w = rb_dy(~w, ~w);', [T, L, A]).
+fn_call(angle, [X1, Y1, X2, Y2], T) -->
+    f('int32_t ~w = rb_angle(~w, ~w, ~w, ~w);', [T, X1, Y1, X2, Y2]).
+fn_call(distance, [X1, Y1, X2, Y2], T) -->
+    f('int32_t ~w = rb_distance(~w, ~w, ~w, ~w);', [T, X1, Y1, X2, Y2]).
+fn_call(manhattan, [X1, Y1, X2, Y2], T) -->
+    f('int32_t ~w = rb_manhattan(~w, ~w, ~w, ~w);', [T, X1, Y1, X2, Y2]).
 
 % ---------------------------------------------------------------------
 % Phases (spec, Operational semantics: Running a phase)

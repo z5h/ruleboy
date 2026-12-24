@@ -33,10 +33,10 @@
 <p>Here is how the basket in Star catch moves:</p>
 
 <pre><code class="language-ruleboy">move:
-  held(left),  -basket(X) =&gt; X &gt;= 2   | basket(X - 2).
-  held(right), -basket(X) =&gt; X &lt;= 114 | basket(X + 2).</code></pre>
+  held(left),  -basket(X) =&gt; onscreen(basket_pic, X - 2, 60) | basket(X - 2).
+  held(right), -basket(X) =&gt; onscreen(basket_pic, X + 2, 60) | basket(X + 2).</code></pre>
 
-<p><em>When left is held and there's a basket at X, and X is at least 2, remove that basket and add one at X − 2.</em> The <code>-</code> means "remove this fact".</p>
+<p><em>When left is held and there's a basket at X, and the basket would still be on the screen at X − 2, remove that basket and add one at X − 2.</em> The <code>-</code> means "remove this fact".</p>
 
 <p>The compiler checks, before you play, that the game fits in the Arduboy's 2.5&nbsp;KB of memory and can't take too long in a frame. It turns the game into C++ for the Arduboy, and into a web page that shows every fact and every rule that ran.</p>
 

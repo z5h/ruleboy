@@ -8,16 +8,16 @@ A small rule language for making games on the [Arduboy](https://www.arduboy.com/
 
 *This section is a quick summary for technical readers. If any term is unfamiliar, just skip to [the plain-language explanation](#what-is-it-in-plain-words) below.*
 
-- **Language.** Programs are CHR-style multi-headed rules over a store of typed facts: `H1, …, Hn => Guard | Body.` A `-` on a head removes the matched fact; other heads are kept (simplification, simpagation and propagation in one form). Matching is committed-choice. Guards combine comparisons, existential queries over the store (with joins, `not`, `or` and `count`), and named intermediate values. There are no logic variables, no unification beyond pattern matching, and no general recursion.
+- **Language.** Programs are CHR-style multi-headed rules over a store of typed facts: `H1, …, Hn => Guard | Body.` A `-` on a head removes the matched fact; other heads are kept (simplification, simpagation and propagation in one form). Matching is committed-choice. Guards combine comparisons, existential queries over the store (with joins, `not`, `or` and `count`), named intermediate values, and built-in functions, including sprite-aware bounds and overlap tests and integer-exact geometry (compass-degree steps and angles, distances). There are no logic variables, no unification beyond pattern matching, and no general recursion.
 - **Execution model.** Not a fixpoint. Each frame runs a fixed list of phases, and each phase is a single step over a snapshot of the store: removals are visible immediately, insertions only from the next phase. So every frame terminates, a rule can't retrigger itself, no propagation history is needed, and `not`/`count` have a deterministic meaning. Rule order within a phase decides conflicts. Input arrives as events that last one frame; phase-scoped flags give once-per-phase rules. The model is closer to Dedalus or Ceptre than to classic CHR.
 - **Types and storage.** Values are small integers (ranges, `u8`…`i16`), enums, `bool`, and sprite and sound names. Every fact type has a static capacity (`cap N` or a `key`), and the compiler chooses its storage: a bitset over the field domain, or a fixed pool of records. A memory budget and a worst-case matching cost per frame (from capacities and key-fixed fields) are checked at compile time, so a game that compiles fits the ATmega32U4: 2.5 KB of RAM and a fixed frame time.
 - **Implementation.** A compiler in SWI-Prolog emits plain C++: one nested loop per head, fixed arrays, no heap. It builds with the Arduino toolchain against Arduboy2. The same generated code also compiles to WebAssembly for a single-page browser runner with a trace panel. An independent reference interpreter, also in Prolog, executes the spec's semantics, and differential tests compare its dumps with the generated code's, on the headless and WebAssembly builds alike. There is also a tree-sitter grammar for editors, and a standalone compiler binary.
 
 ```ruleboy
-  game(playing), held(left),  -basket(X) => X >= 2   | basket(X - 2).
+  game(playing), held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
 ```
 
-*When the game is playing and left is held, replace the basket at X with one at X − 2, as long as X ≥ 2.*
+*When the game is playing and left is held, replace the basket at X with one at X − 2, as long as the basket's picture still fits on the screen there.*
 
 ## What is it, in plain words?
 

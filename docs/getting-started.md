@@ -88,14 +88,14 @@ and its rules:
 
 ```ruleboy
 move:
-  held(left),  -basket(X) => X >= 2   | basket(X - 2).
-  held(right), -basket(X) => X <= 114 | basket(X + 2).
+  held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
+  held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
 ```
 
-Read the first rule aloud: *when left is held, and there's a basket at X, and X is at least 2, then remove that basket and add one at X − 2.*
+Read the first rule aloud: *when left is held, and there's a basket at X, and the basket would still be on the screen at X − 2, then remove that basket and add one at X − 2.*
 
 - A rule can have several heads, separated by commas. All of them must match for the rule to run.
-- Between `=>` and `|` is the rule's **guard**: conditions that must be true too. If `X >= 2` is false, the rule does nothing, so the basket stops at the left edge.
+- Between `=>` and `|` is the rule's **guard**: conditions that must be true too. `onscreen(basket_pic, X - 2, 60)` is a built-in **function**: it is true when the whole picture, drawn at (X − 2, 60), fits on the screen. Ruleboy knows how big `basket_pic` is, so you don't have to. If it's false, the rule does nothing, so the basket stops at the edge.
 - "Moving" the basket is really replacing it: the old fact is removed and a new one is added. There is no way to change a fact in place.
 
 There is one more thing to know, and it matters a lot later: **a fact added in a phase can't be seen until the next phase.** The new basket shows up in `draw`, not in the rest of `move`. So if both arrows are held, the first rule removes the basket and adds a new one, and the second rule finds no basket left: the first rule wins.
@@ -175,11 +175,11 @@ phases move, fall, catch, draw.
 
 ```ruleboy
 catch:
-  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
     | score(N + 1), caught.
 ```
 
-This rule has three heads: the basket (which it keeps), a star (which it removes) and the score (which it replaces). The guard says the star has reached the top of the basket (y 57 or lower), and that the star, which is 3 pixels wide, overlaps the basket, which is 12 wide. A rule can be split over several lines; it ends at the full stop.
+This rule has three heads: the basket (which it keeps), a star (which it removes) and the score (which it replaces). The guard uses another built-in function, `touches`: it is true when the star's picture at (X, Y) and the basket's picture at (B, 60) cover at least one pixel in common. A rule can be split over several lines; it ends at the full stop.
 
 Then, in `draw`, show the score and play a sound:
 
@@ -244,8 +244,8 @@ The rules that move things should only run while the game is on, so they get a n
 
 ```ruleboy
 move:
-  game(playing), held(left),  -basket(X) => X >= 2   | basket(X - 2).
-  game(playing), held(right), -basket(X) => X <= 114 | basket(X + 2).
+  game(playing), held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
+  game(playing), held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
   game(over), pressed(a) => restart.
 ```
 
@@ -269,7 +269,7 @@ The `catch` phase gets a second rule, which ends the game at the third miss:
 
 ```ruleboy
 catch:
-  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
     | score(N + 1), caught.
   -game(playing), misses(3) => game(over).
 ```
@@ -310,6 +310,7 @@ You can give a rule a name, so it's easier to spot there and in `ruleboy`'s mess
 - Make the basket faster, or the stars fall faster as the score grows (look at how `every(2)` could depend on the score).
 - Add a best score that survives a new game. Which rule must not clear it?
 - Make some stars worth more: give `star` a third field.
+- Make stars fall at a slant: give `star` a direction, and move it with `dx` and `dy`, which tell you how far a step goes across and down at any angle. The [specification](spec.md#built-ins) lists these and the other built-in functions, like `distance` and `angle`.
 - Run `ruleboy report star.rboy`. It shows how much memory each fact type uses, and how much work each rule may do in a frame. The Arduboy is small, and Ruleboy checks that your game fits.
 
 ## Putting it on an Arduboy
@@ -328,13 +329,13 @@ Most Arduboy games are written in C++ with the Arduboy2 library. For comparison,
 
 ```ruleboy
 catch:
-  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
     | score(N + 1), caught.
 ```
 
 ```cpp
     for (Star &s : stars) {
-      if (s.live && s.y >= 57 && s.x + 2 >= basketX && s.x <= basketX + 11) {
+      if (s.live && arduboy.collide(Rect(s.x, s.y, 3, 3), Rect(basketX, basketY, 12, 4))) {
         s.live = false;
         score++;
         caught = true;
@@ -344,7 +345,7 @@ catch:
 
 The C++ version is about twice as long (102 lines to 44, not counting blank lines and comments), mostly because it has to say how: the array of stars, the `live` marker on each, the loops, the order in which everything happens each frame. In Ruleboy, the store, the loops and the order of a frame come from the facts and phases you declare.
 
-The C++ version is smaller on the Arduboy: 9830 bytes of flash to Ruleboy's 12930, and 1250 bytes of RAM to 1278. The difference is Ruleboy's runtime and the more general code it generates; both versions leave most of the Arduboy's 28672 bytes free.
+The C++ version is smaller on the Arduboy: 9816 bytes of flash to Ruleboy's 13022, and 1250 bytes of RAM to 1278. The difference is Ruleboy's runtime and the more general code it generates; both versions leave most of the Arduboy's 28672 bytes free.
 
 What Ruleboy gives in return: it checks before you play that the game fits in memory and can't take too long in a frame; the web runner shows every fact and every rule that ran; and every rule's effect is in one place, instead of spread through `loop()`.
 

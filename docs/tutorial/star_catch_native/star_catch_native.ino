@@ -88,9 +88,9 @@ void loop() {
       }
     }
 
-    // A star touching the top of the basket is caught.
+    // A star touching the basket is caught.
     for (Star &s : stars) {
-      if (s.live && s.y >= 57 && s.x + 2 >= basketX && s.x <= basketX + 11) {
+      if (s.live && arduboy.collide(Rect(s.x, s.y, 3, 3), Rect(basketX, basketY, 12, 4))) {
         s.live = false;
         score++;
         caught = true;

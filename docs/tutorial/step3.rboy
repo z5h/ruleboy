@@ -22,8 +22,8 @@ start: first.
   -first => basket(58).
 
 move:
-  held(left),  -basket(X) => X >= 2   | basket(X - 2).
-  held(right), -basket(X) => X <= 114 | basket(X + 2).
+  held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
+  held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
 
 fall: tick.
   # Once a second, a new star appears at the top, at most three at a time.

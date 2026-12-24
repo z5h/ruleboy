@@ -34,8 +34,8 @@ restart:
     basket(58), score(0), misses(0), game(playing).
 
 move:
-  game(playing), held(left),  -basket(X) => X >= 2   | basket(X - 2).
-  game(playing), held(right), -basket(X) => X <= 114 | basket(X + 2).
+  game(playing), held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
+  game(playing), held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
   game(over), pressed(a) => restart.
 
 fall: tick.
@@ -47,7 +47,7 @@ fall: tick.
   game(playing), -star(X, Y), -misses(M) => Y >= 60 | misses(M + 1), missed.
 
 catch:
-  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
     | score(N + 1), caught.
   -game(playing), misses(3) => game(over).
 

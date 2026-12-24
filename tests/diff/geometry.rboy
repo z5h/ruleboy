@@ -1,0 +1,48 @@
+# Functions about pictures, distances and angles (spec, Built-ins), with
+# random arguments: small ones for every quadrant, zero and edge, and huge
+# ones for the overflow cases. Sprites come both as names and from a
+# field, so their sizes are looked up while the game runs.
+
+fps 60.
+const min_int = -2147483647 - 1.
+const tall = height(blob).
+
+state thing(s: sprite, x: i16, y: i16) cap 2.
+state go key().
+
+sprite dot = art
+  "###"
+  "#.#".
+sprite blob = art
+  ".###."
+  "#####"
+  "#####"
+  ".###.".
+
+phases move, measure.
+
+start: first.
+  -first => thing(dot, 0, 0), thing(blob, 6, 6), go.
+
+move:
+  -thing(S, X, Y) => thing(S, X + random(-4, 4), Y + random(-4, 4)).
+
+measure:
+  thing(S, _, _) => number(0, 0, width(S) * 10 + height(S)).
+  thing(S, X, Y) => onscreen(S, X, Y) | pixel(1, 1).
+  thing(S, X, Y) => onscreen(S, X + 125, Y + 60) | pixel(2, 2).
+  thing(S, X, Y), thing(T, X2, Y2) => touches(S, X, Y, T, X2, Y2) | pixel(X, Y).
+  go => touches(dot, random(-5, 5), random(-5, 5), blob, 0, 0) | pixel(3, 3).
+  go => number(0, tall, width(dot) + height(blob)).
+  go => number(0, 1, dx(random(-200, 200), random(-1000, 1000))),
+        number(0, 2, dy(random(-200, 200), random(-1000, 1000))).
+  go => number(0, 3, dx(random(-32768, 32767) * 65536 + random(0, 65535), random(-720, 720))),
+        number(0, 4, dy(random(-32768, 32767) * 65536 + random(0, 65535), random(-720, 720))).
+  go => number(0, 5, dx(min_int, 270)), number(0, 6, dy(min_int, 0)), number(0, 7, dx(min_int, 90)).
+  go => number(0, 8, angle(random(-3, 3), random(-3, 3), random(-3, 3), random(-3, 3))).
+  go => number(0, 9, angle(0, 0, random(-30000, 30000), random(-30000, 30000))).
+  go => number(0, 10, angle(random(-32768, 32767) * 65536, 0, random(-32768, 32767) * 65536, random(-9, 9))).
+  go => number(0, 11, distance(random(-3, 3), random(-3, 3), random(-3, 3), random(-3, 3))).
+  go => number(0, 12, distance(0, 0, random(-32768, 32767) * 65536, random(-32768, 32767) * 65536)).
+  go => number(0, 13, manhattan(random(-100, 100), random(-100, 100), random(-100, 100), random(-100, 100))).
+  go => number(0, 14, manhattan(0, 0, random(-32768, 32767) * 65536, random(-32768, 32767) * 65536)).

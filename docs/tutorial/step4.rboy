@@ -26,8 +26,8 @@ start: first.
   -first => basket(58), score(0).
 
 move:
-  held(left),  -basket(X) => X >= 2   | basket(X - 2).
-  held(right), -basket(X) => X <= 114 | basket(X + 2).
+  held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
+  held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
 
 fall: tick.
   # Once a second, a new star appears at the top, at most three at a time.
@@ -38,7 +38,7 @@ fall: tick.
   -star(X, Y) => Y >= 60 | true.
 
 catch:
-  basket(B), -star(X, Y), -score(N) => Y >= 57, X + 2 >= B, X <= B + 11
+  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
     | score(N + 1), caught.
 
 draw:

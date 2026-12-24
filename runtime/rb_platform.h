@@ -31,6 +31,7 @@
 #define PROGMEM
 #define pgm_read_byte(p) (*(const uint8_t *)(p))
 #define pgm_read_word(p) (*(const uint16_t *)(p))
+#define pgm_read_dword(p) (*(const uint32_t *)(p))
 #endif
 
 #ifdef RB_TRACE
@@ -69,6 +70,17 @@ int32_t rb_abs(int32_t a);
 int32_t rb_sat(int32_t v, int32_t lo, int32_t hi);
 int32_t rb_random(int32_t lo, int32_t hi);
 int32_t rb_every(int32_t n);
+
+/* Functions about pictures (sizes from the sketch's rb_sprite_w/h) and
+   about distances and angles. */
+int32_t rb_onscreen(int32_t w, int32_t h, int32_t x, int32_t y);
+int32_t rb_touches(int32_t w1, int32_t h1, int32_t x1, int32_t y1,
+                   int32_t w2, int32_t h2, int32_t x2, int32_t y2);
+int32_t rb_dx(int32_t len, int32_t a);
+int32_t rb_dy(int32_t len, int32_t a);
+int32_t rb_angle(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+int32_t rb_distance(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+int32_t rb_manhattan(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 
 /* ---- Generated sketch ---- */
 

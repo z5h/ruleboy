@@ -121,7 +121,7 @@ How tightly operators bind, tightest first: unary `-`; then `* / %`; then `+ -`;
 
 Declarations may appear in any order. Apart from enum values and the frames of an animated sprite, every name must be different from every other: fact types (flags included), enums, constants, sprites, sounds, phases and rules all share one set of names.
 
-**Constants.** `const tile = 8.` gives a name to a value. The value is a *constant* whole-number expression: one the compiler can work out before the game runs, from numbers, other constants, `width` and `height`. It is copied in wherever the name is used.
+**Constants.** `const tile = 8.` gives a name to a value. The value is a *constant* whole-number expression: one the compiler can work out before the game runs, from numbers, other constants, `width` and `height`, and the size of a sprite, `width(p)` or `height(p)` (see [Built-ins](#built-ins)). It is copied in wherever the name is used.
 
 **Enums.** `enum mode = playing | won | lost.` declares a type with exactly these values. The built-in enum `button` is `left | right | up | down | a | b`.
 
@@ -338,6 +338,33 @@ Let S be the facts visible when the step starts. During the step, the **readable
 | `min(a, b)`, `max(a, b)` | the smaller or the larger value |
 | `random(lo, hi)` | a whole number from lo to hi, both included, from a 16-bit *xorshift* random number generator |
 | `every(n)` | `true` when `frame % n == 0`, that is, once every n frames |
+
+**Functions about pictures.** Here p and q are sprite names. A sprite's size is known before the game runs, so these save working out sizes by hand.
+
+| Call | Result |
+| --- | --- |
+| `width(p)`, `height(p)` | the size of sprite p, in pixels. These two may also be used in constants: `const right_edge = width - width(basket_pic).` |
+| `onscreen(p, x, y)` | `true` when all of sprite p, drawn with its top-left corner at (x, y), is on the screen: x ≥ 0, y ≥ 0, x + width(p) ≤ 128 and y + height(p) ≤ 64 |
+| `touches(p, x1, y1, q, x2, y2)` | `true` when sprite p drawn at (x1, y1) and sprite q drawn at (x2, y2) cover at least one pixel in common: x1 < x2 + width(q), x2 < x1 + width(p), y1 < y2 + height(q) and y2 < y1 + height(p). Each sprite counts as its whole rectangle, unlit pixels too, so the empty corners of a round picture can touch |
+
+The sums in `onscreen` and `touches` are worked out exactly, so they never overflow.
+
+**Functions about distances and angles.** An *angle* is a whole number of degrees, measured like a compass: 0 is up, 90 is right, 180 is down and 270 is left. Any whole number works as an angle: 360 is the same as 0, and −90 the same as 270.
+
+| Call | Result |
+| --- | --- |
+| `dx(len, a)`, `dy(len, a)` | how far a step of length len in direction a goes across (x) and down (y). `dx(10, 90)` is 10 and `dy(10, 90)` is 0; `dy(10, 0)` is −10, because y grows downward on the screen. To move something 3 pixels in direction A: `ship(X + dx(3, A), Y + dy(3, A))` |
+| `angle(x1, y1, x2, y2)` | the direction from (x1, y1) to (x2, y2), from 0 to 359, rounded to the nearest degree; 0 if the two points are the same. With `dx` and `dy`, it makes one thing move toward another |
+| `distance(x1, y1, x2, y2)` | the straight-line distance between the two points, rounded to the nearest whole number |
+| `manhattan(x1, y1, x2, y2)` | `abs(x2 - x1) + abs(y2 - y1)`: the distance when you can only go across and down, as on a grid |
+
+Exactly how these round, so that every platform gets the same numbers:
+
+- In `angle`, `distance` and `manhattan`, the difference across (x2 − x1) and then the difference down (y2 − y1, or y1 − y2 for `angle`) are worked out like any subtraction, so an overflow there is an error, as usual (see [Arithmetic](#arithmetic)).
+- `dx` and `dy` use a table of 91 sines: S(d) is sin(d°) × 16384, rounded to the nearest whole number, for d from 0 to 90. For any angle a, first take a % 360, made positive by adding 360 if needed; call that b. Then sin a is S(b) if b ≤ 90, S(180 − b) if b ≤ 180, −S(b − 180) if b ≤ 270, and −S(360 − b) otherwise; and cos a is sin(a + 90). `dx(len, a)` is len × sin a / 16384, and `dy(len, a)` is −len × cos a / 16384, each rounded to the nearest whole number, halves away from zero. The only results too big for 32 bits are `dx(-2147483648, 270)` and `dy(-2147483648, 0)` (and the same angles plus any multiple of 360), which would be 2147483648; they overflow as usual.
+- `angle` works with e = x2 − x1 (how far right) and n = y1 − y2 (how far up). It uses a table of 90 tangents: T(k) is tan((k + ½)°) × 65536, rounded to the nearest whole number, for k from 0 to 89. For two whole numbers u > 0 and v ≥ 0, let D(u, v) be the number of k for which v × 65536 ≥ u × T(k): the angle whose tangent is v / u, rounded to the nearest degree (halves up). Then the result is D(n, e) when e ≥ 0 and n > 0; 90 + D(e, −n) when e > 0 and n ≤ 0; 180 + D(−n, −e) when e ≤ 0 and n < 0; 270 + D(−e, n) when e < 0 and n ≥ 0; and 0 when e and n are both 0. A result of 360 becomes 0. The products are worked out exactly.
+- `distance` is the square root of dx² + dy², worked out exactly and then rounded to the nearest whole number (a square root of a whole number is never exactly halfway). A result above 2147483647 overflows as usual.
+- `manhattan` is exactly the expression `abs(x2 - x1) + abs(y2 - y1)`, overflow and all.
 
 On the Arduboy, the random number generator starts from electrical noise, so each game is different. In the web runner and the tests it starts from a number called the *seed*, so that a game can be played again exactly. The web runner picks a seed at random and shows it under the screen; add `?seed=N` to the page's address to play with seed N again. Calls happen in canonical order, so a given seed always produces the same game.
 
@@ -692,6 +719,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 ## Glossary
 
 - **Action:** something a rule body does besides adding facts, such as `draw` or `sound`.
+- **Angle:** a direction in whole degrees, like a compass: 0 up, 90 right, 180 down, 270 left.
 - **Body:** the part of a rule after `=>` (and after the guard, if there is one): what the rule does when it fires.
 - **Canonical order:** the fixed order in which tuples are tried and new facts committed; part of the language, so every platform agrees.
 - **Cap:** the most facts of a type that can be alive at once.
@@ -707,6 +735,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Fire:** a rule *fires* on a tuple when the heads match and the guard is true; its body is then carried out.
 - **Flag:** an event with no fields, added when its phase starts and cleared when it ends.
 - **Frame:** one picture of the game; every frame runs every phase once.
+- **Function:** a built-in name that works out a value from the values in its brackets, such as `abs(X)` or `onscreen(pic, X, Y)`. Unlike a query, it doesn't look at the facts.
 - **Group:** conditions separated by commas, which must all hold; locals bound in it are visible to its later conditions.
 - **Guard:** conditions between `=>` and `|` that must be true for a rule to fire.
 - **Head:** a fact pattern before `=>`, which must match a fact for the rule to fire; with `-`, the fact is removed. (`-all{…}` is a special head that always matches.)

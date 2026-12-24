@@ -537,8 +537,27 @@ eval(neg(E, _), Env, Prog, V, S0, S) :- !,
     int_neg(V0, V, Flag),
     flag_error(Flag, S1, S).
 eval(fn(F, Args, _), Env, Prog, V, S0, S) :-
-    eval_list(Args, Env, Prog, Vs, S0, S1),
+    eval_list(Args, Env, Prog, Vs0, S0, S1),
+    (   sprite_function(F)
+    ->  sizes(Vs0, Prog, Vs)
+    ;   Vs = Vs0
+    ),
     function(F, Vs, V, S1, S).
+
+%   Functions about pictures get each sprite as its width and height.
+sprite_function(width).
+sprite_function(height).
+sprite_function(onscreen).
+sprite_function(touches).
+
+sizes([], _, []).
+sizes([V|Vs], Prog, Out) :-
+    Prog = prog(Syms, _, _, _),
+    (   atom(V), sym(Syms, V, sprite(_, W, H, _))
+    ->  Out = [W, H|Rest]
+    ;   Out = [V|Rest]
+    ),
+    sizes(Vs, Prog, Rest).
 
 truth(Goal, V) :- ( call(Goal) -> V = true ; V = false ).
 
@@ -560,6 +579,22 @@ function(every, [N], V, S0, S) :-
     int_op('%', F, N, R, Flag),
     flag_error(Flag, S0, S),
     truth(R =:= 0, V).
+function(width, [W, _], W, S, S).
+function(height, [_, H], H, S, S).
+function(onscreen, [W, H, X, Y], V, S, S) :-
+    truth(onscreen(W, H, X, Y), V).
+function(touches, [W1, H1, X1, Y1, W2, H2, X2, Y2], V, S, S) :-
+    truth(touches(W1, H1, X1, Y1, W2, H2, X2, Y2), V).
+function(dx, [L, A], V, S0, S) :-
+    step_dx(L, A, V, Flags), foldl(flag_error, Flags, S0, S).
+function(dy, [L, A], V, S0, S) :-
+    step_dy(L, A, V, Flags), foldl(flag_error, Flags, S0, S).
+function(angle, [X1, Y1, X2, Y2], V, S0, S) :-
+    angle_to(X1, Y1, X2, Y2, V, Flags), foldl(flag_error, Flags, S0, S).
+function(distance, [X1, Y1, X2, Y2], V, S0, S) :-
+    distance(X1, Y1, X2, Y2, V, Flags), foldl(flag_error, Flags, S0, S).
+function(manhattan, [X1, Y1, X2, Y2], V, S0, S) :-
+    manhattan(X1, Y1, X2, Y2, V, Flags), foldl(flag_error, Flags, S0, S).
 function(random, [Lo, Hi], V, S0, S) :-
     next_random(S0, X, S1),
     int_op(-, Hi, Lo, D, F1),

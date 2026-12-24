@@ -29,8 +29,12 @@
       sprite(Frames, Width, Height, Pos)     Frames: list of lists of strings
       sound(Notes, Pos)
       value(Name)                            frame, width, height
-      function(Arity)
+      function(ArgTypes, Result)             ArgTypes: int | sprite;
+                                             Result: int | bool
       action(ArgTypes)
+
+    `width` and `height` are also functions of one sprite (spec,
+    Built-ins: Functions about pictures); check.pl handles that call.
 
     Field types after resolution: i8 | u8 | i16 | u16 | bool | sprite | sound
     | range(Lo, Hi) with integer bounds | enum(E) | error (already reported).
@@ -103,7 +107,7 @@ sym_kind(const(_, _), const).
 sym_kind(sprite(_, _, _, _), sprite).
 sym_kind(sound(_, _), sound).
 sym_kind(value(_), value).
-sym_kind(function(_), function).
+sym_kind(function(_, _), function).
 sym_kind(action(_), action).
 
 % ---------------------------------------------------------------------
@@ -116,11 +120,18 @@ builtin(button, enum([left, right, up, down, a, b], builtin)).
 builtin(frame, value(frame)).
 builtin(width, value(width)).
 builtin(height, value(height)).
-builtin(abs, function(1)).
-builtin(min, function(2)).
-builtin(max, function(2)).
-builtin(random, function(2)).
-builtin(every, function(1)).
+builtin(abs, function([int], int)).
+builtin(min, function([int, int], int)).
+builtin(max, function([int, int], int)).
+builtin(random, function([int, int], int)).
+builtin(every, function([int], bool)).
+builtin(onscreen, function([sprite, int, int], bool)).
+builtin(touches, function([sprite, int, int, sprite, int, int], bool)).
+builtin(dx, function([int, int], int)).
+builtin(dy, function([int, int], int)).
+builtin(angle, function([int, int, int, int], int)).
+builtin(distance, function([int, int, int, int], int)).
+builtin(manhattan, function([int, int, int, int], int)).
 builtin(draw, action([sprite, int, int])).
 builtin(fill, action([int, int, int, int])).
 builtin(erase, action([int, int, int, int])).
@@ -254,11 +265,36 @@ winner(Taken, N, K, P) :- get_assoc(N, Taken, n(N, K, P)).
 % Constants: constant integer expressions, in any order, without cycles.
 
 consts(Decls, Taken, Values) -->
-    { findall(N-c(E, P),
-              ( member(const(N, E, P), Decls), winner(Taken, N, const, P) ),
+    { sprite_sizes(Decls, Taken, Sizes),
+      findall(N-c(E, P),
+              ( member(const(N, E0, P), Decls), winner(Taken, N, const, P),
+                sized(Sizes, E0, E) ),
               Defs),
       empty_assoc(M0) },
     eval_consts(Defs, Defs, Taken, M0, Values).
+
+%   Name-W-H for each sprite, from the size of its first frame (frames of
+%   other sizes are reported with the sprites).
+sprite_sizes(Decls, Taken, Sizes) :-
+    findall(N-W-H,
+            ( member(sprite(N, [F1|_], P), Decls), winner(Taken, N, sprite, P),
+              F1 = [row(First, _)|_],
+              string_length(First, W),
+              length(F1, H) ),
+            Sizes).
+
+%   sized(+Sizes, +Expr0, -Expr): width(p) and height(p) of a sprite p
+%   replaced by the number (spec, Declarations: Constants).
+sized(Sizes, call(F, [name(S, _)], P), int(V, P)) :-
+    memberchk(F, [width, height]),
+    memberchk(S-W-H, Sizes), !,
+    (   F == width -> V = W ; V = H ).
+sized(Sizes, T0, T) :-
+    compound(T0), !,
+    T0 =.. [F|As0],
+    maplist(sized(Sizes), As0, As),
+    T =.. [F|As].
+sized(_, T, T).
 
 eval_consts([], _, _, M, M) --> [].
 eval_consts([N-_|Ds], Defs, Taken, M0, M) -->
@@ -302,6 +338,9 @@ cexpr(name(N, P), Defs, Taken, Vis, M0, M, V) --> !,
     ).
 cexpr(str(_, P), _, _, _, M, M, 0) --> !,
     err(string_not_allowed, [], P).
+cexpr(call(F, _, P), _, _, _, M, M, 0) -->
+    { memberchk(F, [width, height]) }, !,
+    err(size_needs_sprite, [F], P).
 cexpr(E, _, _, _, M, M, 0) -->
     { node_pos(E, P) },
     err(const_nonconst, [], P).

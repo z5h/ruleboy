@@ -192,7 +192,9 @@ message(const_cycle, [N]) -->
 message(const_not_number, [N]) -->
     [ "`~w` is not a number, so it can't be used to make a constant."-[N] ].
 message(const_nonconst, []) -->
-    [ "A constant can only use numbers, other constants, `width`, `height` and `+ - * / %`."-[] ].
+    [ "A constant can only use numbers, other constants, `width`, `height`, a sprite's `width(…)` or `height(…)`, and `+ - * / %`."-[] ].
+message(size_needs_sprite, [F]) -->
+    [ "`~w(…)` takes one sprite name, like `~w(player_pic)`."-[F, F] ].
 message(enum_value_twice, [V]) -->
     [ "`~w` appears twice in this enum."-[V] ].
 message(enum_too_big, [N, Count]) -->
