@@ -16,7 +16,10 @@
     -DRB_PLATFORM_HEADLESS -DRB_TRACE; the same folder is also built for
     the web (compiler/web.pl) and run under node by tools/wasm_dump.mjs,
     unless node, clang or wasm-ld is missing. All dumps must be equal byte
-    for byte. At the first difference the tool prints the step and the
+    for byte. For each random case, the first script also runs in wasm
+    with the dump switched off until frame 300, as the page does in full
+    view; its dump from there on must still match (dark_check/4). At the
+    first difference the tool prints the step and the
     lines around it, and exits with status 1. Every bug it finds should
     become a corner test.
 */
@@ -67,7 +70,8 @@ run_case(Case, R0-F0, R-F) :-
             length(Runs, N),
             R is R0 + N,
             Builds = [build('headless C', c(Bin)) | Wasm],
-            (   forall(member(Run, Runs), same_dumps(File, Builds, Run))
+            (   forall(member(Run, Runs), same_dumps(File, Builds, Run)),
+                dark_check(Case, File, Wasm, Runs)
             ->  format("ok   ~w (~d runs)~n", [File, N]), F = F0
             ;   F is F0 + 1
             )
@@ -204,6 +208,47 @@ same_dump(File, Want, run(Script, Options), build(Label, How)) :-
         show_difference(Want, Got, Label),
         fail
     ).
+
+%   dark_check(+Case, +File, +WasmBuilds, +Runs): the web page switches
+%   the dump off in full view (rb_web_trace). For a random case, the
+%   first script is run again in wasm with the dump off until frame
+%   dark_frame; from there on its dump must equal the interpreter's, apart
+%   from the step numbers. So switching the dump off changes nothing else.
+
+dark_frame(300).
+
+dark_check(random(_), File, [build(_, wasm(Wasm))], [run(Script, Options)|_]) :- !,
+    dark_frame(D),
+    interp_dump(File, Script, Options, Full),
+    dump_from_frame(Full, D, Want),
+    build_dump(wasm(Wasm), Script, [dark(D)|Options], Got0),
+    dump_from_frame(Got0, 0, Got),
+    (   Want == Got
+    ->  true
+    ;   format("FAIL ~w (web, dump off until frame ~d) with ~w~n", [File, D, Script]),
+        atomic_list_concat(Want, '\n', W), atomic_list_concat(Got, '\n', G),
+        show_difference(W, G, 'web (wasm)'),
+        fail
+    ).
+dark_check(_, _, _, _).
+
+%   dump_from_frame(+Dump, +Frame, -Lines): the lines of the blocks from
+%   Frame on, with each step line's number dropped.
+dump_from_frame(Dump, Frame, Lines) :-
+    split_string(Dump, "\n", "", Ls),
+    from_frame(Ls, Frame, false, Lines).
+
+from_frame([], _, _, []).
+from_frame([L|Ls], Frame, Keep0, Out) :-
+    (   split_string(L, " ", "", ["step", _, "frame", F|Rest])
+    ->  number_string(N, F),
+        ( N >= Frame -> Keep = true ; Keep = false ),
+        atomic_list_concat(["frame", F|Rest], ' ', Head),
+        Line = Head
+    ;   Keep = Keep0, Line = L
+    ),
+    (   Keep == true -> Out = [Line|Out1] ; Out = Out1 ),
+    from_frame(Ls, Frame, Keep, Out1).
 
 build_dump(c(Bin), Script, Options, Dump) :-
     c_dump(Bin, Script, Options, Dump).

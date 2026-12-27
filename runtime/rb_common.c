@@ -9,6 +9,9 @@
 uint8_t rb_error_flag;
 uint32_t rb_frames;
 uint8_t rb_pressed_mask, rb_released_mask, rb_held_mask;
+#ifdef RB_TRACE
+uint8_t rb_trace_on = 1;
+#endif
 
 static uint16_t rb_rng = 1;
 static uint8_t rb_prev_buttons;

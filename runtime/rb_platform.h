@@ -35,7 +35,9 @@
 #endif
 
 #ifdef RB_TRACE
-#define RB_T(x) x
+/* rb_trace_on (rb_common.c, 1 at start) lets the web page stop the dump
+   while only the game is shown; the headless build never changes it. */
+#define RB_T(x) do { if (rb_trace_on) { x; } } while (0)
 #else
 #define RB_T(x)
 #endif
@@ -55,6 +57,9 @@ extern "C" {
 extern uint8_t rb_error_flag;     /* set by every runtime error */
 extern uint32_t rb_frames;        /* frames run so far, not wrapped */
 extern uint8_t rb_pressed_mask, rb_released_mask, rb_held_mask;
+#ifdef RB_TRACE
+extern uint8_t rb_trace_on;       /* 0: RB_T(...) does nothing */
+#endif
 
 void rb_seed(uint16_t seed);      /* 0 becomes 1 */
 void rb_buttons(uint8_t now);     /* bit b = button b held; sets the masks */

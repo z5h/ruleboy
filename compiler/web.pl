@@ -122,6 +122,7 @@ compile_wasm(Dir, Name, Clang, Ld, Result) :-
                          '--export=rb_web_start', '--export=rb_run_frame',
                          '--export=rb_web_screen', '--export=rb_web_fps',
                          '--export=rb_web_error_flag', '--export=rb_web_frames',
+                         '--export=rb_web_trace',
                          '-o', WasmBase,
                          'web_game.o', 'web_common.o', 'web_platform.o' ]) ],
     run_steps(Steps, Dir, Output),

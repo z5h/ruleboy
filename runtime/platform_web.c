@@ -70,6 +70,10 @@ uint32_t rb_web_fps(void) { return rb_fps; }
 uint32_t rb_web_error_flag(void) { return rb_error_flag; }
 uint32_t rb_web_frames(void) { return rb_frames; }
 
+/* 0 stops the dump (and so the page's panels and error log); errors
+   still set the error flag. */
+void rb_web_trace(uint32_t on) { rb_trace_on = on ? 1 : 0; }
+
 /* ---- Platform: the screen ---- */
 
 void rb_plat_init(uint8_t fps) { (void)fps; }

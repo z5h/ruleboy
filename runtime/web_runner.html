@@ -145,6 +145,12 @@ let frameBlocks = [], lastFrame = [];
 let prevFacts = [], frameStartFacts = [];
 let errorLog = [], traceLog = [];
 let nextDue = 0, dirty = true;
+/* In full view the panels are hidden, so the game stops writing its dump
+   (rb_web_trace): on big games that work causes pauses. Leaving full view
+   turns it back on; resync then takes the first phase's facts as the
+   frame's starting point, since the facts before it weren't recorded. */
+let full = false, resync = false;
+let needDraw = false;
 
 /* ---- Sound: ArduboyTones arrays as a square wave ---- */
 
@@ -198,6 +204,7 @@ function start() {
     fps = inst.rb_web_fps();
     seed = params.has("seed") ? Number(params.get("seed")) : 1 + Math.floor(Math.random() * 65535);
     frameBlocks = []; errorLog = []; traceLog = []; prevFacts = [];
+    inst.rb_web_trace(full ? 0 : 1);
     inst.rb_web_start(seed);
     finishFrame();
     nextDue = performance.now();
@@ -209,9 +216,12 @@ function finishFrame() {
   frameStartFacts = prevFacts;
   lastFrame = frameBlocks;
   frameBlocks = [];
-  if (lastFrame.length) prevFacts = lastFrame[lastFrame.length - 1].facts;
+  if (lastFrame.length) {
+    if (resync) { frameStartFacts = lastFrame[0].facts; resync = false; }
+    prevFacts = lastFrame[lastFrame.length - 1].facts;
+  }
   if (tracing) traceFrame();
-  draw();
+  needDraw = true;            /* tick draws once, however many frames ran */
   dirty = true;
 }
 
@@ -388,18 +398,22 @@ function traceFrame() {
 function showPanel() {
   const frames = inst.rb_web_frames();
   const err = inst.rb_web_error_flag();
-  el("status").innerHTML = "frame " + frames + " · " + fps + " fps · seed " + seed +
+  const k = framesPerStep(1000 / fps);
+  const display = refreshes < 30 ? "" : " · display " + Math.round(1000 / refreshMs) + " Hz" +
+    (k ? (k > 1 ? ", a frame every " + k + " refreshes" : ", a frame every refresh") : ", by the clock");
+  el("status").innerHTML = "frame " + frames + " · " + fps + " fps" + display + " · seed " + seed +
     (paused ? " · paused" : "") +
     (err ? ' · <span class="err">error flag set</span>' : "");
+  setLabel("pause", paused ? "Run (P)" : "Pause (P)");
+  setLabel("trace", tracing ? "Trace off (T)" : "Trace (T)");
+  setLabel("mute", muted ? "Sound on (M)" : "Mute (M)");
+  dirty = false;
+  if (full) return;
   showFrame();
   showStore();
   markSource();
   el("errors").textContent = errorLog.join("\n");
   el("tracelog").textContent = tracing ? traceLog.join("\n") : "(off: press T)";
-  setLabel("pause", paused ? "Run (P)" : "Pause (P)");
-  setLabel("trace", tracing ? "Trace off (T)" : "Trace (T)");
-  setLabel("mute", muted ? "Sound on (M)" : "Mute (M)");
-  dirty = false;
 }
 
 /* Changes a button's text only when it differs. Replacing the text while
@@ -425,14 +439,44 @@ el("frame").addEventListener("click", e => {
   }
 });
 
-let lastPanel = 0;
+/* Frame pacing. Running frames by the clock alone stutters: when the
+   game's frame times fall near the display's refreshes, one refresh runs
+   no frame and the next runs two. So when the display's refresh rate is
+   (within 4%) a whole multiple k of the game's fps, the page runs one
+   frame on every k-th refresh: motion is even, and the game runs at most
+   4% fast or slow. Otherwise it runs the frames that are due by the
+   clock, at most 4 per refresh. refreshMs is the display's refresh
+   period, averaged; a refresh that took much longer (a dropped one) is
+   left out, but 20 in a row mean the display changed (the window moved
+   to another monitor, say), and the measuring starts again. */
+let lastPanel = 0, lastRefresh = 0, refreshMs = 0, refreshes = 0, sinceFrame = 0, slow = 0;
+function framesPerStep(period) {
+  if (refreshes < 30) return 0;
+  const k = Math.round(period / refreshMs);
+  return k >= 1 && Math.abs(period / refreshMs - k) < 0.04 * k ? k : 0;
+}
 function tick(now) {
+  const d = now - lastRefresh;
+  if (lastRefresh && d > 0 && d < 250) {
+    if (!refreshMs || d < refreshMs * 1.5) {
+      refreshMs = refreshMs ? refreshMs * 0.95 + d * 0.05 : d;
+      refreshes++; slow = 0;
+    } else if (++slow >= 20) { refreshMs = 0; refreshes = 0; slow = 0; }
+  }
+  lastRefresh = now;
   if (inst && !paused) {
     const period = 1000 / fps;
-    if (now - nextDue > 250) nextDue = now;
-    let n = 0;
-    while (now >= nextDue && n < 4) { runFrame(); nextDue += period; n++; }
+    const k = framesPerStep(period);
+    if (k) {
+      if (++sinceFrame >= k) { sinceFrame = 0; runFrame(); }
+      nextDue = now + period;
+    } else {
+      if (now - nextDue > 250) nextDue = now;
+      let n = 0;
+      while (now >= nextDue && n < 4) { runFrame(); nextDue += period; n++; }
+    }
   }
+  if (needDraw) { draw(); needDraw = false; }
   if (inst && dirty && (paused || now - lastPanel > 250)) { showPanel(); lastPanel = now; }
   requestAnimationFrame(tick);
 }
@@ -458,13 +502,16 @@ function toggleMute() { muted = !muted; if (muted && osc) { osc.stop(); osc = nu
 
 /* Full view: only the game. The choice is remembered for the next page;
    ?view=full or ?view=panels in the address chooses too. */
-function setFull(full) {
-  document.body.classList.toggle("full", full);
-  setLabel("view", full ? "Show code/trace (F)" : "Full view (F)");
+function setFull(on) {
+  if (full && !on) resync = true;
+  full = on;
+  document.body.classList.toggle("full", on);
+  setLabel("view", on ? "Show code/trace (F)" : "Full view (F)");
+  if (inst) inst.rb_web_trace(on ? 0 : 1);
+  dirty = true;
 }
 function toggleFull() {
-  const full = !document.body.classList.contains("full");
-  setFull(full);
+  setFull(!full);
   try { localStorage.setItem("ruleboy.full", full ? "1" : "0"); } catch (_) {}
 }
 if (params.has("view")) setFull(params.get("view") === "full");
