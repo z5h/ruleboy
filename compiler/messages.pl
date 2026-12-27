@@ -170,6 +170,8 @@ message(chained_comparison, []) -->
     [ "Comparisons can't be chained; write `A < B, B < C` instead."-[] ].
 message(head_arith, [Op]) -->
     [ "A head can't do arithmetic like `~w`; use a new variable here and compare it in the guard, like `Z == X + 1`."-[Op] ].
+message(key_empty, []) -->
+    [ "A key names at least one field; to allow just one of these facts, write `cap 1` instead."-[] ].
 message(bound_arith, [Op]) -->
     [ "A range can't do arithmetic like `~w`; make a constant with `const` and use its name here."-[Op] ].
 message(head_call,[Name]) -->
@@ -202,15 +204,19 @@ message(enum_too_big, [N, Count]) -->
 message(field_twice, [F]) -->
     [ "There is already a field called `~w` in this fact."-[F] ].
 message(not_a_type, [N]) -->
-    [ "`~w` is not a type; use a number type like `u8`, a range like `0..15`, `bool`, `sprite`, `sound` or an enum."-[N] ].
+    [ "`~w` is not a type; use a range like `0..15`, `bool`, `sprite`, `sound` or an enum."-[N] ].
 message(unknown_type, [N]) -->
-    [ "There is no type called `~w`; declare it with `enum ~w = ...`, or use a type like `u8` or `0..15`."-[N, N] ].
+    [ "There is no type called `~w`; declare it with `enum ~w = ...`, or use a range like `0..15`."-[N, N] ].
+message(c_type, [N, Lo, Hi]) -->
+    [ "Ruleboy has no type `~w`; write the range of numbers you need, such as `~d..~d`."-[N, Lo, Hi] ].
+message(range_too_wide, [Lo, Hi]) -->
+    [ "The range ~d..~d is too big to store; a range must fit in -32768..32767 or in 0..65535."-[Lo, Hi] ].
 message(range_empty, [Lo, Hi]) -->
     [ "This range is empty because ~d is bigger than ~d."-[Lo, Hi] ].
 message(bound_not_const, [N]) -->
     [ "`~w` is not a constant, so it can't be the end of a range."-[N] ].
 message(bound_range, [N]) -->
-    [ "A range must stay between -32768 and 32767, but this end is ~d."-[N] ].
+    [ "A range must stay between -32768 and 65535, but this end is ~d."-[N] ].
 message(option_twice, [Opt]) -->
     [ "`~w` is given twice here; keep one."-[Opt] ].
 message(cap_not_const, [N]) -->
@@ -398,7 +404,7 @@ describe_expected(name, "a name").
 describe_expected(int, "a whole number").
 describe_expected(string, "a string in double quotes").
 describe_expected(char, "a character in single quotes, like `'#'`").
-describe_expected(type, "a type, such as `u8`, `bool` or `0..15`").
+describe_expected(type, "a type, such as `0..15`, `bool` or an enum").
 describe_expected(bound, "a whole number or a constant").
 describe_expected(head,"a fact, such as `player(X, Y)`").
 describe_expected(head_arg, "a variable, a number or a name").

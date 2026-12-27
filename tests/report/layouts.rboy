@@ -3,7 +3,7 @@
 #   tb: 2+2+1+1 = 6 bytes x cap 2 = 12, + 1 = 13
 #   tc: set, domain 32x32 = 1024 -> 2 x 128 = 256
 #   td: domain 2048 is too big for a set -> pool, cap 4 x 2 + 1 = 9
-#   te: no fields, key() -> set, domain 1 -> 2
+#   te: no fields, cap 1, no key -> pool, 0 + 1 = 1
 #   tf: set, domain 4x2 = 8 -> 2
 #   tg: 1 x cap 5 + 2 flag bytes = 7
 #   th: no fields, cap 4 -> 0 + 1 = 1
@@ -11,13 +11,13 @@
 #   tj: same with cap 16 -> set, domain 16 -> 4
 #   go: a flag, set, domain 1 -> 2
 enum dir = n | e | s | w.
-state ta(x: i8, y: u8, z: i16, w: u16) cap 3.
+state ta(x: -128..127, y: 0..255, z: -32768..32767, w: 0..65535) cap 3.
 state tb(x: -200..200, y: 0..300, d: dir, f: bool) cap 2.
 state tc(x: 0..31, y: 0..31) key(x, y).
 state td(x: 0..63, y: 0..31) key(x, y) cap 4.
-state te key().
+state te cap 1.
 state tf(d: dir, on: bool) key(d, on).
-state tg(x: u8) cap 5.
+state tg(x: 0..255) cap 5.
 state th cap 4.
 state ti(x: 0..3, y: 0..3) key(x, y) cap 4.
 state tj(x: 0..3, y: 0..3) key(x, y) cap 16.

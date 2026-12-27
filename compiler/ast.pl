@@ -10,9 +10,8 @@
       enum(Name, Values, Pos)                     Values: list of atoms
       fact_type(state, Name, Fields, Opts, Pos)
                                                   Opts: cap(N) | cap(name(C, P))
-                                                    | key(Names)
-        field(Name, Type, Pos)                    Type: i8 | u8 | i16 | u16 | bool
-                                                    | sprite | sound
+                                                    | key(Names), Names not empty
+        field(Name, Type, Pos)                    Type: bool | sprite | sound
                                                     | range(Lo, Hi) | enum(E)
                                                   Lo, Hi: int(N, P) | name(C, P)
                                                     | neg(name(C, P), P);

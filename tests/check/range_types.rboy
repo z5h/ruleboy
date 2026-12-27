@@ -1,0 +1,11 @@
+# Ranges are the only number types (spec, Types): a range must fit in
+# -32768..32767 or in 0..65535; C's type names get a hint.
+phases p.
+const top = 65535.
+state ok(a: 0..top, b: -32768..32767, c: -128..127) cap 1.
+state wide(x: -1..40000) cap 1.
+state old(a: u8, b: i16) cap 1.
+start: go.
+  -go => ok(0, 0, 0).
+p:
+  ok(A, B, C) => number(0, 0, A + B + C).

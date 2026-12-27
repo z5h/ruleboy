@@ -1,0 +1,3 @@
+tests/check/range_types.rboy:6:15: The range -1..40000 is too big to store; a range must fit in -32768..32767 or in 0..65535.
+tests/check/range_types.rboy:7:11: Ruleboy has no type `u8`; write the range of numbers you need, such as `0..255`.
+tests/check/range_types.rboy:7:18: Ruleboy has no type `i16`; write the range of numbers you need, such as `-32768..32767`.

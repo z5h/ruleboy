@@ -1,8 +1,8 @@
 # The spec's cost examples: input:1 (the Rule code example) costs 9 and
 # move_left (the Rules section) costs 8. See docs/spec.md, Matching cost.
 enum mode = playing | won.
-state game(m: mode) key().
-state player(x: 0..15, y: 0..6) key().
+state game(m: mode) cap 1.
+state player(x: 0..15, y: 0..6) cap 1.
 state wall(x: 0..15, y: 0..6) key(x, y).
 phases input, draw.
 start: go.

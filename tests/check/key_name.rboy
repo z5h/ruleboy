@@ -2,8 +2,8 @@
 # (spec, Lexical structure). No messages expected.
 phases p.
 state key(x: 0..15, y: 0..6) cap 1 key(x, y).
-state door(key: bool) key().
-state player(x: 0..15, y: 0..6) key().
+state door(key: bool) cap 1.
+state player(x: 0..15, y: 0..6) cap 1.
 start: go.
   -go => key(3, 2), player(3, 2), door(false).
 p:

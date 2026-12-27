@@ -16,15 +16,15 @@ state wall(x: 0..31, y: 0..16) key(x, y).
 state door(x: 0..31, y: 0..16) cap 1.
 state key(x: 0..31, y: 0..16) cap 1.
 state stairs(x: 0..31, y: 0..16) cap 1.
-state player(x: 0..31, y: 0..16) key().
-state wait(n: 0..step) key().     # counts down to a held arrow's next step
-state carrying key().
-state seconds(n: u16) key().
-state best(n: u16) key().
-state game(m: mode) key().
-state picked key().
-state opened key().
-state escaped key().
+state player(x: 0..31, y: 0..16) cap 1.
+state wait(n: 0..step) cap 1.     # counts down to a held arrow's next step
+state carrying cap 1.
+state seconds(n: 0..9999) cap 1.
+state best(n: 0..9999) cap 1.
+state game(m: mode) cap 1.
+state picked cap 1.
+state opened cap 1.
+state escaped cap 1.
 
 sprite hero_pic = art
   "..####.."
@@ -58,9 +58,9 @@ sound win_snd = [523:100, 659:100, 784:100, 1046:300].
 
 phases keys, walk, find, draw.
 
-# No best time yet: 65535 stands for "none" and is not shown.
+# No best time yet: 9999 stands for "none" and is not shown.
 start: first.
-  -first => best(65535).
+  -first => best(9999).
 
 restart:
   -all{wall, door, key, stairs, player, wait, carrying, seconds, game} =>
@@ -127,7 +127,7 @@ draw:
   player(_, _) => draw(hero_pic, cx, cy).
   # The bottom line: time, best time, and the key once you have it.
   seconds(S)   => erase(0, 56, 128, 8), text(0, 57, "Time"), number(30, 57, S).
-  best(B)      => B < 65535 | text(60, 57, "Best"), number(90, 57, B).
+  best(B)      => B < 9999 | text(60, 57, "Best"), number(90, 57, B).
   carrying     => draw(key_pic, 118, 57).
   game(won)    => erase(24, 16, 80, 24), text(28, 18, "You got out!"), text(28, 28, "A: again").
   -picked      => sound(pick_snd).

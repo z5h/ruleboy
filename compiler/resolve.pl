@@ -37,7 +37,7 @@
     `width` and `height` are also functions of one sprite (spec,
     Built-ins: Functions about pictures); check.pl handles that call.
 
-    Field types after resolution: i8 | u8 | i16 | u16 | bool | sprite | sound
+    Field types after resolution: bool | sprite | sound
     | range(Lo, Hi) with integer bounds | enum(E) | error (already reported).
 */
 
@@ -97,10 +97,6 @@ field_category(sprite, sprite) :- !.
 field_category(sound, sound) :- !.
 field_category(_, err).
 
-int_type_range(i8, -128, 127).
-int_type_range(u8, 0, 255).
-int_type_range(i16, -32768, 32767).
-int_type_range(u16, 0, 65535).
 int_type_range(range(Lo, Hi), Lo, Hi).
 
 sym_kind(fact(_, _, _, _, _, _), fact).
@@ -432,6 +428,8 @@ field_type(enum(E), P, _, Enums, Taken, T) --> !,
     ;   { T = error },
         (   { get_assoc(E, Taken, _) ; builtin_name(E) }
         ->  err(not_a_type, [E], P)
+        ;   { c_type(E, Lo, Hi) }
+        ->  err(c_type, [E, Lo, Hi], P)
         ;   err(unknown_type, [E], P)
         )
     ).
@@ -443,11 +441,21 @@ field_type(range(Lo0, Hi0), _, Consts, _, Taken, T) --> !,
     ->  (   { Lo > Hi }
         ->  err(range_empty, [Lo, Hi], PLo),
             { T = error }
+        ;   { Lo < 0, Hi > 32767 }
+        ->  err(range_too_wide, [Lo, Hi], PLo),
+            { T = error }
         ;   { T = range(Lo, Hi) }
         )
     ;   { T = error }
     ).
 field_type(T, _, _, _, _, T) --> [].
+
+%   C's number types, which Ruleboy writes as ranges; named only to say
+%   which range to write instead.
+c_type(i8, -128, 127).
+c_type(u8, 0, 255).
+c_type(i16, -32768, 32767).
+c_type(u16, 0, 65535).
 
 bound_pos(B, P) :- node_pos(B, P).
 
@@ -470,7 +478,7 @@ const_value(C, Consts, V) :- get_assoc(C, Consts, V), !.
 const_value(C, _, V) :- screen_const(C, V).
 
 bound_value(N, P, V) -->
-    (   { N >= -32768, N =< 32767 }
+    (   { N >= -32768, N =< 65535 }
     ->  { V = N }
     ;   err(bound_range, [N], P),
         { V = error }
@@ -534,10 +542,9 @@ key_fields([F|Fs], RFs, P) -->
     (   { memberchk(F-_, RFs) } -> [] ; err(key_field, [F], P) ),
     key_fields(Fs, RFs, P).
 
-%   cap: given; else key() implies 1, set storage implies the domain size
-%   (spec, Declarations: Fact types).
+%   cap: given; else set storage implies the domain size (spec,
+%   Declarations: Fact types).
 fact_cap(_, _, Cap0, _, _, _, _, Cap) --> { integer(Cap0) }, !, { Cap = Cap0 }.
-fact_cap(state, _, _, [], _, _, _, 1) --> !.
 fact_cap(state, _, _, _, set(Domain), _, _, Domain) --> !.
 fact_cap(state, N, _, _, _, _, P, 1) -->
     err(needs_cap, [N], P).

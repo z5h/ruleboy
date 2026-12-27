@@ -669,7 +669,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "name",
@@ -1312,14 +1312,6 @@
     "named": false
   },
   {
-    "type": "i16",
-    "named": false
-  },
-  {
-    "type": "i8",
-    "named": false
-  },
-  {
     "type": "int",
     "named": true
   },
@@ -1374,14 +1366,6 @@
   {
     "type": "type_name",
     "named": true
-  },
-  {
-    "type": "u16",
-    "named": false
-  },
-  {
-    "type": "u8",
-    "named": false
   },
   {
     "type": "var",

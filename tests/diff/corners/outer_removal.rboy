@@ -2,9 +2,9 @@
 # candidate; different heads match different facts (spec, Step;
 # Compilation: Rule code).
 phases p.
-state u(n: u8) cap 3.
-state w(n: u8) cap 3.
-state pair(x: u8, y: u8) cap 9.
+state u(n: 0..255) cap 3.
+state w(n: 0..255) cap 3.
+state pair(x: 0..255, y: 0..255) cap 9.
 start: go.
   -go => u(1), u(2), w(1), w(2).
 p:

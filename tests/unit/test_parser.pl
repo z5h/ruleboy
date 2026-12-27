@@ -114,8 +114,8 @@ test(sprite_one_frame_per_declaration) :-
                    [sprite(s, [[row("#")]]), sprite(s, [[row(".")]])]).
 
 test(positions) :-
-    parse("state p(x: u8) cap 2.\nq:\n  -p(X) => X > 1 | p(X).", Ds),
-    Ds = [ fact_type(state, p, [field(x, u8, FP)], [cap(2)], DP),
+    parse("state p(x: bool) cap 2.\nq:\n  -p(X) => X > 1 | p(X).", Ds),
+    Ds = [ fact_type(state, p, [field(x, bool, FP)], [cap(2)], DP),
            phase_block(q, [], [rule(none, q, [head(true, p, [var('X', VP)], HP)],
                                 [bin(>, _, _, GP)], [call(p, _, BP)], RP)], PP) ],
     FP == pos(1, 9), DP == pos(1, 1), PP == pos(2, 1),
@@ -139,6 +139,12 @@ test(err_missing_dot) :-
 test(err_unknown_item) :-
     syntax_error("stat p.", expected, pos(1, 1)).
 test(err_misspelled_keyword_is_not_a_rule) :-
-    syntax_error("stat p(x: u8).", expected, pos(1, 1)).
+    syntax_error("stat p(x: 0..255).", expected, pos(1, 1)).
+test(err_empty_key) :-
+    syntax_error("state p(x: bool) key().", key_empty, pos(1, 22)).
+test(range_types) :-
+    parse_stripped("state p(a: -5..max_x, b: 0..65535) cap 1.",
+                   [fact_type(state, p, [field(a, range(int(-5), name(max_x)))|_],
+                              [cap(1)])]).
 
 :- end_tests(parser).

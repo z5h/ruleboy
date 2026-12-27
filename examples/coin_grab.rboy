@@ -5,15 +5,15 @@ const tile = 8.
 
 enum mode = playing | won | lost.
 
-state player(x: 0..15, y: 0..6) key().
+state player(x: 0..15, y: 0..6) cap 1.
 state ghost(x: 0..15, y: 0..6) cap 2.
 state wall(x: 0..15, y: 0..6) key(x, y).
 state coin(x: 0..15, y: 0..6) key(x, y).
-state score(n: u8) key().
-state best(n: u8) key().
-state game(m: mode) key().
-state got_coin key().
-state caught key().
+state score(n: 0..255) cap 1.
+state best(n: 0..255) cap 1.
+state game(m: mode) cap 1.
+state got_coin cap 1.
+state caught cap 1.
 
 sprite hero_pic = art
   "..####.."

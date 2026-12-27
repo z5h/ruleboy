@@ -5,13 +5,13 @@ fps 30.
 
 enum mode = playing | over.
 
-state basket(x: 0..116) key().
+state basket(x: 0..116) cap 1.
 state star(x: 0..124, y: 0..63) cap 3.
-state score(n: u16) key().
-state caught key().
-state misses(n: 0..3) key().
-state game(m: mode) key().
-state missed key().
+state score(n: 0..9999) cap 1.
+state caught cap 1.
+state misses(n: 0..3) cap 1.
+state game(m: mode) cap 1.
+state missed cap 1.
 
 sprite basket_pic = art
   "#..........#"

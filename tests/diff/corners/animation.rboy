@@ -9,7 +9,7 @@ sprite spin = art "#".
 sprite spin = art ".".
 sprite spin = art " ".
 sprite dot = art "#".
-state on key().
+state on cap 1.
 start: go.
   -go => on.
 p:

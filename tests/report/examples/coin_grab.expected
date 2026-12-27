@@ -1,4 +1,4 @@
-Memory: 100 of 1000 bytes
+Memory: 98 of 1000 bytes
   pressed       pool, cap 6             8
   released      pool, cap 6             8
   held          pool, cap 6             8
@@ -9,8 +9,8 @@ Memory: 100 of 1000 bytes
   score         pool, cap 1             2
   best          pool, cap 1             2
   game          pool, cap 1             2
-  got_coin      set, domain 1           2
-  caught        set, domain 1           2
+  got_coin      pool, cap 1             1
+  caught        pool, cap 1             1
   first         set, domain 1           2
 Matching cost: 428 of 5333 checks per frame at worst
   phase input                          45

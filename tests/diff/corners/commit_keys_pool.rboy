@@ -2,7 +2,7 @@
 # insertion, and a freed slot is reused at once (spec, Step: Commit and
 # Canonical order).
 phases p, q.
-state k(id: u8, v: u8) key(id) cap 3.
+state k(id: 0..255, v: 0..255) key(id) cap 3.
 state c(x: 0..3) key(x).
 start: go.
   -go => k(1, 10), k(2, 20), c(1).

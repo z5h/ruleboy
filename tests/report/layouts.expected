@@ -1,4 +1,4 @@
-Memory: 348 of 1000 bytes
+Memory: 347 of 1000 bytes
   pressed       pool, cap 6             8
   released      pool, cap 6             8
   held          pool, cap 6             8
@@ -6,7 +6,7 @@ Memory: 348 of 1000 bytes
   tb            pool, cap 2            13
   tc            set, domain 1024      256
   td            pool, cap 4             9
-  te            set, domain 1           2
+  te            pool, cap 1             1
   tf            set, domain 8           2
   tg            pool, cap 5             7
   th            pool, cap 4             1

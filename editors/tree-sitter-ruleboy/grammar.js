@@ -80,7 +80,7 @@ module.exports = grammar({
 
     _type: $ => choice($.primitive_type, $.range_type, alias($.name, $.type_name)),
 
-    primitive_type: _ => choice('i8', 'u8', 'i16', 'u16', 'bool', 'sprite', 'sound'),
+    primitive_type: _ => choice('bool', 'sprite', 'sound'),
 
     range_type: $ => seq($.bound, '..', $.bound),
 
@@ -88,7 +88,7 @@ module.exports = grammar({
 
     cap: $ => seq('cap', choice($.int, $._symbol)),
 
-    key: $ => seq('key', '(', optional(sep1($.name, ',')), ')'),
+    key: $ => seq('key', '(', sep1($.name, ','), ')'),
 
     sprite_decl: $ => seq(
       'sprite', field('name', $.name), '=', 'art', repeat1($.string), '.',

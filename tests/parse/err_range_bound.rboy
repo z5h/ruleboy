@@ -1,1 +1,1 @@
-state p(x: 0..u8) cap 1.
+state p(x: 0..bool) cap 1.

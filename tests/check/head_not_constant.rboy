@@ -1,10 +1,10 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0).
 p:
   s(X) => number(0, 0, X).
-state e(x: u8) key().
+state e(x: 0..255) cap 1.
 p:
   -s(X) => s(X), e(X).
   e(frame) => fill(0, 0, 1, 1).

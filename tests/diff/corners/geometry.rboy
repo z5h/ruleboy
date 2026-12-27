@@ -7,7 +7,7 @@
 # dy at compass points and halves, angle rounding and wrapping, distance
 # rounding and overflow.
 phases p.
-state go key().
+state go cap 1.
 const min_int = -2147483647 - 1.
 sprite pic = art
   "###"

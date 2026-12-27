@@ -1,11 +1,11 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0), m(on).
 p:
   s(X) => number(0, 0, X).
 enum mode = on | off.
-state m(v: mode) key().
+state m(v: mode) cap 1.
 p:
   m(V), s(X) => V == X | number(0, 8, X).
   s(X) => X | number(0, 16, X).

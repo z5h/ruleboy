@@ -1,9 +1,9 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0), m(red).
 p:
   s(X) => number(0, 0, X).
 enum mode = on | off.
 enum colour = red | blue.
-state m(v: mode) key().
+state m(v: mode) cap 1.

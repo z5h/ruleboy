@@ -2,8 +2,8 @@
 key is a name except as a fact option
 ================================================================================
 
-state key(x: 0..15, y: 0..6) key().
-state door(x: u8) cap 2 key(x).
+state key(x: 0..15, y: 0..6) cap 1.
+state door(x: 0..255, open: bool) cap 2 key(x).
 
 --------------------------------------------------------------------------------
 
@@ -16,9 +16,12 @@ state door(x: u8) cap 2 key(x).
     (field_decl
       name: (name)
       type: (range_type (bound (int)) (bound (int))))
-    (key))
+    (cap (int)))
   (fact_decl
     name: (name)
+    (field_decl
+      name: (name)
+      type: (range_type (bound (int)) (bound (int))))
     (field_decl
       name: (name)
       type: (primitive_type))

@@ -20,7 +20,7 @@ lex_error(Text, Code, Pos) :-
 test(names_vars_keywords) :-
     kinds_values("player X _ state sound i8 u16 wall_2 GX",
                  [ name-player, var-'X', anon-'_', kw-state, kw-sound,
-                   kw-i8, kw-u16, name-wall_2, var-'GX' ]).
+                   name-i8, name-u16, name-wall_2, var-'GX' ]).
 
 test(integers) :-
     kinds_values("42 0x2A 0b101010 0xff 0", KVs),

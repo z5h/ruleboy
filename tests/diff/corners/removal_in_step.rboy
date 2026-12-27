@@ -1,8 +1,8 @@
 # A removal is visible at once to later tuples and rules in the same
 # step, so the earlier rule wins (spec, Step; Consequences).
 phases p.
-state t(n: u8) cap 3.
-state got(by: u8, n: u8) cap 4.
+state t(n: 0..255) cap 3.
+state got(by: 0..255, n: 0..255) cap 4.
 start: go.
   -go => t(1), t(2), t(3).
 p:

@@ -17,7 +17,7 @@ A frame is made of **phases**, which we name and put in order, such as `input, m
 The compiler turns a program into C++ for the Arduboy, with all of its memory set aside before the game starts.
 
 ```
-state player(x: 0..15, y: 0..6) key().
+state player(x: 0..15, y: 0..6) cap 1.
 
 input:
   pressed(left), -player(X, Y) => not wall(X - 1, Y) | player(X - 1, Y).
@@ -53,8 +53,8 @@ This section describes the words and symbols a program is made of. Source files 
 - **Characters** are one character in single quotes, `'#'`, and are used only in grid and list legends.
 - **Strings** are text in double quotes, `"..."`, used only in sprite, grid and list rows and as the text of `text`.
 - **Escapes.** Characters and strings use SWI-Prolog's escapes for special characters: `\n \t \\ \' \"`, `\xHH\`, octal `\NNN\`, `\uXXXX`, and the rest of SWI-Prolog's list. A quote can also be written twice: `''''` and `'\''` are both the quote character, and `"say ""hi"""` contains quotes. Quoted text must end on the line where it starts, so a backslash before a line break is not allowed.
-- **Keywords** are reserved words that can't be used as names: `all art bool cap const count enum false fps grid i8 i16 list not or phases sound sprite state true u8 u16`. One exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
-- **`key`** is not reserved. Right after the fields of a fact declaration, `key(…)` is the key option; anywhere else `key` is an ordinary name, so a game can declare `state key(x: 0..15, y: 0..6) key().`
+- **Keywords** are reserved words that can't be used as names: `all art bool cap const count enum false fps grid list not or phases sound sprite state true`. One exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
+- **`key`** is not reserved. Right after the fields of a fact declaration, `key(…)` is the key option; anywhere else `key` is an ordinary name, so a game can declare `state key(x: 0..15, y: 0..6) key(x, y).`
 - **Operators and punctuation:** `=> | @ -> .. , . : = ( ) { } [ ] + - * / % == != < <= > >=`. A `-` directly before a head marks that head as removed; anywhere else, `-` is subtraction or negation.
 - Every declaration, rule and flag list ends with a full stop, `.`.
 
@@ -66,14 +66,12 @@ All values are small whole numbers or names. Facts can't hold fractions, text or
 
 | Type | Values | Memory |
 | --- | --- | --- |
-| `i8`, `u8` | −128…127, 0…255 | 1 byte |
-| `i16`, `u16` | −32768…32767, 0…65535 | 2 bytes |
-| `lo..hi` (a range) | lo…hi; each bound is a whole number, a named constant, or one of the screen constants `width`, `height`, `max_x` and `max_y`, possibly negated, within the `i16` range | the smallest of the above that fits |
+| `lo..hi` (a range) | the whole numbers from lo to hi, both included | 1 byte if it fits in −128…127 or in 0…255; otherwise 2 bytes |
 | `bool` | `true`, `false` | 1 byte |
 | an enum | its declared values (at most 256) | 1 byte |
 | `sprite`, `sound` | the names of declared sprites or sounds | 1 byte |
 
-The `i` types are *signed* (they can be negative) and the `u` types *unsigned*; the number is how many bits they take. Use a range such as `0..15` whenever you know the limits: it documents your intent, and it lets the compiler save memory.
+Numbers in facts always have a range: write the smallest and largest values the field should ever hold, such as `lives: 0..3`, `x: 0..max_x` or `score: 0..9999`. Each bound is a whole number, a named constant, or one of the screen constants `width`, `height`, `max_x` and `max_y`, possibly negated. A range must fit in −32768…32767 or in 0…65535, the most that 2 bytes can hold: `0..60000` and `-100..100` are fine, `-1..40000` is not. A range that is no bigger than it needs to be documents your intent, saves memory, and lets Ruleboy warn you when a value goes out of it (see [Storing](#storing)).
 
 ### Arithmetic
 
@@ -86,11 +84,11 @@ Expressions are worked out as signed 32-bit whole numbers (−2147483648…21474
 
 ### Storing
 
-A value stored into a field is **saturated** to the field's range: it is clamped to the nearest value that fits. A `u8` field gets 0…255, so storing 300 stores 255 and storing −4 stores 0; a `0..15` field gets 0…15. The web runner reports each saturation as a warning, because it usually means a missing guard.
+A value stored into a field is **saturated** to the field's range: it is clamped to the nearest value that fits. A `0..255` field gets 0…255, so storing 300 stores 255 and storing −4 stores 0; a `0..15` field gets 0…15. The web runner reports each saturation as a warning, because it usually means a missing guard.
 
 ### Comparisons
 
-`== != < <= > >=` (equal, not equal, less, less or equal, greater, greater or equal) compare the exact values, so comparing an `i8` with a `u8` is safe. Enum values, sprites and sounds can only be compared with `==` and `!=`, and both sides must be of the same type. There is no conversion between numbers, `bool` and enums.
+`== != < <= > >=` (equal, not equal, less, less or equal, greater, greater or equal) compare the exact values, so comparing fields with different ranges, such as `-5..5` and `0..255`, is safe. Enum values, sprites and sounds can only be compared with `==` and `!=`, and both sides must be of the same type. There is no conversion between numbers, `bool` and enums.
 
 ### Boolean operators
 
@@ -131,10 +129,10 @@ Declarations may appear in any order. Apart from enum values and the frames of a
 state name(field: type, …) [cap N] [key(field, …)].
 ```
 
-- A type with no fields leaves out the parentheses: `state got_coin key().`
+- A type with no fields leaves out the parentheses: `state got_coin cap 1.`
 - Every declared type is a *state* type: its facts stay until removed. The only events are the button events and flags (see [Built-ins](#built-ins)). A one-time signal, such as "a coin was collected", is a state fact that a later phase removes: `-got_coin => sound(blip).`
-- `cap N` (1 ≤ N ≤ 255) is the most facts of this type that can be alive at once. N is a whole number or a named constant, such as `const balls = 5.` It is required, unless the type already has a limit: `key()` implies 1, and set storage (see [Storage](#storage)) implies the size of the type's domain.
-- `key(f1, …)` allows at most one fact for each combination of those fields' values; `key(x, y)` allows one wall per square. `key()` allows at most one fact of the type at all (a *singleton*). An insertion that would break the key is dropped when the step commits.
+- `cap N` (1 ≤ N ≤ 255) is the most facts of this type that can be alive at once. N is a whole number or a named constant, such as `const balls = 5.` `cap 1` says there is at most one, like the player or the score (a *singleton*). Adding a fact when all N places are taken, by facts that are alive or were added earlier in the same step, drops the new fact (see Adding to a full pool, under [Step](#step)). So to replace a singleton, remove the old one in the same rule: `-score(S) => score(S + 1).` `cap` is required, unless the type uses set storage (see [Storage](#storage)), which implies the size of the type's domain.
+- `key(f1, …)` names one or more fields, and allows at most one fact for each combination of those fields' values; `key(x, y)` allows one wall per square. An insertion that would break the key is dropped when the step commits.
 
 **Sprites.**
 
@@ -327,7 +325,7 @@ Let S be the facts visible when the step starts. During the step, the **readable
 
 | Name | Type | Meaning |
 | --- | --- | --- |
-| `frame` | u16 | the number of frames since power-on; after 65535 it goes back to 0 |
+| `frame` | whole number, 0…65535 | the number of frames since power-on; after 65535 it goes back to 0 |
 | `width`, `height` | whole number | 128 and 64, the screen's size in pixels |
 | `max_x`, `max_y` | whole number | 127 and 63, the x of the rightmost column and the y of the bottom row |
 
@@ -434,14 +432,14 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - A rule outside a phase block; a phase block naming a phase that is neither declared nor `start` or `restart`; `start` or `restart` in the `phases` list.
 - A rule outside `start` and `restart` that matches no event, removes no matched fact, and adds a type it doesn't clear with `-all{…}` (the state-growth restriction, under [Rules](#rules)).
 - An `-all{…}` head listing something that isn't a fact type, or a type that another head of the same rule also matches.
-- A state type without `cap` that has neither `key()` nor set storage.
+- A state type without `cap` that doesn't use set storage. A `key()` that names no fields (for at most one fact, write `cap 1`).
 - In a grid or list: a legend type without exactly two (grid) or one (list) whole number or range fields; a legend character listed twice; a character whose column or row is outside the range of its field; more facts of one type than its `cap`, or two facts with the same key. A list with more than one row.
 - Sprite rows of different lengths; a sprite larger than 128×64; animation frames of different sizes; a character in a sprite row other than `#`, `.` or a space.
 - A name declared twice, except the consecutive frames of one sprite. A constant, enum, fact type, flag, sprite or sound can't have a built-in name: the button events, `button` and its values, `start` and `restart`, `frame`, the screen constants, the functions and the actions. Phases and rules may reuse them, because their names are never used as values (a phase called `draw` is common), and so may the values of your own enums (see [Name resolution](#name-resolution)).
 - A string anywhere except in sprite, grid and list rows or as the text of `text`.
 - An argument of `touches` or `onscreen` that isn't a shape; an action anywhere else in an expression.
 - A rule body that adds an event (a button event or a flag).
-- Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside the `i16` range, or a range whose low bound is above its high bound; a sound's pitch or length outside 0…65535.
+- Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside −32768…65535, a range that fits neither in −32768…32767 nor in 0…65535, or a range whose low bound is above its high bound; a sound's pitch or length outside 0…65535.
 - Store memory above the budget. The message lists the bytes each type uses (see [Memory](#memory)).
 - A frame whose worst-case matching cost is above the limit. The message lists the cost of each rule (see [Matching cost](#matching-cost)). The default limit is 160000 / fps checks (2666 at 60 fps).
 
@@ -477,7 +475,7 @@ For example, `state wall(x: 0..15, y: 0..6) key(x, y).` is a set: 16 × 7 = 112 
 - A set type takes 2 × ⌈domain / 8⌉ bytes.
 - All the types together, the *store*, must fit in a budget, set by the compiler option `--store-budget N`; the default is 1000 bytes. (The Arduboy's libraries and Ruleboy's runtime use about 1216 of the 2560 bytes of RAM, and the rest is needed for the *stack*, the memory a running program uses for its calculations.)
 
-Sprites, sounds, grids and lists are kept in flash, and take no store memory. For the complete example below, the store needs 100 bytes:
+Sprites, sounds, grids and lists are kept in flash, and take no store memory. For the complete example below, the store needs 98 bytes:
 
 | Type | Storage | Bytes |
 | --- | --- | --- |
@@ -485,7 +483,8 @@ Sprites, sounds, grids and lists are kept in flash, and take no store memory. Fo
 | `wall(0..15, 0..6)` | set, domain 112 | 28 |
 | `coin(0..15, 0..6)` | set, domain 112 | 28 |
 | `score`, `best`, `game` | pool, cap 1 each | 6 |
-| `got_coin`, `caught`, `first` | set, domain 1 each | 6 |
+| `got_coin`, `caught` | pool, cap 1 each | 2 |
+| `first` (a flag) | set, domain 1 | 2 |
 | `ghost` | pool, cap 2 | 5 |
 | `player` | pool, cap 1 | 3 |
 
@@ -532,7 +531,7 @@ Level i is reached at most m\_1 × … × m\_(i−1) times, and each time looks 
 
 For the rule above, cost = 1 + 6 + 1 + 1 = 9: one `game` fact, six possible `pressed` events, one player, and one bit test for the wall.
 
-Queries in the body run once per firing, and a rule fires at most once per head tuple. So each outermost query, `count(…)` or group in the body is costed as its own chain of levels, and that cost, multiplied by the product of the heads' m\_i (guard queries add no firings), is added to the rule's cost. For `player(X, Y) => number(X, Y, count(wall(_, _))).`, with `player` having `key()` and `wall` a set of domain 112, cost = 1 + 1 × 112 = 113.
+Queries in the body run once per firing, and a rule fires at most once per head tuple. So each outermost query, `count(…)` or group in the body is costed as its own chain of levels, and that cost, multiplied by the product of the heads' m\_i (guard queries add no firings), is added to the rule's cost. For `player(X, Y) => number(X, Y, count(wall(_, _))).`, with `player` having `cap 1` and `wall` a set of domain 112, cost = 1 + 1 × 112 = 113.
 
 The compiler reports the cost of every rule and every frame (`ruleboy report`), and refuses a program in which a frame costs more than the limit, which the compiler option `--cost-limit N` sets. The default, 160000 / fps checks, lets matching use about half of each frame at roughly 50 processor cycles per check, leaving the rest for drawing and the display. `start` and `restart` run between frames; their costs are reported separately and don't count toward a frame. The number of heads only matters through this cost, so there is no fixed limit on heads.
 
@@ -552,11 +551,11 @@ item        = const_decl | enum_decl | fact_decl | sprite_decl | sound_decl
 const_decl  = "const" name "=" expr "." ;
 enum_decl   = "enum" name "=" name { "|" name } "." ;
 fact_decl   = "state" name [ "(" field { "," field } ")" ]
-              { "cap" ( int | name ) | "key" "(" [ name { "," name } ] ")" } "." ;
+              { "cap" ( int | name ) | "key" "(" name { "," name } ")" } "." ;
                                                       (* "key": a name, read as the option only here;
                                                          cap's name: a constant *)
 field       = name ":" type ;
-type        = "i8" | "u8" | "i16" | "u16" | "bool" | "sprite" | "sound"
+type        = "bool" | "sprite" | "sound"
             | bound ".." bound
             | name ;                                   (* an enum *)
 bound       = [ "-" ] ( int | name ) ;                (* name: a constant or screen constant *)
@@ -612,15 +611,15 @@ const tile = 8.
 
 enum mode = playing | won | lost.
 
-state player(x: 0..15, y: 0..6) key().
+state player(x: 0..15, y: 0..6) cap 1.
 state ghost(x: 0..15, y: 0..6) cap 2.
 state wall(x: 0..15, y: 0..6) key(x, y).
 state coin(x: 0..15, y: 0..6) key(x, y).
-state score(n: u8) key().
-state best(n: u8) key().
-state game(m: mode) key().
-state got_coin key().
-state caught key().
+state score(n: 0..255) cap 1.
+state best(n: 0..255) cap 1.
+state game(m: mode) cap 1.
+state got_coin cap 1.
+state caught cap 1.
 
 sprite hero_pic = art
   "..####.."
@@ -774,6 +773,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Phase:** a named part of each frame, in which the rules of that phase each get one look at the facts.
 - **Pool:** storage as a row of slots, one fact per slot.
 - **Query:** a fact pattern used inside an expression, asking whether matching facts exist.
+- **Range:** the type of a number field, `lo..hi`: the whole numbers from lo to hi.
 - **Readable:** a fact that rules can see in the current step: visible when the step began and not yet removed.
 - **Remainder:** what `%` gives: what is left over after taking away as many whole copies of the divisor as fit. In Ruleboy it is never negative.
 - **Saturate:** clamp a value to the nearest one that fits a field's range.
@@ -781,6 +781,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Shape:** the pixels a drawing action would light, used by `touches` and `onscreen` to compare things without drawing them.
 - **Set:** storage as two bits (live and born) per possible fact; for small domains whose key covers every field.
 - **Signal:** a fact with no fields used to pass a message to a later phase, such as `got_coin`.
+- **Singleton:** a fact type with `cap 1`, so at most one of its facts is alive at a time, such as the player.
 - **Step:** one pass of a phase's rules over the facts; a phase runs as one step.
 - **Store:** all the facts alive right now.
 - **Tuple:** one combination of facts, one for each head of a rule.

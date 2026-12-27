@@ -22,11 +22,11 @@ rule_named(checked(Syms, Rules), Name, Syms, R) :-
     member(R, Rules),
     R = rule(Name, _, _, _, _, _), !.
 
-test(coin_grab_memory_is_100) :-
+test(coin_grab_memory_is_98) :-
     checked_file('examples/coin_grab.rboy', checked(Syms, _)),
     syms_table(Syms, Pairs),
     memory_table(Pairs, _, Total),
-    Total == 100.
+    Total == 98.
 
 test(spec_rule_code_example_costs_9) :-
     checked_file('tests/report/spec_costs.rboy', C),

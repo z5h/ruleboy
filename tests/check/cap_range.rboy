@@ -1,8 +1,8 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0).
 p:
   s(X) => number(0, 0, X).
-state t(x: u8) cap 0.
-state t2(x: u8) cap 300.
+state t(x: 0..255) cap 0.
+state t2(x: 0..255) cap 300.

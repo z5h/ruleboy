@@ -1,7 +1,7 @@
 # `V = e` in guards and guard locals in the body (spec, Queries).
 phases p.
-state s(x: u8) key().
-state g(x: u8) cap 2.
+state s(x: 0..255) cap 1.
+state g(x: 0..255) cap 2.
 start: go.
   -go => s(0), g(1).
 p:

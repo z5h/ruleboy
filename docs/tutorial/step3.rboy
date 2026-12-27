@@ -2,7 +2,7 @@
 
 fps 30.
 
-state basket(x: 0..116) key().
+state basket(x: 0..116) cap 1.
 state star(x: 0..124, y: 0..63) cap 3.
 
 sprite basket_pic = art

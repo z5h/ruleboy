@@ -50,10 +50,6 @@ multiply(S, P0, P) :- P is P0 * S.
 %   The smallest of int8_t, uint8_t, int16_t, uint16_t that holds the
 %   field. Enums, bool, sprite and sound use uint8_t.
 
-field_ctype(i8, int8_t, 1) :- !.
-field_ctype(u8, uint8_t, 1) :- !.
-field_ctype(i16, int16_t, 2) :- !.
-field_ctype(u16, uint16_t, 2) :- !.
 field_ctype(range(Lo, Hi), CType, Bytes) :- !,
     (   Lo >= -128, Hi =< 127  -> CType = int8_t,   Bytes = 1
     ;   Lo >= 0,    Hi =< 255  -> CType = uint8_t,  Bytes = 1

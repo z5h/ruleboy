@@ -1,11 +1,11 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0).
 p:
   s(X) => number(0, 0, X).
-state p1(x: u8, y: u8) key().
-state w(x: u8, y: u8) key(y) cap 8.
+state p1(x: 0..255, y: 0..255) cap 1.
+state w(x: 0..255, y: 0..255) key(y) cap 8.
 restart:
   -all{p1, w} => grid { '@' -> p1, '#' -> w }
     "@.@"

@@ -44,7 +44,7 @@ The Arduboy shows a new picture many times a second. Each picture is a **frame**
 ```ruleboy
 fps 30.
 
-state basket(x: 0..116) key().
+state basket(x: 0..116) cap 1.
 
 sprite basket_pic = art
   "#..........#"
@@ -64,7 +64,7 @@ draw:
 Line by line:
 
 - `fps 30.` The game runs at 30 frames per second. Every declaration and every rule ends with a full stop, even when it takes several lines.
-- `state basket(x: 0..116) key().` declares a kind of fact, called a **fact type**. A basket fact has one **field**, `x`, a whole number from 0 to 116. (The screen is 128 pixels wide and the basket is 12, so 116 is as far right as it fits.) `key()` means there is at most one basket.
+- `state basket(x: 0..116) cap 1.` declares a kind of fact, called a **fact type**. A basket fact has one **field**, `x`, a whole number from 0 to 116. (The screen is 128 pixels wide and the basket is 12, so 116 is as far right as it fits.) `cap 1` means there is at most one basket.
 - `sprite basket_pic = art …` is a picture, drawn with text: `#` is a lit pixel and `.` an unlit one.
 - `phases draw.` lists the phases of each frame. For now there is just one, `draw`.
 - `start: first.` begins the rules of `start`, a phase that runs once, when the game is switched on. `first` is a **flag**: a fact that Ruleboy puts there when the phase begins.
@@ -108,7 +108,7 @@ Run it and move the basket with the arrows.
 state star(x: 0..124, y: 0..63) cap 3.
 ```
 
-A star has two fields, its position. `cap 3` means there can be at most three stars at once. Every fact type needs a limit like this (or a `key`), because the Arduboy has very little memory and Ruleboy sets aside the space for every fact before the game starts.
+A star has two fields, its position. `cap 3` means there can be at most three stars at once. Every fact type needs a limit like this, because the Arduboy has very little memory and Ruleboy sets aside the space for every fact before the game starts.
 
 The stars get their own phase, between moving and drawing:
 
@@ -155,11 +155,11 @@ sprite star_pic = art
 Now the stars need to land in the basket. Two new fact types:
 
 ```ruleboy
-state score(n: u16) key().
-state caught key().
+state score(n: 0..9999) cap 1.
+state caught cap 1.
 ```
 
-`u16` is a whole number from 0 to 65535. `caught` has no fields at all: it's a **signal**, a fact that is either there or not. We'll use it to play a sound.
+The score is a whole number from 0 to 9999. If it ever tried to go higher, it would stay at 9999: a number that doesn't fit its range is moved to the nearest end. `caught` has no fields at all: it's a **signal**, a fact that is either there or not. We'll use it to play a sound.
 
 The score starts at zero, so the `start` rule adds it too:
 
@@ -213,9 +213,9 @@ An **enum** is a type with a few named values. The game is either `playing` or `
 Add three fact types after `caught` from step 4: the number of misses, whether the game is on, and a signal for a missed star.
 
 ```ruleboy
-state misses(n: 0..3) key().
-state game(m: mode) key().
-state missed key().
+state misses(n: 0..3) cap 1.
+state game(m: mode) cap 1.
+state missed cap 1.
 ```
 
 And a second sound, after `blip`:

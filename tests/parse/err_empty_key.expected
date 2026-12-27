@@ -1,0 +1,1 @@
+tests/parse/err_empty_key.rboy:1:37: A key names at least one field; to allow just one of these facts, write `cap 1` instead.

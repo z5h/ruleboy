@@ -1,14 +1,14 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0).
 p:
   s(X) => number(0, 0, X + max_x + max_y).
 const n = 4.
 state t1(x: 0..max_x, y: -height..max_y) cap n.
-state t2(x: u8) cap width.
-state t3(x: u8) cap s.
-state t4(x: u8) cap nothing.
-state t5(x: u8) cap big.
+state t2(x: 0..255) cap width.
+state t3(x: 0..255) cap s.
+state t4(x: 0..255) cap nothing.
+state t5(x: 0..255) cap big.
 const big = 256.
 const max_x = 3.

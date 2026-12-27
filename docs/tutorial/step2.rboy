@@ -2,7 +2,7 @@
 
 fps 30.
 
-state basket(x: 0..116) key().
+state basket(x: 0..116) cap 1.
 
 sprite basket_pic = art
   "#..........#"

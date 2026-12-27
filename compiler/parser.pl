@@ -167,7 +167,7 @@ field(field(N, T, P)) --> expect_name(N, P), expect_punct(:), type(T).
 type(T) --> peek(Tok), type(Tok, T).
 
 type(tok(kw, K, _), K) -->
-    { memberchk(K, [i8, u8, i16, u16, bool, sprite, sound]) }, !, [_].
+    { memberchk(K, [bool, sprite, sound]) }, !, [_].
 type(tok(name, N, _), T) --> !,
     (   peek2(tok(punct, '..', _))
     ->  range(T)
@@ -216,11 +216,14 @@ fact_opt(cap(N)) -->
     [tok(kw, cap, _)],
     (   [tok(name, C, P)] -> { N = name(C, P) } ; expect_int(N) ).
 %   `key` is a plain name everywhere else, so a game can have a `key`.
+%   A key names at least one field: "just one of these" is `cap 1`.
 fact_opt(key(Fs)) -->
     [tok(name, key, _)], expect_punct('('),
     (   [tok(name, F, _)]
     ->  names(Fs1), { Fs = [F|Fs1] }
-    ;   { Fs = [] }
+    ;   peek(tok(punct, ')', P))
+    ->  { syntax_error(key_empty, [], P) }
+    ;   expected(name)
     ),
     expect_punct(')').
 

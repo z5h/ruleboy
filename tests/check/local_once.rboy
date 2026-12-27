@@ -1,9 +1,9 @@
 phases p.
-state s(x: u8) key().
+state s(x: 0..255) cap 1.
 start: go.
   -go => s(0), g(1, 2).
 p:
   s(X) => number(0, 0, X).
-state g(x: u8, y: u8) cap 2.
+state g(x: 0..255, y: 0..255) cap 2.
 p:
   s(X) => g(GX, GY), GX > X | number(0, 8, X).

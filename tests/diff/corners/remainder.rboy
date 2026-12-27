@@ -5,8 +5,8 @@
 # constants, and max_x (spec, Fact types, Built-ins).
 phases p.
 const pairs = 6.
-state w(a: i16, b: i16) cap pairs.
-state m(k: 0..max_y) key().
+state w(a: -32768..32767, b: -32768..32767) cap pairs.
+state m(k: 0..max_y) cap 1.
 start: go.
   -go => w(-1, 2), w(-7, 3), w(-7, -3), w(7, -3), w(-6, 3), w(-1, max_x + 1), m(0).
 p:

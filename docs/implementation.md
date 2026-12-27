@@ -72,7 +72,7 @@ Plain terms. Every node, expressions included, carries `pos(L, C)` as its last a
 ```
 program(Decls)
 fact_type(state, Name, Fields, Opts, Pos)       % Opts: cap(N) or cap(name(C, P)), key(Fs)
-field(Name, Type, Pos)                           % Type: i8 | u8 | i16 | u16 | bool | sprite | sound | range(Lo,Hi) | enum(E)
+field(Name, Type, Pos)                           % Type: bool | sprite | sound | range(Lo,Hi) | enum(E)
 sprite(Name, Frames, Pos)                        % one frame per declaration; resolve merges consecutive frames
 phase_block(Phase, Flags, Rules, Pos)            % Flags: flag(Name, Pos)
 rule(Name, Phase, Heads, Guard, Body, Pos)      % Phase = none for a rule outside any phase block
@@ -120,7 +120,7 @@ After checking, the compiler decides storage, prices every rule, lowers rules to
 - Each type gets `set` or `pool` storage by the spec’s rule. Set storage needs a key covering all fields, all fields being ranges, enums or `bool`, and a domain of at most 1024.
 - Field C types: the smallest of `int8_t`, `uint8_t`, `int16_t`, `uint16_t` that holds the range. Enums, `bool`, `sprite` and `sound` use `uint8_t`.
 - Bytes per type follow the spec’s Memory formulas. `ruleboy report` prints the memory table and fails when the total exceeds `--store-budget` (default 1000; see Budgets under Open decisions).
-- Golden test: `coin_grab.rboy` must report 100 bytes, matching the spec.
+- Golden test: `coin_grab.rboy` must report 98 bytes, matching the spec.
 
 `layout.pl` depends on no other compiler module: it works on the resolved fact symbols, whose storage is `set(Domain)` or `pool`. `memory_table/3` gives the rows of the report, system types first and then user types in declaration order.
 
@@ -331,7 +331,7 @@ Each line after the header is one frame and lists the buttons held (`L R U D A B
 | Unit | each compiler module (plunit) | `tests/unit/` |
 | Parse golden | AST or syntax error for each input | `tests/parse/` |
 | Check golden | exact message text, line and column | `tests/check/` |
-| Layout and cost | example memory (100 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
+| Layout and cost | example memory (98 bytes) and rule costs (9 for `input:1`, 8 for `move_left`), as in the spec | `tests/unit/` |
 | Semantic corners | small programs whose expected dumps were checked by hand against the spec | `tests/diff/corners/` |
 | Differential | interpreter vs headless C, 20 random scripts × 600 frames per program | `tests/diff/`, `examples/` |
 | Device smoke | `arduino-cli compile` succeeds; flash and RAM within limits; manual run in Ardens | CI plus manual |

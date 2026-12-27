@@ -8,14 +8,14 @@ const big = 30000.
 
 enum kind = red | green | blue.
 
-state dot(x: i8, y: u8, k: kind) cap 5 key(x, y).
+state dot(x: -128..127, y: 0..255, k: kind) cap 5 key(x, y).
 state cell(x: -2..3, on: bool) key(x, on).
 state pic(s: sprite, n: 0..9) cap 3.
-state tune(t: sound) key().
-state acc(v: i16) key().
-state tick(n: u16) cap 2.
+state tune(t: sound) cap 1.
+state acc(v: -32768..32767) cap 1.
+state tick(n: 0..65535) cap 2.
 state mark(x: 0..7) key(x).
-state seen key().
+state seen cap 1.
 
 sprite a_pic = art
   "#."

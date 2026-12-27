@@ -1,1 +1,1 @@
-stat player(x: u8).
+stat player(x: 0..255).

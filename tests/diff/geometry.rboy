@@ -7,8 +7,8 @@ fps 60.
 const min_int = -2147483647 - 1.
 const tall = height(blob).
 
-state thing(s: sprite, x: i16, y: i16) cap 2.
-state go key().
+state thing(s: sprite, x: -32768..32767, y: -32768..32767) cap 2.
+state go cap 1.
 
 sprite dot = art
   "###"

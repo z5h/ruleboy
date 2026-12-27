@@ -15,14 +15,14 @@ state city(i: 0..5) key(i).
 state missile(sx: 0..max_x, tx: 0..max_x, x: 0..max_x, y: 0..ground) cap missiles.
 state rocket(tx: 0..max_x, ty: 0..47, t: 0..rise) cap 3.
 state blast(x: 0..max_x, y: 0..max_y, r: 0..big, growing: bool) cap 12.
-state sight(x: 0..max_x, y: 0..47) key().
-state timer(n: 0..255) key().
-state score(n: u16) key().
-state best(n: u16) key().
-state game(m: mode) key().
-state launched key().
-state crash key().
-state lost key().
+state sight(x: 0..max_x, y: 0..47) cap 1.
+state timer(n: 0..255) cap 1.
+state score(n: 0..9999) cap 1.
+state best(n: 0..9999) cap 1.
+state game(m: mode) cap 1.
+state launched cap 1.
+state crash cap 1.
+state lost cap 1.
 
 sprite city_pic = art
   "...#...."

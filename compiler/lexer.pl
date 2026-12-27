@@ -264,8 +264,8 @@ punct(P) :-
 %   Lexical structure).
 keyword(K) :-
     memberchk(K, [ all, art, bool, cap, const, count, enum, false,
-                   fps, grid, i8, i16, list, not, or,
-                   phases, sound, sprite, state, true, u8, u16 ]).
+                   fps, grid, list, not, or,
+                   phases, sound, sprite, state, true ]).
 
 lex_error(Code, Args, Pos) :-
     throw(rb_error(msg(error, Code, Pos, Args))).
