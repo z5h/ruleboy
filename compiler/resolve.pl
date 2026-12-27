@@ -28,7 +28,8 @@
       const(Value, Pos)
       sprite(Frames, Width, Height, Pos)     Frames: list of lists of strings
       sound(Notes, Pos)
-      value(Name)                            frame, width, height
+      value(Name)                            frame, width, height, max_x,
+                                             max_y
       function(ArgTypes, Result)             ArgTypes: int | sprite;
                                              Result: int | bool
       action(ArgTypes)
@@ -53,7 +54,8 @@
             field_category/2,       % +FieldType, -Category
             int_type_range/3,       % +FieldType, -Lo, -Hi
             sym_kind/2,             % +Sym, -KindName
-            field_domain_size/3     % +Syms, +FieldType, -Size
+            field_domain_size/3,    % +Syms, +FieldType, -Size
+            screen_const/2          % ?Name, ?Value
           ]).
 
 :- use_module(library(assoc)).
@@ -120,13 +122,15 @@ builtin(button, enum([left, right, up, down, a, b], builtin)).
 builtin(frame, value(frame)).
 builtin(width, value(width)).
 builtin(height, value(height)).
+builtin(max_x, value(max_x)).
+builtin(max_y, value(max_y)).
 builtin(abs, function([int], int)).
 builtin(min, function([int, int], int)).
 builtin(max, function([int, int], int)).
 builtin(random, function([int, int], int)).
 builtin(every, function([int], bool)).
-builtin(onscreen, function([sprite, int, int], bool)).
-builtin(touches, function([sprite, int, int, sprite, int, int], bool)).
+builtin(onscreen, function([shape], bool)).
+builtin(touches, function([shape, shape], bool)).
 builtin(dx, function([int, int], int)).
 builtin(dy, function([int, int], int)).
 builtin(angle, function([int, int, int, int], int)).
@@ -144,6 +148,16 @@ builtin(text, action([int, int, str])).
 builtin(number, action([int, int, int])).
 builtin(sound, action([sound])).
 builtin(restart, action([])).
+
+%!  screen_const(?Name, ?Value)
+%
+%   The screen constants (spec, Built-ins: Values), usable in constants,
+%   range bounds and cap.
+
+screen_const(width, 128).
+screen_const(height, 64).
+screen_const(max_x, 127).
+screen_const(max_y, 63).
 
 %   The button values and the built-in phases are reserved too (spec,
 %   Static checks).
@@ -328,8 +342,7 @@ cexpr(bin(Op, A, B, P), Defs, Taken, Vis, M0, M, V) -->
 cexpr(name(N, P), Defs, Taken, Vis, M0, M, V) --> !,
     (   { memberchk(N-_, Defs) }
     ->  eval_const(N, Defs, Taken, Vis, M0, M, V)
-    ;   { N == width } -> { V = 128, M = M0 }
-    ;   { N == height } -> { V = 64, M = M0 }
+    ;   { screen_const(N, V0) } -> { V = V0, M = M0 }
     ;   { M = M0, V = 0 },
         (   { get_assoc(N, Taken, _) ; builtin_name(N) }
         ->  err(const_not_number, [N], P)
@@ -388,7 +401,8 @@ fact_types([], _, _, _, []) --> [].
 fact_types([fact_type(K, N, Fs, Opts, P)|Ds], Taken, Consts, Enums, [N-Sym|Syms]) -->
     { winner(Taken, N, fact, P) }, !,
     fields(Fs, [], Consts, Enums, Taken, RFs),
-    fact_opts(Opts, P, RFs, opts(none, none), opts(Cap0, Key)),
+    cap_consts(Opts, Consts, Taken, Opts1),
+    fact_opts(Opts1, P, RFs, opts(none, none), opts(Cap0, Key)),
     { pairs_keys_values(RFs, Names, Types0),
       maplist(domain_size_in(Enums), Types0, Sizes),
       storage(K, Names, Key, Sizes, Cap0, Storage) },
@@ -442,7 +456,7 @@ bound(neg(name(C, CP), P), Consts, Taken, V) --> !,
     bound(name(C, CP), Consts, Taken, V0),
     (   { integer(V0) } -> { N is -V0 }, bound_value(N, P, V) ; { V = error } ).
 bound(name(C, P), Consts, Taken, V) -->
-    (   { get_assoc(C, Consts, N) }
+    (   { const_value(C, Consts, N) }
     ->  bound_value(N, P, V)
     ;   { V = error },
         (   { get_assoc(C, Taken, _) ; builtin_name(C) }
@@ -450,6 +464,10 @@ bound(name(C, P), Consts, Taken, V) -->
         ;   err(unknown_name, [C], P)
         )
     ).
+
+%   const_value(+Name, +Consts, -Value): a declared or screen constant.
+const_value(C, Consts, V) :- get_assoc(C, Consts, V), !.
+const_value(C, _, V) :- screen_const(C, V).
 
 bound_value(N, P, V) -->
     (   { N >= -32768, N =< 32767 }
@@ -475,6 +493,24 @@ field_domain_size(syms(T, _, _, _, _), Type, Size) :-
     ;   domain_size(Type, t, Size)
     ).
 
+%   cap_consts(+Opts0, +Consts, +Taken, -Opts): `cap C` with C a constant
+%   becomes cap(N); an unusable name becomes cap(error), already reported.
+cap_consts([], _, _, []) --> [].
+cap_consts([O0|Os0], Consts, Taken, [O|Os]) -->
+    cap_const(O0, Consts, Taken, O),
+    cap_consts(Os0, Consts, Taken, Os).
+
+cap_const(cap(name(C, P)), Consts, Taken, cap(N)) --> !,
+    (   { const_value(C, Consts, N0) }
+    ->  { N = N0 }
+    ;   { N = error },
+        (   { get_assoc(C, Taken, _) ; builtin_name(C) }
+        ->  err(cap_not_const, [C], P)
+        ;   err(unknown_name, [C], P)
+        )
+    ).
+cap_const(O, _, _, O) --> [].
+
 fact_opts([], _, _, O, O) --> [].
 fact_opts([Opt|Os], P, RFs, O0, O) -->
     fact_opt(Opt, P, RFs, O0, O1),
@@ -482,6 +518,7 @@ fact_opts([Opt|Os], P, RFs, O0, O) -->
 
 fact_opt(cap(N), P, _, opts(C, Ky), opts(C1, Ky)) -->
     (   { C \== none } -> err(option_twice, [cap], P), { C1 = C }
+    ;   { N == error } -> { C1 = 1 }
     ;   { N >= 1, N =< 255 } -> { C1 = N }
     ;   err(cap_range, [N], P), { C1 = 1 }
     ).

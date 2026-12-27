@@ -86,7 +86,7 @@ module.exports = grammar({
 
     bound: $ => seq(optional('-'), choice($.int, $._symbol)),
 
-    cap: $ => seq('cap', $.int),
+    cap: $ => seq('cap', choice($.int, $._symbol)),
 
     key: $ => seq('key', '(', optional(sep1($.name, ',')), ')'),
 

@@ -211,7 +211,10 @@ no_bound_arith -->
 fact_opts([O|Os]) --> fact_opt(O), !, fact_opts(Os).
 fact_opts([]) --> [].
 
-fact_opt(cap(N)) --> [tok(kw, cap, _)], expect_int(N).
+%   cap(N) for a whole number, cap(name(C, P)) for a constant.
+fact_opt(cap(N)) -->
+    [tok(kw, cap, _)],
+    (   [tok(name, C, P)] -> { N = name(C, P) } ; expect_int(N) ).
 %   `key` is a plain name everywhere else, so a game can have a `key`.
 fact_opt(key(Fs)) -->
     [tok(name, key, _)], expect_punct('('),

@@ -46,6 +46,7 @@
 :- use_module('../compiler/arith').
 :- use_module('../compiler/layout').
 :- use_module(inputs).
+:- use_module(shapes).
 
 % ---------------------------------------------------------------------
 % Program information, computed once
@@ -536,6 +537,9 @@ eval(neg(E, _), Env, Prog, V, S0, S) :- !,
     eval(E, Env, Prog, V0, S0, S1),
     int_neg(V0, V, Flag),
     flag_error(Flag, S1, S).
+eval(shape(K, Args, _), Env, Prog, Shape, S0, S) :- !,
+    eval_list(Args, Env, Prog, Vs, S0, S),
+    eval_shape(K, Vs, Prog, S, Shape).
 eval(fn(F, Args, _), Env, Prog, V, S0, S) :-
     eval_list(Args, Env, Prog, Vs0, S0, S1),
     (   sprite_function(F)
@@ -544,11 +548,20 @@ eval(fn(F, Args, _), Env, Prog, V, S0, S) :-
     ),
     function(F, Vs, V, S1, S).
 
-%   Functions about pictures get each sprite as its width and height.
+%   width(p) and height(p) get the sprite as its width and height.
 sprite_function(width).
 sprite_function(height).
-sprite_function(onscreen).
-sprite_function(touches).
+
+%   A shape (spec, Built-ins: Shapes), as interp/shapes.pl takes it: a
+%   sprite becomes the rows of its current animation frame.
+eval_shape(draw, [Sprite, X, Y], Prog, S, sprite(Rows, X, Y)) :- !,
+    Prog = prog(Syms, _, _, _),
+    sym(Syms, Sprite, sprite(Frames, _, _, _)),
+    anim_index(Prog, Sprite, S, I),
+    nth0(I, Frames, Strings),
+    maplist(string_codes, Strings, Rows).
+eval_shape(K, Vs, _, _, Shape) :-
+    Shape =.. [K|Vs].
 
 sizes([], _, []).
 sizes([V|Vs], Prog, Out) :-
@@ -581,10 +594,8 @@ function(every, [N], V, S0, S) :-
     truth(R =:= 0, V).
 function(width, [W, _], W, S, S).
 function(height, [_, H], H, S, S).
-function(onscreen, [W, H, X, Y], V, S, S) :-
-    truth(onscreen(W, H, X, Y), V).
-function(touches, [W1, H1, X1, Y1, W2, H2, X2, Y2], V, S, S) :-
-    truth(touches(W1, H1, X1, Y1, W2, H2, X2, Y2), V).
+function(onscreen, [A], V, S, S) :- truth(onscreen(A), V).
+function(touches, [A, B], V, S, S) :- truth(touches(A, B), V).
 function(dx, [L, A], V, S0, S) :-
     step_dx(L, A, V, Flags), foldl(flag_error, Flags, S0, S).
 function(dy, [L, A], V, S0, S) :-

@@ -75,12 +75,15 @@ int32_t rb_div(int32_t a, int32_t b)
     return a / b;
 }
 
-/* `%` takes the sign of the dividend; by zero it yields 0. */
+/* `%` is never negative: 0 to |b| - 1, whatever the signs; by zero it
+   yields 0. r - b and r + b can't overflow, since |r| < |b|. */
 int32_t rb_rem(int32_t a, int32_t b)
 {
     if (b == 0) { rb_div_zero(); return 0; }
     if (b == -1) return 0;
-    return a % b;
+    int32_t r = a % b;
+    if (r < 0) r = b < 0 ? r - b : r + b;
+    return r;
 }
 
 int32_t rb_neg(int32_t a)
@@ -115,7 +118,11 @@ int32_t rb_every(int32_t n)
     return rb_rem(rb_frame_value(), n) == 0;
 }
 
-/* ---- Pictures, distances and angles (spec, Built-ins). The interpreter's
+/* ---- Shapes: touches and onscreen ---- */
+
+#include "rb_shapes.h"
+
+/* ---- Distances and angles (spec, Built-ins). The interpreter's
    versions are in compiler/arith.pl; the steps that can overflow run in
    the same order there, so the error traces match. */
 
@@ -124,18 +131,6 @@ static int32_t rb_wrap64(int64_t r)
 {
     if (r < INT32_MIN || r > INT32_MAX) rb_overflow();
     return (int32_t)(uint32_t)(uint64_t)r;
-}
-
-int32_t rb_onscreen(int32_t w, int32_t h, int32_t x, int32_t y)
-{
-    return x >= 0 && y >= 0 && (int64_t)x + w <= 128 && (int64_t)y + h <= 64;
-}
-
-int32_t rb_touches(int32_t w1, int32_t h1, int32_t x1, int32_t y1,
-                   int32_t w2, int32_t h2, int32_t x2, int32_t y2)
-{
-    return x1 < (int64_t)x2 + w2 && x2 < (int64_t)x1 + w1 &&
-           y1 < (int64_t)y2 + h2 && y2 < (int64_t)y1 + h1;
 }
 
 /* S(d) = sin(d degrees) x 16384, rounded, d = 0..90 (spec, Built-ins). */

@@ -102,6 +102,7 @@ The compiler is a pipeline of passes. Each takes terms and returns terms plus a 
 | File | What it does |
 | --- | --- |
 | `interp.pl` | The reference interpreter: runs a checked program by the spec's operational semantics, frame by frame. It must not use `ir.pl` or `codegen.pl` |
+| `shapes.pl` | `touches` and `onscreen`: which pixels each shape has, and whether two shapes share one |
 | `inputs.pl` | Reads input scripts: which buttons are held in each frame |
 | `dump.pl` | Writes the canonical dump: after every phase, the rules that fired, the actions, every fact and every error. The generated C writes the same format |
 
@@ -113,9 +114,10 @@ The generated code calls only the functions declared in `rb_platform.h`. Each pl
 | --- | --- |
 | `rb_platform.h` | The interface between generated code and a platform: screen, buttons, sound, tracing |
 | `rb_common.c` | Shared by every platform: integer helpers, the random number generator, turning buttons into events, the error flag |
-| `rb_config.h` | Build options. Each sketch gets its own copy, written by `build` (`--debug`, `--profile`) |
+| `rb_config.h` | Build options. Each sketch gets its own copy, written by `build` (`--debug`, `--profile`, and which kinds of shape the game uses) |
 | `rb_fill.h` | Filled rectangles, written a byte at a time into the screen buffer |
-| `rb_draw.h` | Clipping for every drawing action, shared so the device and the browser clip the same way |
+| `rb_draw.h` | Fills, rects and lines on the screen, with exactly the pixels of their shapes however far off the screen they reach, shared so the device and the browser draw the same pixels |
+| `rb_shapes.h` | `touches` and `onscreen`, included by `rb_common.c` |
 | `rb_text.h` | Text and numbers, a byte per column, with exactly Arduboy2's pixels |
 | `rb_circle.h` | Circles and discs, with exactly Arduboy2's pixels |
 | `platform_arduboy.cpp` | The Arduboy: Arduboy2 and ArduboyTones |
@@ -141,14 +143,14 @@ Complete games, each tested on every change: checked, built for the Arduboy, and
 | `run_unit.pl` | Runs every file in `unit/` |
 | `run_golden.pl` | Runs the golden tests: a command's output compared with a checked-in `.expected` file |
 | `run_docs.pl` | Checks the documents against the code: the tutorial's code blocks (and that each step shows what it adds), the README's and the website's code samples, the spec's complete example, and that the tutorial and examples check cleanly |
-| `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, layout and cost, interpreter, web source, device |
+| `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, shapes, layout and cost, interpreter, web source, device |
 | `parse/` | `parse` golden tests: the AST of each input, or its syntax error (`err_*.rboy`) |
 | `check/` | `check` golden tests: one input per error and warning, with the exact message text and position |
 | `report/` | `report` golden tests: memory tables and rule costs, including the numbers the spec states |
 | `*/examples/` | The same three commands on every example game |
 | `diff/corners/` | Semantic corner tests: small programs with input scripts (`.inputs`) and dumps (`.expected`) written by hand from the spec. Never regenerate these: if the interpreter disagrees, find out which side is wrong |
 | `diff/*.rboy` | More programs for the differential tests |
-| `runtime/` | C tests of runtime drawing code against Arduboy2's own pixel-by-pixel code |
+| `runtime/` | C tests of runtime drawing code, and of `touches` and `onscreen`, against Arduboy2's own pixel-by-pixel code |
 | `device/hello/` | A hand-written sketch that proves the Arduino toolchain works |
 
 ## `tools/`

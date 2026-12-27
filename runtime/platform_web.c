@@ -5,8 +5,8 @@
    freestanding: no C library.
 
    The screen is a 1024-byte buffer in the Arduboy2 layout, and every
-   drawing action reproduces Arduboy2's pixels exactly: the same clipping
-   (rb_draw.h), fills (rb_fill.h), Bresenham lines, self-masked sprites
+   drawing action lights the same pixels as on the device: the rects and
+   whole Bresenham lines of rb_draw.h, fills (rb_fill.h), self-masked sprites
    and the 5x7 font in a 6x8 cell whose unlit pixels are cleared. The page
    copies the buffer to a canvas after each frame.
 
@@ -110,49 +110,23 @@ void rb_draw_sprite(const uint8_t *img, uint8_t frame, int32_t x, int32_t y)
 
 void rb_fill(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (rb_clip_rect(&x, &y, &w, &h))
-        rb_fill_buffer(screen, (uint8_t)x, (uint8_t)y, (uint8_t)(x + w), (uint8_t)(y + h), 1);
+    rb_fill_rect(screen, x, y, w, h, 1);
 }
 
 void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (rb_clip_rect(&x, &y, &w, &h))
-        rb_fill_buffer(screen, (uint8_t)x, (uint8_t)y, (uint8_t)(x + w), (uint8_t)(y + h), 0);
+    rb_fill_rect(screen, x, y, w, h, 0);
 }
 
-/* Arduboy2Base::drawLine, Bresenham, on already clipped coordinates. */
-static void line(int16_t x0, int16_t y0, int16_t x1, int16_t y1)
-{
-    int16_t dx, dy, err, t;
-    int8_t ystep;
-    bool steep = (y1 > y0 ? y1 - y0 : y0 - y1) > (x1 > x0 ? x1 - x0 : x0 - x1);
-    if (steep) { t = x0; x0 = y0; y0 = t; t = x1; x1 = y1; y1 = t; }
-    if (x0 > x1) { t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
-    dx = (int16_t)(x1 - x0);
-    dy = (int16_t)(y1 > y0 ? y1 - y0 : y0 - y1);
-    err = (int16_t)(dx / 2);
-    ystep = y0 < y1 ? 1 : -1;
-    for (; x0 <= x1; x0++) {
-        if (steep) pixel(y0, x0, 1); else pixel(x0, y0, 1);
-        err = (int16_t)(err - dy);
-        if (err < 0) { y0 = (int16_t)(y0 + ystep); err = (int16_t)(err + dx); }
-    }
-}
-
+/* Arduboy2's drawLine pixels for the whole line, on screen only. */
 void rb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
-    if (rb_clip_line(&x1, &y1, &x2, &y2))
-        line((int16_t)x1, (int16_t)y1, (int16_t)x2, (int16_t)y2);
+    rb_line_buffer(screen, x1, y1, x2, y2);
 }
 
 void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    int32_t r, b;
-    if (!rb_rect_corners(&x, &y, w, h, &r, &b)) return;
-    rb_line(x, y, r, y);
-    rb_line(x, b, r, b);
-    rb_line(x, y, x, b);
-    rb_line(r, y, r, b);
+    rb_rect_buffer(screen, x, y, w, h);
 }
 
 void rb_pixel(int32_t x, int32_t y)

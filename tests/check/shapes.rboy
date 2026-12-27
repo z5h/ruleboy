@@ -1,0 +1,14 @@
+phases p.
+state s(x: u8) key().
+sprite pic = art
+  "##".
+start: go.
+  -go => s(0).
+p:
+  s(X) => disc(X, 0, 3) | pixel(0, 0).
+  s(X) => onscreen(pic, X, 0) | pixel(0, 0).
+  s(X) => touches(X, disc(0, 0, 1)) | pixel(0, 0).
+  s(X) => touches(text(0, 0, "hi"), pixel(X, 0)) | pixel(0, 0).
+  s(X) => onscreen(line(X, 0, 1)) | pixel(0, 0).
+  s(X) => onscreen(draw(X, 0, 0)) | pixel(0, 0).
+  s(X) => onscreen(draw(pic, X, 0)) | pixel(0, 0).

@@ -30,6 +30,9 @@
         bin(Op, A, B, P)  neg(E, P)  not(E, P)
         query(Type, Args, P)  fn(F, Args, P)  count(Conds, P)  group(Conds, P)
         let(V, Expr, P)  a condition binding V (groups only)
+        shape(Kind, Args, P)  a drawing action as an argument of touches
+                   or onscreen; Kind is pixel, line, rect, fill, circle,
+                   disc or draw
       Constants are inlined as int(V, P); width and height as int(128|64, P).
 */
 
@@ -364,8 +367,7 @@ name_value(N, P, Exp, ctx(Syms, _, _), R, T) -->
 
 sym_value(const(V, _), _, P, int(V, P), int) --> !.
 sym_value(value(frame), _, P, frame(P), int) --> !.
-sym_value(value(width), _, P, int(128, P), int) --> !.
-sym_value(value(height), _, P, int(64, P), int) --> !.
+sym_value(value(N), _, P, int(V, P), int) --> { screen_const(N, V) }, !.
 sym_value(fact(_, [], _, _, _, _), N, P, query(N, [], P), bool) --> !.
 sym_value(fact(_, Fs, _, _, _, _), N, P, name(N, P), err) --> !,
     { length(Fs, W) },
@@ -393,7 +395,8 @@ call_sym(fact(_, Fields, _, _, _, _), F, Args, P, Ctx, Sc0, Sc, query(F, RArgs, 
     ).
 call_sym(function(Types, T), F, Args, P, Ctx, Sc0, Sc, fn(F, RArgs, P), T) --> !,
     (   { same_length(Args, Types) }
-    ->  typed_args(Args, Types, Ctx, Sc0, Sc, RArgs)
+    ->  { maplist(shape_of(F), Types, ArgTypes) },
+        typed_args(Args, ArgTypes, Ctx, Sc0, Sc, RArgs)
     ;   { length(Types, A), length(Args, G), Sc = Sc0, RArgs = [] },
         err(arity, [F, A, G], P)
     ).
@@ -407,15 +410,43 @@ call_sym(value(F), F, Args, P, Ctx, Sc0, Sc, fn(F, RArgs, P), int) -->
         err(size_needs_sprite, [F], P)
     ).
 call_sym(action(_), F, Args, P, _, Sc, Sc, call(F, Args, P), err) --> !,
-    err(action_in_expr, [F], P).
+    (   { shape_kind(F) } -> err(shape_in_expr, [F], P) ; err(action_in_expr, [F], P) ).
 call_sym(S, F, Args, P, _, Sc, Sc, call(F, Args, P), err) -->
     { sym_kind(S, K) },
     err(not_callable, [F, K], P).
 
 typed_args([], [], _, Sc, Sc, []) --> [].
 typed_args([A|As], [T|Ts], Ctx, Sc0, Sc, [R|Rs]) -->
-    ex(A, T, Ctx, Sc0, Sc1, R, _),
+    typed_arg(T, A, Ctx, Sc0, Sc1, R),
     typed_args(As, Ts, Ctx, Sc1, Sc, Rs).
+
+%   A shape argument remembers its function, for the message.
+shape_of(F, shape, shape(F)) :- !.
+shape_of(_, T, T).
+
+typed_arg(shape(F), A, Ctx, Sc0, Sc, R) --> !, shape_arg(A, F, Ctx, Sc0, Sc, R).
+typed_arg(T, A, Ctx, Sc0, Sc, R) --> ex(A, T, Ctx, Sc0, Sc, R, _).
+
+%   A shape: a drawing action written as an argument of touches or
+%   onscreen (spec, Built-ins: Functions about shapes).
+shape_arg(call(K, Args, P), _, Ctx, Sc0, Sc, shape(K, RArgs, P)) -->
+    { shape_kind(K), Ctx = ctx(Syms, _, _), sym(Syms, K, action(Types)) }, !,
+    (   { same_length(Args, Types) }
+    ->  typed_args(Args, Types, Ctx, Sc0, Sc, RArgs)
+    ;   { length(Types, W), length(Args, G), Sc = Sc0, RArgs = [] },
+        err(arity, [K, W, G], P)
+    ).
+shape_arg(A, F, _, Sc, Sc, A) -->
+    { pos_of(A, P) },
+    err(not_a_shape, [F], P).
+
+shape_kind(pixel).
+shape_kind(line).
+shape_kind(rect).
+shape_kind(fill).
+shape_kind(circle).
+shape_kind(disc).
+shape_kind(draw).
 
 qargs([], [], _, Sc, Sc, []) --> [].
 qargs([A|As], [field(_, FT)|Fs], Ctx, Sc0, Sc, [R|Rs]) -->
@@ -555,6 +586,7 @@ fold(sprite(S, _), c(S)) --> !.
 fold(sound(S, _), c(S)) --> !.
 fold(insert(_, As, _), nc) --> !, fold_list(As).
 fold(action(_, As, _), nc) --> !, fold_list(As).
+fold(shape(_, As, _), nc) --> !, fold_list(As).
 fold(place(_, _), nc) --> !.
 fold(query(_, As, _), nc) --> !, fold_list(As).
 fold(count(Cs, _), nc) --> !, fold_list(Cs).

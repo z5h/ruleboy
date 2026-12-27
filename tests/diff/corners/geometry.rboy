@@ -1,21 +1,62 @@
 # golden: frames=1
-# Pictures, distances and angles (spec, Built-ins): sizes, onscreen and
-# touches at their edges, dx and dy at compass points and halves, angle
-# rounding and wrapping, distance rounding and overflow.
+# Pictures, shapes, distances and angles (spec, Built-ins): sizes;
+# onscreen and touches for each kind of shape at their edges, lit and
+# unlit sprite pixels, far off the screen, at the end of the whole
+# numbers (a rect whose right edge would be past it has no right edge
+# there) and with empty shapes; dx and
+# dy at compass points and halves, angle rounding and wrapping, distance
+# rounding and overflow.
 phases p.
 state go key().
+const min_int = -2147483647 - 1.
 sprite pic = art
   "###"
   "#.#".
+sprite hat = art
+  "#"
+  ".".
 const size = width(pic) * 10 + height(pic).
 start: first.
   -first => go.
 p:
   go => number(0, 0, size).
-  go => onscreen(pic, 125, 62) | pixel(1, 0).
-  go => onscreen(pic, 126, 0) | pixel(2, 0).
-  go => touches(pic, 0, 0, pic, 2, 1) | pixel(3, 0).
-  go => touches(pic, 0, 0, pic, 3, 0) | pixel(4, 0).
+  go => onscreen(draw(pic, 125, 62)) | pixel(1, 5).
+  go => onscreen(draw(pic, 126, 0)) | pixel(2, 5).
+  go => onscreen(draw(hat, 0, 63)) | pixel(3, 5).
+  go => onscreen(draw(pic, 0, 63)) | pixel(4, 5).
+  go => onscreen(fill(500, 500, 0, 5)) | pixel(5, 5).
+  go => onscreen(circle(64, 32, -1)) | pixel(6, 5).
+  go => onscreen(line(0, 0, 127, 63)) | pixel(7, 5).
+  go => onscreen(disc(2, 2, 3)) | pixel(8, 5).
+  go => touches(draw(pic, 0, 0), draw(pic, 2, 1)) | pixel(9, 5).
+  go => touches(draw(pic, 0, 0), pixel(1, 1)) | pixel(10, 5).
+  go => touches(fill(0, 0, 3, 2), pixel(1, 1)) | pixel(11, 5).
+  go => touches(rect(0, 0, 3, 3), pixel(1, 1)) | pixel(12, 5).
+  go => touches(line(0, 0, 4, 2), pixel(1, 0)) | pixel(13, 5).
+  go => touches(line(0, 0, 4, 2), pixel(1, 1)) | pixel(14, 5).
+  go => touches(disc(0, 0, 2), pixel(2, 1)) | pixel(15, 5).
+  go => touches(disc(0, 0, 2), pixel(2, 2)) | pixel(16, 5).
+  go => touches(circle(0, 0, 2), pixel(1, 1)) | pixel(17, 5).
+  go => touches(circle(0, 0, 2), pixel(2, 1)) | pixel(18, 5).
+  go => touches(fill(-1000, -1000, 10, 10), disc(-995, -1003, 3)) | pixel(19, 5).
+  go => touches(line(min_int, 0, 2147483647, 1), pixel(0, 1)) | pixel(20, 5).
+  go => touches(line(min_int, 0, 2147483647, 1), pixel(0, 0)) | pixel(21, 5).
+  go => touches(line(0, 0, 10, 10), line(0, 10, 10, 0)) | pixel(22, 5).
+  go => touches(line(0, 0, 10, 10), line(1, 0, 11, 10)) | pixel(23, 5).
+  go => touches(line(0, 0, 1, 1), line(0, 1, 1, 0)) | pixel(24, 5).
+  go => touches(fill(0, 0, 0, 5), fill(0, 0, 5, 5)) | pixel(25, 5).
+  go => touches(disc(0, 0, 2), disc(5, 0, 2)) | pixel(26, 5).
+  go => touches(disc(0, 0, 2), disc(4, 0, 2)) | pixel(27, 5).
+  go => touches(disc(0, 0, 10), disc(1, 1, 1)) | pixel(28, 5).
+  go => touches(draw(pic, 0, 0), disc(1, 1, 1)) | pixel(29, 5).
+  go => touches(rect(0, 0, 10, 10), line(2, 2, 7, 7)) | pixel(30, 5).
+  go => touches(rect(0, 0, 10, 10), line(2, 2, 12, 5)) | pixel(31, 5).
+  go => touches(circle(0, 0, 2), circle(0, 0, 1)) | pixel(32, 5).
+  go => touches(pixel(3, 4), pixel(3, 4)) | pixel(33, 5).
+  go => touches(rect(2147483640, 0, 100, 3), pixel(2147483647, 1)) | pixel(34, 5).
+  go => touches(fill(2147483640, 0, 100, 3), pixel(2147483647, 1)) | pixel(35, 5).
+  go => touches(disc(2147483647, 0, 5), fill(2147483647, -1, 1, 3)) | pixel(36, 5).
+  go => touches(rect(2147483640, -5, 9, 20), circle(2147483647, 1, 1)) | pixel(37, 5).
   go => number(1, 0, dx(10, 90)), number(1, 1, dy(10, 0)), number(1, 2, dx(1, 30)), number(1, 3, dx(-1, 30)), number(1, 4, dy(10, -45)).
   go => number(2, 0, angle(0, 0, 1, -1)), number(2, 1, angle(0, 0, -1, -1000)), number(2, 2, angle(5, 5, 5, 5)), number(2, 3, angle(0, 0, -3, 0)).
   go => number(3, 0, distance(0, 0, 3, 4)), number(3, 1, distance(0, 0, 2, 2)), number(3, 2, manhattan(1, 2, -3, 7)).

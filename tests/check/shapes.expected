@@ -1,0 +1,6 @@
+tests/check/shapes.rboy:8:11: `disc` can be a shape only inside `touches` or `onscreen`; to draw it, put it on its own in the rule body.
+tests/check/shapes.rboy:9:11: `onscreen` takes 1 value, but this has 3.
+tests/check/shapes.rboy:10:19: `touches` needs a shape here, like `disc(X, Y, 3)` or `draw(ball_pic, X, Y)`.
+tests/check/shapes.rboy:11:19: `touches` needs a shape here, like `disc(X, Y, 3)` or `draw(ball_pic, X, Y)`.
+tests/check/shapes.rboy:12:20: `line` takes 4 values, but this has 3.
+tests/check/shapes.rboy:13:25: This should be a sprite, but it is a number.

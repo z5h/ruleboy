@@ -95,33 +95,25 @@ void rb_draw_sprite(const uint8_t *img, uint8_t frame, int32_t x, int32_t y)
    time (rb_fill.h): Arduboy2's fillRect draws pixel by pixel. */
 void rb_fill(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (rb_clip_rect(&x, &y, &w, &h))
-        rb_fill_buffer(arduboy.getBuffer(), (uint8_t)x, (uint8_t)y,
-                       (uint8_t)(x + w), (uint8_t)(y + h), 1);
+    rb_fill_rect(arduboy.getBuffer(), x, y, w, h, 1);
 }
 
 void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    if (rb_clip_rect(&x, &y, &w, &h))
-        rb_fill_buffer(arduboy.getBuffer(), (uint8_t)x, (uint8_t)y,
-                       (uint8_t)(x + w), (uint8_t)(y + h), 0);
+    rb_fill_rect(arduboy.getBuffer(), x, y, w, h, 0);
 }
 
-/* The outline's four edges, each a clipped line. */
+/* The outline's four edges, each a fill one pixel thick. */
 void rb_rect(int32_t x, int32_t y, int32_t w, int32_t h)
 {
-    int32_t r, b;
-    if (!rb_rect_corners(&x, &y, w, h, &r, &b)) return;
-    rb_line(x, y, r, y);
-    rb_line(x, b, r, b);
-    rb_line(x, y, x, b);
-    rb_line(r, y, r, b);
+    rb_rect_buffer(arduboy.getBuffer(), x, y, w, h);
 }
 
+/* drawLine's pixels for the whole line, but only its columns (or rows)
+   on the screen are visited (rb_draw.h). */
 void rb_line(int32_t x1, int32_t y1, int32_t x2, int32_t y2)
 {
-    if (rb_clip_line(&x1, &y1, &x2, &y2))
-        arduboy.drawLine((int16_t)x1, (int16_t)y1, (int16_t)x2, (int16_t)y2, WHITE);
+    rb_line_buffer(arduboy.getBuffer(), x1, y1, x2, y2);
 }
 
 void rb_pixel(int32_t x, int32_t y)

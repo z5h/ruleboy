@@ -1,0 +1,4 @@
+tests/check/cap_const.rboy:10:21: `s` is not a constant, so it can't be a `cap`; use a number or a `const`.
+tests/check/cap_const.rboy:11:21: I don't know what `nothing` is; check the spelling, or declare it.
+tests/check/cap_const.rboy:12:1: `cap` must be between 1 and 255, not 256.
+tests/check/cap_const.rboy:14:1: `max_x` is a built-in name, so pick a different name.

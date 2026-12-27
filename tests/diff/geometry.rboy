@@ -29,10 +29,33 @@ move:
 
 measure:
   thing(S, _, _) => number(0, 0, width(S) * 10 + height(S)).
-  thing(S, X, Y) => onscreen(S, X, Y) | pixel(1, 1).
-  thing(S, X, Y) => onscreen(S, X + 125, Y + 60) | pixel(2, 2).
-  thing(S, X, Y), thing(T, X2, Y2) => touches(S, X, Y, T, X2, Y2) | pixel(X, Y).
-  go => touches(dot, random(-5, 5), random(-5, 5), blob, 0, 0) | pixel(3, 3).
+  thing(S, X, Y) => onscreen(draw(S, X, Y)) | pixel(1, 1).
+  thing(S, X, Y) => onscreen(draw(S, X + 125, Y + 60)) | pixel(2, 2).
+  thing(S, X, Y), thing(T, X2, Y2) => touches(draw(S, X, Y), draw(T, X2, Y2)) | pixel(X, Y).
+  go => touches(draw(dot, random(-5, 5), random(-5, 5)), draw(blob, 0, 0)) | pixel(3, 3).
+  thing(S, X, Y) => touches(draw(S, X, Y), disc(random(-4, 9), random(-4, 9), random(-1, 4))) | pixel(4, 4).
+  thing(S, X, Y) => touches(draw(S, X, Y), circle(random(-4, 9), random(-4, 9), random(-1, 4))) | pixel(4, 5).
+  thing(S, X, Y) => touches(draw(S, X, Y), line(random(-9, 9), random(-9, 9), random(-9, 9), random(-9, 9))) | pixel(4, 6).
+  thing(S, X, Y) => touches(draw(S, X, Y), rect(random(-6, 6), random(-6, 6), random(-1, 9), random(-1, 9))) | pixel(4, 7).
+  thing(S, X, Y) => onscreen(line(X * 30, Y * 15, random(-9, 140), random(-9, 70))) | pixel(5, 0).
+  go => touches(line(random(-20, 20), random(-20, 20), random(-20, 20), random(-20, 20)),
+                line(random(-20, 20), random(-20, 20), random(-20, 20), random(-20, 20))) | pixel(5, 1).
+  go => touches(line(random(-32768, 32767) * 65536, random(-32768, 32767) * 65536, random(-32768, 32767) * 65536, random(-32768, 32767) * 65536),
+                line(random(-32768, 32767) * 65536, random(-32768, 32767) * 65536, random(-32768, 32767) * 65536, random(-32768, 32767) * 65536)) | pixel(5, 2).
+  go => touches(line(random(-32768, 32767) * 65536, random(-9, 9), random(-32768, 32767) * 65536, random(-9, 9)),
+                disc(random(-9, 9), random(-9, 9), random(0, 300))) | pixel(5, 3).
+  go => touches(circle(random(-9, 9), random(-9, 9), random(-1, 12)), circle(random(-9, 9), random(-9, 9), random(-1, 12))) | pixel(5, 4).
+  go => touches(disc(random(-9, 9), random(-9, 9), random(-1, 6)), disc(random(-9, 9), random(-9, 9), random(-1, 6))) | pixel(5, 5).
+  go => touches(circle(random(-9, 9), random(-9, 9), random(-1, 6)), disc(random(-9, 9), random(-9, 9), random(-1, 6))) | pixel(5, 6).
+  go => touches(rect(random(-9, 9), random(-9, 9), random(-2, 12), random(-2, 12)),
+                rect(random(-9, 9), random(-9, 9), random(-2, 12), random(-2, 12))) | pixel(5, 7).
+  go => touches(rect(random(-9, 9), random(-9, 9), random(-2, 12), random(-2, 12)), circle(random(-9, 9), random(-9, 9), random(-1, 6))) | pixel(5, 8).
+  go => touches(fill(random(-9, 9), random(-9, 9), random(-2, 12), random(-2, 12)), line(random(-20, 20), random(-20, 20), random(-20, 20), random(-20, 20))) | pixel(5, 9).
+  go => touches(fill(random(-32768, 32767) * 65536, random(-32768, 32767) * 65536, 2147483647, 2147483647),
+                rect(random(-32768, 32767) * 65536, random(-32768, 32767) * 65536, 2147483647, random(1, 9))) | pixel(5, 10).
+  go => touches(pixel(random(-3, 3), random(-3, 3)), line(-3, random(-3, 3), 3, random(-3, 3))) | pixel(5, 11).
+  go => onscreen(disc(random(-4, 132), random(-4, 68), random(-1, 5))) | pixel(5, 12).
+  go => onscreen(rect(random(-2, 2), random(-2, 2), random(124, 130), random(60, 66))) | pixel(5, 13).
   go => number(0, tall, width(dot) + height(blob)).
   go => number(0, 1, dx(random(-200, 200), random(-1000, 1000))),
         number(0, 2, dy(random(-200, 200), random(-1000, 1000))).

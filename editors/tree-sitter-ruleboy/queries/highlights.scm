@@ -60,9 +60,9 @@
 ; sprites and sounds
 
 ((symbol) @variable.builtin
-  (#any-of? @variable.builtin "frame" "width" "height"))
+  (#any-of? @variable.builtin "frame" "width" "height" "max_x" "max_y"))
 ((symbol) @constant
-  (#not-any-of? @constant "frame" "width" "height"))
+  (#not-any-of? @constant "frame" "width" "height" "max_x" "max_y"))
 
 ; Declared names
 

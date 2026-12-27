@@ -33,8 +33,8 @@
 <p>Here is how the basket in Star catch moves:</p>
 
 <pre><code class="language-ruleboy">move:
-  held(left),  -basket(X) =&gt; onscreen(basket_pic, X - 2, 60) | basket(X - 2).
-  held(right), -basket(X) =&gt; onscreen(basket_pic, X + 2, 60) | basket(X + 2).</code></pre>
+  held(left),  -basket(X) =&gt; onscreen(draw(basket_pic, X - 2, 60)) | basket(X - 2).
+  held(right), -basket(X) =&gt; onscreen(draw(basket_pic, X + 2, 60)) | basket(X + 2).</code></pre>
 
 <p><em>When left is held and there's a basket at X, and the basket would still be on the screen at X − 2, remove that basket and add one at X − 2.</em> The <code>-</code> means "remove this fact".</p>
 

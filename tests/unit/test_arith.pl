@@ -3,13 +3,23 @@
 
 :- begin_tests(arith).
 
-% Spec: `/` truncates toward zero; `%` takes the sign of the dividend.
+% Spec: `/` truncates toward zero; `%` is never negative.
 test(div_truncates_toward_zero) :-
     int_op(/, -7, 2, V, ok), V == -3,
     int_op(/, 7, -2, W, ok), W == -3.
-test(rem_sign_of_dividend) :-
-    int_op('%', -7, 2, V, ok), V == -1,
-    int_op('%', 7, -2, W, ok), W == 1.
+test(rem_never_negative) :-
+    int_op('%', -1, 2, A, ok), A == 1,
+    int_op('%', -7, 3, B, ok), B == 2,
+    int_op('%', -7, -3, C, ok), C == 2,
+    int_op('%', 7, -3, D, ok), D == 1,
+    int_op('%', -6, 3, E, ok), E == 0,
+    int_op('%', -1, 128, F, ok), F == 127.
+test(rem_at_the_ends_of_the_whole_numbers) :-
+    int_op('%', -2147483648, -1, A, ok), A == 0,
+    int_op('%', -1, -2147483648, B, ok), B == 2147483647,
+    int_op('%', -2147483648, -2147483648, C, ok), C == 0,
+    int_op('%', -2147483648, 3, D, ok), D == 1,
+    int_op('%', 2147483647, -2147483648, E, ok), E == 2147483647.
 test(div_by_zero_is_zero) :-
     int_op(/, 5, 0, V, div_zero), V == 0,
     int_op('%', 5, 0, W, div_zero), W == 0.
@@ -36,17 +46,6 @@ test(sine_table_is_the_formula) :-
 test(tangent_table_is_the_formula) :-
     forall(between(0, 89, K),
            ( tangent_table(K, T), T =:= round(tan((K + 0.5) * pi / 180) * 65536) )).
-
-test(onscreen_edges) :-
-    onscreen(12, 4, 0, 0), onscreen(12, 4, 116, 60),
-    \+ onscreen(12, 4, 117, 60), \+ onscreen(12, 4, 116, 61),
-    \+ onscreen(12, 4, -1, 0), \+ onscreen(12, 4, 2147483647, 0).
-test(touches_shares_a_pixel) :-
-    touches(3, 3, 10, 58, 12, 4, 0, 60),        % bottom row on the top row
-    \+ touches(3, 3, 10, 57, 12, 4, 0, 60),     % just above
-    \+ touches(3, 3, 12, 58, 12, 4, 0, 60),     % just to the right
-    touches(3, 3, 11, 58, 12, 4, 0, 60),
-    \+ touches(3, 3, -3, 58, 12, 4, 0, 60).
 
 test(steps_at_the_compass_points) :-
     step_dx(10, 0, A, _), A == 0,   step_dy(10, 0, B, _), B == -10,

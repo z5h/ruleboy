@@ -50,6 +50,8 @@
 :- use_module('../interp/dump').
 :- use_module(library(pairs)).
 :- use_module(library(apply)).
+:- use_module(library(lists)).
+:- use_module(library(occurs)).
 
 :- initialization(main, main).
 
@@ -295,7 +297,9 @@ build(File, Checked, OutDir, Options, Ino) :-
                        write(S, Text),
                        close(S)),
     directory_file_path(Dir, 'rb_config.h', Config),
-    findall(D, ( config_define(Opt, D), option(Opt, Options) ), Defs),
+    findall(D, ( config_define(Opt, D), option(Opt, Options) ), Defs0),
+    shape_kinds(IR, Kinds),
+    append(Defs0, [Kinds], Defs),
     atomic_list_concat(Defs, Lines),
     format(string(ConfigText), "/* Build options, written by ruleboy build. */~n~w", [Lines]),
     setup_call_cleanup(open(Config, write, CS), write(CS, ConfigText), close(CS)),
@@ -312,6 +316,24 @@ write_runtime_file(Dir, R) :-
 
 config_define(debug(true), '#define RB_DEBUG 1\n').
 config_define(profile(true), '#define RB_PROFILE 1\n').
+
+%   RB_SH_KINDS: a bit for each kind of shape the program uses in
+%   touches or onscreen, numbered as runtime/rb_platform.h numbers them,
+%   so rb_shapes.h leaves out the code for the others.
+shape_kinds(IR, Line) :-
+    findall(Bit, ( sub_term(S, IR), nonvar(S), S = shape(K, _, _),
+                   shape_number(K, N), Bit is 1 << N ), Bits0),
+    sort(Bits0, Bits),
+    sum_list(Bits, Mask),
+    format(atom(Line), '#define RB_SH_KINDS ~d\n', [Mask]).
+
+shape_number(pixel, 0).
+shape_number(line, 1).
+shape_number(rect, 2).
+shape_number(fill, 3).
+shape_number(circle, 4).
+shape_number(disc, 5).
+shape_number(draw, 6).
 
 %!  script(+Options, -Script, -Status)
 %

@@ -139,14 +139,28 @@ sketch(Info, Plans, Source) -->
 foldl_dcg(_, []) --> [].
 foldl_dcg(G, [X|Xs]) --> call(G, X), foldl_dcg(G, Xs).
 
-% ---- sprite sizes, for width, height, onscreen and touches (spec,
-% Built-ins: Functions about pictures). A sprite value is its number.
+% ---- sprite sizes, for width and height (spec, Built-ins: Functions
+% about pictures), and sprites as shapes, for touches and onscreen.
+% A sprite value is its number.
 
 sprite_sizes(info(_, _, [], _, _, _, _, _)) --> !.
-sprite_sizes(info(_, _, Sprites, _, _, _, _, _)) -->
+sprite_sizes(info(_, _, Sprites, _, Fps, _, _, _)) -->
     size_fn(rb_sprite_w, Sprites),
     size_fn(rb_sprite_h, Sprites),
+    l('RB_FN rb_shape rb_sprite_shape(int32_t s, int32_t x, int32_t y) {'),
+    l('rb_shape r = { RB_SH_DRAW, x, y, 0, 0, 0, 0 };'),
+    l('switch (s) {'),
+    foldl_dcg(shape_case(Fps), Sprites),
+    l('}'),
+    l('return r;'),
+    l('}'),
     l('').
+
+%   The current animation frame, as in draw_case.
+shape_case(Fps, sp(N, Id, Frames, _, _)) -->
+    { length(Frames, Nf), P is max(1, Fps // Nf) },
+    f('case ~d: r.img = spr_~w; r.frame = (uint8_t)((rb_frame_value() / ~d) % ~d); break;',
+      [Id, N, P, Nf]).
 
 size_fn(Fn, Sprites) -->
     f('RB_FN int32_t ~w(int32_t s) {', [Fn]),
@@ -962,6 +976,17 @@ ex(fn(F, Xs, _), Env, T, S0, S) --> !,
     exprs(Xs, Env, As, S0, S1),
     { temp(T, S1, S) },
     fn_call(F, As, T).
+%   A shape is an rb_shape local; its value is the local's address.
+ex(shape(draw, Xs, _), Env, A, S0, S) --> !,
+    exprs(Xs, Env, [AS, AX, AY], S0, S1),
+    { temp(T, S1, S), format(atom(A), '&~w', [T]) },
+    f('rb_shape ~w = rb_sprite_shape(~w, ~w, ~w);', [T, AS, AX, AY]).
+ex(shape(K, Xs, _), Env, A, S0, S) --> !,
+    exprs(Xs, Env, As, S0, S1),
+    { temp(T, S1, S), format(atom(A), '&~w', [T]),
+      length(As, N), Pad is 4 - N, length(Zs, Pad), maplist(=('0'), Zs),
+      append(As, Zs, Four), comma(Four, L), upcase_atom(K, UK) },
+    f('rb_shape ~w = { RB_SH_~w, ~w, 0, 0 };', [T, UK, L]).
 ex(query(Ty, Args, P), Env, T, S0, S) --> !,
     { helper(first, [query(Ty, Args, P)], Env, _, Call, S0, S1),
       temp(T, S1, S) },
@@ -995,12 +1020,8 @@ fn_call(random, [A, B], T) --> f('int32_t ~w = rb_random(~w, ~w);', [T, A, B]).
 fn_call(every, [A], T) --> f('int32_t ~w = rb_every(~w);', [T, A]).
 fn_call(width, [S], T) --> f('int32_t ~w = rb_sprite_w(~w);', [T, S]).
 fn_call(height, [S], T) --> f('int32_t ~w = rb_sprite_h(~w);', [T, S]).
-fn_call(onscreen, [S, X, Y], T) -->
-    f('int32_t ~w = rb_onscreen(rb_sprite_w(~w), rb_sprite_h(~w), ~w, ~w);',
-      [T, S, S, X, Y]).
-fn_call(touches, [S1, X1, Y1, S2, X2, Y2], T) -->
-    f('int32_t ~w = rb_touches(rb_sprite_w(~w), rb_sprite_h(~w), ~w, ~w, rb_sprite_w(~w), rb_sprite_h(~w), ~w, ~w);',
-      [T, S1, S1, X1, Y1, S2, S2, X2, Y2]).
+fn_call(onscreen, [S], T) --> f('int32_t ~w = rb_onscreen(~w);', [T, S]).
+fn_call(touches, [S1, S2], T) --> f('int32_t ~w = rb_touches(~w, ~w);', [T, S1, S2]).
 fn_call(dx, [L, A], T) --> f('int32_t ~w = rb_dx(~w, ~w);', [T, L, A]).
 fn_call(dy, [L, A], T) --> f('int32_t ~w = rb_dy(~w, ~w);', [T, L, A]).
 fn_call(angle, [X1, Y1, X2, Y2], T) -->

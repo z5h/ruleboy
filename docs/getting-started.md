@@ -88,14 +88,14 @@ and its rules:
 
 ```ruleboy
 move:
-  held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
-  held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
+  held(left),  -basket(X) => onscreen(draw(basket_pic, X - 2, 60)) | basket(X - 2).
+  held(right), -basket(X) => onscreen(draw(basket_pic, X + 2, 60)) | basket(X + 2).
 ```
 
 Read the first rule aloud: *when left is held, and there's a basket at X, and the basket would still be on the screen at X − 2, then remove that basket and add one at X − 2.*
 
 - A rule can have several heads, separated by commas. All of them must match for the rule to run.
-- Between `=>` and `|` is the rule's **guard**: conditions that must be true too. `onscreen(basket_pic, X - 2, 60)` is a built-in **function**: it is true when the whole picture, drawn at (X − 2, 60), fits on the screen. Ruleboy knows how big `basket_pic` is, so you don't have to. If it's false, the rule does nothing, so the basket stops at the edge.
+- Between `=>` and `|` is the rule's **guard**: conditions that must be true too. `onscreen(draw(basket_pic, X - 2, 60))` is a built-in **function**: it is true when drawing the basket at (X − 2, 60) would put all of it on the screen. Inside `onscreen`, `draw(…)` doesn't draw anything; it only says which pixels to look at. Ruleboy knows what `basket_pic` looks like, so you don't have to work out its size. If it's false, the rule does nothing, so the basket stops at the edge.
 - "Moving" the basket is really replacing it: the old fact is removed and a new one is added. There is no way to change a fact in place.
 
 There is one more thing to know, and it matters a lot later: **a fact added in a phase can't be seen until the next phase.** The new basket shows up in `draw`, not in the rest of `move`. So if both arrows are held, the first rule removes the basket and adds a new one, and the second rule finds no basket left: the first rule wins.
@@ -175,11 +175,11 @@ phases move, fall, catch, draw.
 
 ```ruleboy
 catch:
-  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
+  basket(B), -star(X, Y), -score(N) => touches(draw(star_pic, X, Y), draw(basket_pic, B, 60))
     | score(N + 1), caught.
 ```
 
-This rule has three heads: the basket (which it keeps), a star (which it removes) and the score (which it replaces). The guard uses another built-in function, `touches`: it is true when the star's picture at (X, Y) and the basket's picture at (B, 60) cover at least one pixel in common. A rule can be split over several lines; it ends at the full stop.
+This rule has three heads: the basket (which it keeps), a star (which it removes) and the score (which it replaces). The guard uses another built-in function, `touches`: it is true when the star drawn at (X, Y) and the basket drawn at (B, 60) would light at least one pixel in common. Only lit pixels count, so a star that falls into the basket's open top is caught when it reaches the bottom, or when it clips a side. `touches` works with every drawing action, so `touches(disc(X, Y, 3), line(0, 50, 127, 50))` asks whether a ball touches a line. A rule can be split over several lines; it ends at the full stop.
 
 Then, in `draw`, show the score and play a sound:
 
@@ -244,8 +244,8 @@ The rules that move things should only run while the game is on, so they get a n
 
 ```ruleboy
 move:
-  game(playing), held(left),  -basket(X) => onscreen(basket_pic, X - 2, 60) | basket(X - 2).
-  game(playing), held(right), -basket(X) => onscreen(basket_pic, X + 2, 60) | basket(X + 2).
+  game(playing), held(left),  -basket(X) => onscreen(draw(basket_pic, X - 2, 60)) | basket(X - 2).
+  game(playing), held(right), -basket(X) => onscreen(draw(basket_pic, X + 2, 60)) | basket(X + 2).
   game(over), pressed(a) => restart.
 ```
 
@@ -269,7 +269,7 @@ The `catch` phase gets a second rule, which ends the game at the third miss:
 
 ```ruleboy
 catch:
-  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
+  basket(B), -star(X, Y), -score(N) => touches(draw(star_pic, X, Y), draw(basket_pic, B, 60))
     | score(N + 1), caught.
   -game(playing), misses(3) => game(over).
 ```
@@ -329,7 +329,7 @@ Most Arduboy games are written in C++ with the Arduboy2 library. For comparison,
 
 ```ruleboy
 catch:
-  basket(B), -star(X, Y), -score(N) => touches(star_pic, X, Y, basket_pic, B, 60)
+  basket(B), -star(X, Y), -score(N) => touches(draw(star_pic, X, Y), draw(basket_pic, B, 60))
     | score(N + 1), caught.
 ```
 
@@ -343,9 +343,11 @@ catch:
     }
 ```
 
+Arduboy2's `collide` compares the pictures' rectangles, so the C++ basket catches a star as soon as it reaches the rim. Comparing lit pixels, as `touches` does, would take a loop over both pictures.
+
 The C++ version is about twice as long (102 lines to 44, not counting blank lines and comments), mostly because it has to say how: the array of stars, the `live` marker on each, the loops, the order in which everything happens each frame. In Ruleboy, the store, the loops and the order of a frame come from the facts and phases you declare.
 
-The C++ version is smaller on the Arduboy: 9816 bytes of flash to Ruleboy's 13022, and 1250 bytes of RAM to 1278. The difference is Ruleboy's runtime and the more general code it generates; both versions leave most of the Arduboy's 28672 bytes free.
+The C++ version is smaller on the Arduboy: 9816 bytes of flash to Ruleboy's 15286, and 1250 bytes of RAM to 1278. The difference is Ruleboy's runtime and the more general code it generates; both versions leave most of the Arduboy's 28672 bytes free.
 
 What Ruleboy gives in return: it checks before you play that the game fits in memory and can't take too long in a frame; the web runner shows every fact and every rule that ran; and every rule's effect is in one place, instead of spread through `loop()`.
 

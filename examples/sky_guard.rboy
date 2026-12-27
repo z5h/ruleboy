@@ -7,14 +7,15 @@ const ground = 56.
 const base_x = 62.
 const rise = 12.          # frames a rocket takes to reach the sight
 const big = 10.           # the largest blast
+const missiles = 8.       # the most missiles falling at once
 
 enum mode = playing | over.
 
 state city(i: 0..5) key(i).
-state missile(sx: 0..127, tx: 0..127, x: 0..127, y: 0..ground) cap 8.
-state rocket(tx: 0..127, ty: 0..47, t: 0..rise) cap 3.
-state blast(x: 0..127, y: 0..63, r: 0..big, growing: bool) cap 12.
-state sight(x: 0..127, y: 0..47) key().
+state missile(sx: 0..max_x, tx: 0..max_x, x: 0..max_x, y: 0..ground) cap missiles.
+state rocket(tx: 0..max_x, ty: 0..47, t: 0..rise) cap 3.
+state blast(x: 0..max_x, y: 0..max_y, r: 0..big, growing: bool) cap 12.
+state sight(x: 0..max_x, y: 0..47) key().
 state timer(n: 0..255) key().
 state score(n: u16) key().
 state best(n: u16) key().
@@ -63,7 +64,7 @@ buttons:
 # can move diagonally.
 aim_x:
   game(playing), held(left),  -sight(X, Y) => sight(max(0, X - 2), Y).
-  game(playing), held(right), -sight(X, Y) => sight(min(127, X + 2), Y).
+  game(playing), held(right), -sight(X, Y) => sight(min(max_x, X + 2), Y).
 
 aim_y:
   game(playing), held(up),   -sight(X, Y) => sight(X, max(0, Y - 2)).
@@ -84,7 +85,7 @@ fly:
   # The timer counts down to the next missile, which starts somewhere
   # along the top and aims at a city.
   game(playing), -timer(T) => T > 0 | timer(T - 1).
-  game(playing), score(N), -timer(T) => T == 0, count(missile(_, _, _, _)) < 8, S = random(0, 127)
+  game(playing), score(N), -timer(T) => T == 0, count(missile(_, _, _, _)) < missiles, S = random(0, max_x)
     | timer(max(10, 50 - N / 2)), missile(S, 10 + 21 * random(0, 5), S, 0).
 
 hit:

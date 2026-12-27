@@ -9,6 +9,4 @@ start: go.
 p:
   s(X) => number(0, 0, width(pic, X)).
   s(X) => number(0, 8, width(X)).
-  s(X) => onscreen(5, X, 0) | pixel(0, 0).
-  s(X) => touches(pic, X, 0, pic, 0) | pixel(0, 0).
   s(X) => number(0, 16, dx(X)).

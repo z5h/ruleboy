@@ -14,8 +14,6 @@
             int_abs/3,              % +A, -Value, -Flag
             wrap32/2,               % +Int, -Wrapped
             saturate/4,             % +Value, +Lo, +Hi, -Saturated
-            onscreen/4,             % +W, +H, +X, +Y
-            touches/8,              % +W1, +H1, +X1, +Y1, +W2, +H2, +X2, +Y2
             step_dx/4,              % +Len, +Angle, -Value, -Flags
             step_dy/4,              % +Len, +Angle, -Value, -Flags
             angle_to/6,             % +X1, +Y1, +X2, +Y2, -Value, -Flags
@@ -29,8 +27,8 @@
 :- use_module(library(lists)).
 
 %   SWI-Prolog's // truncates toward zero by default (ISO flag
-%   integer_rounding_function = toward_zero) and rem takes the sign of the
-%   dividend, matching C.
+%   integer_rounding_function = toward_zero), matching C. `%` is never
+%   negative (spec, Arithmetic): from 0 to |B| - 1, whatever the signs.
 
 int_op(Op, A, B, V, Flag) :-
     (   memberchk(Op, [/, '%']), B =:= 0
@@ -44,7 +42,7 @@ op_value(+, A, B, R) :- R is A + B.
 op_value(-, A, B, R) :- R is A - B.
 op_value(*, A, B, R) :- R is A * B.
 op_value(/, A, B, R) :- R is A // B.
-op_value('%', A, B, R) :- R is A rem B.
+op_value('%', A, B, R) :- R is A mod abs(B).
 
 int_neg(A, V, Flag) :- int_op(-, 0, A, V, Flag).
 
@@ -58,20 +56,10 @@ saturate(V, Lo, Hi, S) :-
     S is max(Lo, min(Hi, V)).
 
 % ---------------------------------------------------------------------
-% Pictures, distances and angles (spec, Built-ins). Each returns the
-% value and the list of Flags of its steps, in order, so callers report
-% them in the same order as the runtime (runtime/rb_common.c).
-
-%!  onscreen(+W, +H, +X, +Y) is semidet.
-%   A W x H sprite at (X, Y) is all on the screen. Exact, no overflow.
-onscreen(W, H, X, Y) :-
-    X >= 0, Y >= 0, X + W =< 128, Y + H =< 64.
-
-%!  touches(+W1, +H1, +X1, +Y1, +W2, +H2, +X2, +Y2) is semidet.
-%   The two rectangles share a pixel. Exact, no overflow.
-touches(W1, H1, X1, Y1, W2, H2, X2, Y2) :-
-    X1 < X2 + W2, X2 < X1 + W1,
-    Y1 < Y2 + H2, Y2 < Y1 + H1.
+% Distances and angles (spec, Built-ins). Each returns the value and the
+% list of Flags of its steps, in order, so callers report them in the
+% same order as the runtime (runtime/rb_common.c). Shapes (touches,
+% onscreen) are in interp/shapes.pl.
 
 %!  step_dx(+Len, +Angle, -V, -Flags)
 %!  step_dy(+Len, +Angle, -V, -Flags)

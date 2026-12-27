@@ -352,8 +352,17 @@
           "value": "cap"
         },
         {
-          "type": "SYMBOL",
-          "name": "int"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "int"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_symbol"
+            }
+          ]
         }
       ]
     },

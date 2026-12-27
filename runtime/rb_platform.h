@@ -71,11 +71,22 @@ int32_t rb_sat(int32_t v, int32_t lo, int32_t hi);
 int32_t rb_random(int32_t lo, int32_t hi);
 int32_t rb_every(int32_t n);
 
-/* Functions about pictures (sizes from the sketch's rb_sprite_w/h) and
-   about distances and angles. */
-int32_t rb_onscreen(int32_t w, int32_t h, int32_t x, int32_t y);
-int32_t rb_touches(int32_t w1, int32_t h1, int32_t x1, int32_t y1,
-                   int32_t w2, int32_t h2, int32_t x2, int32_t y2);
+/* Shapes, for touches and onscreen (spec, Built-ins: Shapes): a drawing
+   action's kind and arguments. For RB_SH_DRAW, a and b are x and y, and
+   img and frame are what rb_draw_sprite would get. */
+enum { RB_SH_PIXEL, RB_SH_LINE, RB_SH_RECT, RB_SH_FILL, RB_SH_CIRCLE,
+       RB_SH_DISC, RB_SH_DRAW };
+typedef struct {
+    uint8_t kind;
+    int32_t a, b, c, d;
+    const uint8_t *img;     /* PROGMEM sprite data */
+    uint8_t frame;
+} rb_shape;
+
+int32_t rb_touches(const rb_shape *s, const rb_shape *t);
+int32_t rb_onscreen(const rb_shape *s);
+
+/* Functions about distances and angles. */
 int32_t rb_dx(int32_t len, int32_t a);
 int32_t rb_dy(int32_t len, int32_t a);
 int32_t rb_angle(int32_t x1, int32_t y1, int32_t x2, int32_t y2);

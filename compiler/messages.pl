@@ -213,6 +213,8 @@ message(bound_range, [N]) -->
     [ "A range must stay between -32768 and 32767, but this end is ~d."-[N] ].
 message(option_twice, [Opt]) -->
     [ "`~w` is given twice here; keep one."-[Opt] ].
+message(cap_not_const, [N]) -->
+    [ "`~w` is not a constant, so it can't be a `cap`; use a number or a `const`."-[N] ].
 message(cap_range, [N]) -->
     [ "`cap` must be between 1 and 255, not ~d."-[N] ].
 message(key_field, [F]) -->
@@ -287,6 +289,10 @@ message(enum_unknown_type, [V]) -->
     [ "I can't tell what kind of value `~w` is here; compare it with a variable, like `M == ~w`."-[V, V] ].
 message(action_in_expr, [N]) -->
     [ "`~w` is an action, so it can only be used on its own in a rule body."-[N] ].
+message(shape_in_expr, [N]) -->
+    [ "`~w` can be a shape only inside `touches` or `onscreen`; to draw it, put it on its own in the rule body."-[N] ].
+message(not_a_shape, [F]) -->
+    [ "`~w` needs a shape here, like `disc(X, Y, 3)` or `draw(ball_pic, X, Y)`."-[F] ].
 message(insert_system, [N]) -->
     [ "`~w` is made by the game system, so a rule can't add it."-[N] ].
 message(insert_flag, [N]) -->

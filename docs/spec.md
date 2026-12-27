@@ -68,7 +68,7 @@ All values are small whole numbers or names. Facts can't hold fractions, text or
 | --- | --- | --- |
 | `i8`, `u8` | −128…127, 0…255 | 1 byte |
 | `i16`, `u16` | −32768…32767, 0…65535 | 2 bytes |
-| `lo..hi` (a range) | lo…hi; each bound is a whole number or a named constant, possibly negated, within the `i16` range | the smallest of the above that fits |
+| `lo..hi` (a range) | lo…hi; each bound is a whole number, a named constant, or one of the screen constants `width`, `height`, `max_x` and `max_y`, possibly negated, within the `i16` range | the smallest of the above that fits |
 | `bool` | `true`, `false` | 1 byte |
 | an enum | its declared values (at most 256) | 1 byte |
 | `sprite`, `sound` | the names of declared sprites or sounds | 1 byte |
@@ -80,7 +80,7 @@ The `i` types are *signed* (they can be negative) and the `u` types *unsigned*; 
 Expressions are worked out as signed 32-bit whole numbers (−2147483648…2147483647); the compiler may use smaller C types where it can prove the result fits.
 
 - `/` divides and drops any remainder, rounding toward zero: `7 / 2` is 3 and `-7 / 2` is −3.
-- `%` is the remainder, with the sign of the number being divided: `-7 % 2` is −1.
+- `%` is the remainder, and is never negative: `a % b` is the number from 0 up to (but not including) the size of b that differs from a by a whole multiple of b. So `7 % 3` is 1, `-1 % 2` is 1 and `-7 % 3` is 2. The sign of b doesn't matter: `-7 % -3` is 2 too. This makes `%` good for wrapping around: when X is 0, `(X - 1) % width` is 127, the right edge of the screen. `/` rounds toward zero, so `-7 / 2` is −3 while `-7 % 2` is 1.
 - Dividing by zero, or taking a remainder by zero, gives 0 and sets the *error flag*, a marker that something went wrong (see Runtime errors under [Compilation](#compilation)).
 - A result outside the 32-bit range, too big or too small, wraps around and sets the error flag.
 
@@ -121,7 +121,7 @@ How tightly operators bind, tightest first: unary `-`; then `* / %`; then `+ -`;
 
 Declarations may appear in any order. Apart from enum values and the frames of an animated sprite, every name must be different from every other: fact types (flags included), enums, constants, sprites, sounds, phases and rules all share one set of names.
 
-**Constants.** `const tile = 8.` gives a name to a value. The value is a *constant* whole-number expression: one the compiler can work out before the game runs, from numbers, other constants, `width` and `height`, and the size of a sprite, `width(p)` or `height(p)` (see [Built-ins](#built-ins)). It is copied in wherever the name is used.
+**Constants.** `const tile = 8.` gives a name to a value. The value is a *constant* whole-number expression: one the compiler can work out before the game runs, from numbers, other constants, the screen constants `width`, `height`, `max_x` and `max_y`, and the size of a sprite, `width(p)` or `height(p)` (see [Built-ins](#built-ins)). It is copied in wherever the name is used.
 
 **Enums.** `enum mode = playing | won | lost.` declares a type with exactly these values. The built-in enum `button` is `left | right | up | down | a | b`.
 
@@ -133,7 +133,7 @@ state name(field: type, …) [cap N] [key(field, …)].
 
 - A type with no fields leaves out the parentheses: `state got_coin key().`
 - Every declared type is a *state* type: its facts stay until removed. The only events are the button events and flags (see [Built-ins](#built-ins)). A one-time signal, such as "a coin was collected", is a state fact that a later phase removes: `-got_coin => sound(blip).`
-- `cap N` (1 ≤ N ≤ 255) is the most facts of this type that can be alive at once. It is required, unless the type already has a limit: `key()` implies 1, and set storage (see [Storage](#storage)) implies the size of the type's domain.
+- `cap N` (1 ≤ N ≤ 255) is the most facts of this type that can be alive at once. N is a whole number or a named constant, such as `const balls = 5.` It is required, unless the type already has a limit: `key()` implies 1, and set storage (see [Storage](#storage)) implies the size of the type's domain.
 - `key(f1, …)` allows at most one fact for each combination of those fields' values; `key(x, y)` allows one wall per square. `key()` allows at most one fact of the type at all (a *singleton*). An insertion that would break the key is dropped when the step commits.
 
 **Sprites.**
@@ -329,6 +329,9 @@ Let S be the facts visible when the step starts. During the step, the **readable
 | --- | --- | --- |
 | `frame` | u16 | the number of frames since power-on; after 65535 it goes back to 0 |
 | `width`, `height` | whole number | 128 and 64, the screen's size in pixels |
+| `max_x`, `max_y` | whole number | 127 and 63, the x of the rightmost column and the y of the bottom row |
+
+These four are the *screen constants*: they may also be used in constants, range bounds and `cap`.
 
 **Functions**
 
@@ -339,15 +342,24 @@ Let S be the facts visible when the step starts. During the step, the **readable
 | `random(lo, hi)` | a whole number from lo to hi, both included, from a 16-bit *xorshift* random number generator |
 | `every(n)` | `true` when `frame % n == 0`, that is, once every n frames |
 
-**Functions about pictures.** Here p and q are sprite names. A sprite's size is known before the game runs, so these save working out sizes by hand.
+**Functions about pictures.** Here p is a sprite name. A sprite's size is known before the game runs, so these save working out sizes by hand.
 
 | Call | Result |
 | --- | --- |
 | `width(p)`, `height(p)` | the size of sprite p, in pixels. These two may also be used in constants: `const right_edge = width - width(basket_pic).` |
-| `onscreen(p, x, y)` | `true` when all of sprite p, drawn with its top-left corner at (x, y), is on the screen: x ≥ 0, y ≥ 0, x + width(p) ≤ 128 and y + height(p) ≤ 64 |
-| `touches(p, x1, y1, q, x2, y2)` | `true` when sprite p drawn at (x1, y1) and sprite q drawn at (x2, y2) cover at least one pixel in common: x1 < x2 + width(q), x2 < x1 + width(p), y1 < y2 + height(q) and y2 < y1 + height(p). Each sprite counts as its whole rectangle, unlit pixels too, so the empty corners of a round picture can touch |
 
-The sums in `onscreen` and `touches` are worked out exactly, so they never overflow.
+**Functions about shapes.** Inside `touches` and `onscreen`, a drawing action (`pixel`, `line`, `rect`, `fill`, `circle`, `disc` or `draw`) stands for a *shape*: the pixels it would light on a screen as big as the whole numbers go (see [Shapes](#shapes)). Nothing is drawn.
+
+| Call | Result |
+| --- | --- |
+| `touches(s1, s2)` | `true` when shapes s1 and s2 have at least one pixel in common. `touches(draw(star_pic, X, Y), draw(basket_pic, B, 60))` is true when a lit pixel of the star would land on a lit pixel of the basket |
+| `onscreen(s)` | `true` when every pixel of shape s is on the screen. `onscreen(draw(basket_pic, X, 60))` is true when drawing the basket at (X, 60) would not cut any of it off |
+
+- Only a sprite's lit pixels count, at its current animation frame, so the empty corners of a round picture touch nothing. For a sprite's whole rectangle, use `fill(X, Y, width(p), height(p))`.
+- Pixels off the screen count too, so two shapes can touch far off the screen.
+- A shape with no pixels, like `fill(X, Y, 0, 5)`, touches nothing and counts as on the screen.
+- Shapes may appear only as the arguments of `touches` and `onscreen`.
+- Everything here is worked out exactly, so it never overflows.
 
 **Functions about distances and angles.** An *angle* is a whole number of degrees, measured like a compass: 0 is up, 90 is right, 180 is down and 270 is left. Any whole number works as an angle: 360 is the same as 0, and −90 the same as 270.
 
@@ -361,14 +373,14 @@ The sums in `onscreen` and `touches` are worked out exactly, so they never overf
 Exactly how these round, so that every platform gets the same numbers:
 
 - In `angle`, `distance` and `manhattan`, the difference across (x2 − x1) and then the difference down (y2 − y1, or y1 − y2 for `angle`) are worked out like any subtraction, so an overflow there is an error, as usual (see [Arithmetic](#arithmetic)).
-- `dx` and `dy` use a table of 91 sines: S(d) is sin(d°) × 16384, rounded to the nearest whole number, for d from 0 to 90. For any angle a, first take a % 360, made positive by adding 360 if needed; call that b. Then sin a is S(b) if b ≤ 90, S(180 − b) if b ≤ 180, −S(b − 180) if b ≤ 270, and −S(360 − b) otherwise; and cos a is sin(a + 90). `dx(len, a)` is len × sin a / 16384, and `dy(len, a)` is −len × cos a / 16384, each rounded to the nearest whole number, halves away from zero. The only results too big for 32 bits are `dx(-2147483648, 270)` and `dy(-2147483648, 0)` (and the same angles plus any multiple of 360), which would be 2147483648; they overflow as usual.
+- `dx` and `dy` use a table of 91 sines: S(d) is sin(d°) × 16384, rounded to the nearest whole number, for d from 0 to 90. For any angle a, first take a % 360 (from 0 to 359); call that b. Then sin a is S(b) if b ≤ 90, S(180 − b) if b ≤ 180, −S(b − 180) if b ≤ 270, and −S(360 − b) otherwise; and cos a is sin(a + 90). `dx(len, a)` is len × sin a / 16384, and `dy(len, a)` is −len × cos a / 16384, each rounded to the nearest whole number, halves away from zero. The only results too big for 32 bits are `dx(-2147483648, 270)` and `dy(-2147483648, 0)` (and the same angles plus any multiple of 360), which would be 2147483648; they overflow as usual.
 - `angle` works with e = x2 − x1 (how far right) and n = y1 − y2 (how far up). It uses a table of 90 tangents: T(k) is tan((k + ½)°) × 65536, rounded to the nearest whole number, for k from 0 to 89. For two whole numbers u > 0 and v ≥ 0, let D(u, v) be the number of k for which v × 65536 ≥ u × T(k): the angle whose tangent is v / u, rounded to the nearest degree (halves up). Then the result is D(n, e) when e ≥ 0 and n > 0; 90 + D(e, −n) when e > 0 and n ≤ 0; 180 + D(−n, −e) when e ≤ 0 and n < 0; 270 + D(−e, n) when e < 0 and n ≥ 0; and 0 when e and n are both 0. A result of 360 becomes 0. The products are worked out exactly.
 - `distance` is the square root of dx² + dy², worked out exactly and then rounded to the nearest whole number (a square root of a whole number is never exactly halfway). A result above 2147483647 overflows as usual.
 - `manhattan` is exactly the expression `abs(x2 - x1) + abs(y2 - y1)`, overflow and all.
 
 On the Arduboy, the random number generator starts from electrical noise, so each game is different. In the web runner and the tests it starts from a number called the *seed*, so that a game can be played again exactly. The web runner picks a seed at random and shows it under the screen; add `?seed=N` to the page's address to play with seed N again. Calls happen in canonical order, so a given seed always produces the same game.
 
-**Actions** (in bodies only). Coordinates are in pixels from the top-left corner. Anything off the screen is simply not drawn (*clipped*).
+**Actions** (in bodies only). Coordinates are in pixels from the top-left corner. Each drawing action lights the pixels of its shape (see [Shapes](#shapes)) that are on the screen; the rest are simply not drawn (*clipped*).
 
 | Action | Effect |
 | --- | --- |
@@ -385,9 +397,25 @@ On the Arduboy, the random number generator starts from electrical noise, so eac
 | `sound(s)` | start playing sound s, replacing any sound already playing |
 | `restart` | run the `restart` phase at the end of this frame |
 
-A circle or disc with r = 0 is one pixel. A negative r draws nothing, and an r above 255 is drawn as 255. The pixels are exactly those of Arduboy2's `drawCircle` and `fillCircle` (the *midpoint* circle algorithm).
-
 The screen is cleared at the start of each frame, so everything visible is drawn again in every frame, usually by rules in the last phase that remove nothing. Later drawing covers earlier drawing.
+
+### Shapes
+
+These are the pixels of each shape on a screen as big as the whole numbers go: from −2147483648 to 2147483647 across and down. Drawing lights the ones on the real screen; `touches` and `onscreen` look at all of them. A shape that would reach past the whole numbers, like a very wide `fill`, has no pixels out there, and those pixels don't count. The pixels are exactly those that Arduboy2's own drawing functions light, which are named in brackets.
+
+| Shape | Pixels |
+| --- | --- |
+| `pixel(x, y)` | the pixel (x, y) |
+| `fill(x, y, w, h)` | every pixel (px, py) with x ≤ px < x + w and y ≤ py < y + h; none if w ≤ 0 or h ≤ 0 (`fillRect`) |
+| `rect(x, y, w, h)` | the pixels of `fill(x, y, w, h)` on its edge: those with px = x, px = x + w − 1, py = y or py = y + h − 1 (`drawRect`) |
+| `line(x1, y1, x2, y2)` | in each column from the left end to the right end, one pixel: the one nearest to the straight line from the centre of one end pixel to the centre of the other. When two are equally near, it is the one nearer the left end's row. A *steep* line, one that goes further up or down than across, works the same with rows instead of columns, from the top end to the bottom end (`drawLine`, Bresenham's algorithm) |
+| `circle(x, y, r)` | an outline, with its centre at (x, y) and radius r (`drawCircle`, the *midpoint* circle algorithm) |
+| `disc(x, y, r)` | a filled circle: for r ≥ 1, each pixel (x + a, y + b) with a² + b² − max(\|a\|, \|b\|) < r²; for r = 0, the one pixel (x, y) (`fillCircle`) |
+| `draw(p, x, y)` | the lit pixels of sprite p, at its current animation frame, with its top-left corner at (x, y) |
+
+A negative radius gives a circle or disc no pixels, and a radius above 255 counts as 255. A line whose two ends are the same pixel is that one pixel.
+
+Some shapes take longer to compare than others. `touches` with a sprite may look at each of its pixels. Two lines that run nearly side by side for a long way take the longest: the time grows with how far they run together. Lines that cross, or that stay a few hundred pixels long, are quick.
 
 ## Static checks
 
@@ -409,8 +437,9 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - A state type without `cap` that has neither `key()` nor set storage.
 - In a grid or list: a legend type without exactly two (grid) or one (list) whole number or range fields; a legend character listed twice; a character whose column or row is outside the range of its field; more facts of one type than its `cap`, or two facts with the same key. A list with more than one row.
 - Sprite rows of different lengths; a sprite larger than 128×64; animation frames of different sizes; a character in a sprite row other than `#`, `.` or a space.
-- A name declared twice, except the consecutive frames of one sprite. A constant, enum, fact type, flag, sprite or sound can't have a built-in name: the button events, `button` and its values, `start` and `restart`, `frame`, `width`, `height`, the functions and the actions. Phases and rules may reuse them, because their names are never used as values (a phase called `draw` is common), and so may the values of your own enums (see [Name resolution](#name-resolution)).
+- A name declared twice, except the consecutive frames of one sprite. A constant, enum, fact type, flag, sprite or sound can't have a built-in name: the button events, `button` and its values, `start` and `restart`, `frame`, the screen constants, the functions and the actions. Phases and rules may reuse them, because their names are never used as values (a phase called `draw` is common), and so may the values of your own enums (see [Name resolution](#name-resolution)).
 - A string anywhere except in sprite, grid and list rows or as the text of `text`.
+- An argument of `touches` or `onscreen` that isn't a shape; an action anywhere else in an expression.
 - A rule body that adds an event (a button event or a flag).
 - Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside the `i16` range, or a range whose low bound is above its high bound; a sound's pitch or length outside 0…65535.
 - Store memory above the budget. The message lists the bytes each type uses (see [Memory](#memory)).
@@ -523,13 +552,14 @@ item        = const_decl | enum_decl | fact_decl | sprite_decl | sound_decl
 const_decl  = "const" name "=" expr "." ;
 enum_decl   = "enum" name "=" name { "|" name } "." ;
 fact_decl   = "state" name [ "(" field { "," field } ")" ]
-              { "cap" int | "key" "(" [ name { "," name } ] ")" } "." ;
-                                                      (* "key": a name, read as the option only here *)
+              { "cap" ( int | name ) | "key" "(" [ name { "," name } ] ")" } "." ;
+                                                      (* "key": a name, read as the option only here;
+                                                         cap's name: a constant *)
 field       = name ":" type ;
 type        = "i8" | "u8" | "i16" | "u16" | "bool" | "sprite" | "sound"
             | bound ".." bound
             | name ;                                   (* an enum *)
-bound       = [ "-" ] ( int | name ) ;                (* name: a constant *)
+bound       = [ "-" ] ( int | name ) ;                (* name: a constant or screen constant *)
 sprite_decl = "sprite" name "=" "art" string { string } "." ;
 sound_decl  = "sound" name "=" "[" note { "," note } "]" "." ;
 note        = int ":" int ;                           (* Hz : ms *)
@@ -735,7 +765,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Fire:** a rule *fires* on a tuple when the heads match and the guard is true; its body is then carried out.
 - **Flag:** an event with no fields, added when its phase starts and cleared when it ends.
 - **Frame:** one picture of the game; every frame runs every phase once.
-- **Function:** a built-in name that works out a value from the values in its brackets, such as `abs(X)` or `onscreen(pic, X, Y)`. Unlike a query, it doesn't look at the facts.
+- **Function:** a built-in name that works out a value from the values in its brackets, such as `abs(X)` or `distance(X, Y, 0, 0)`. Unlike a query, it doesn't look at the facts.
 - **Group:** conditions separated by commas, which must all hold; locals bound in it are visible to its later conditions.
 - **Guard:** conditions between `=>` and `|` that must be true for a rule to fire.
 - **Head:** a fact pattern before `=>`, which must match a fact for the rule to fire; with `-`, the fact is removed. (`-all{…}` is a special head that always matches.)
@@ -745,7 +775,10 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Pool:** storage as a row of slots, one fact per slot.
 - **Query:** a fact pattern used inside an expression, asking whether matching facts exist.
 - **Readable:** a fact that rules can see in the current step: visible when the step began and not yet removed.
+- **Remainder:** what `%` gives: what is left over after taking away as many whole copies of the divisor as fit. In Ruleboy it is never negative.
 - **Saturate:** clamp a value to the nearest one that fits a field's range.
+- **Screen constants:** `width`, `height`, `max_x` and `max_y`, the screen's size and its last column and row (128, 64, 127 and 63).
+- **Shape:** the pixels a drawing action would light, used by `touches` and `onscreen` to compare things without drawing them.
 - **Set:** storage as two bits (live and born) per possible fact; for small domains whose key covers every field.
 - **Signal:** a fact with no fields used to pass a message to a later phase, such as `got_coin`.
 - **Step:** one pass of a phase's rules over the facts; a phase runs as one step.

@@ -26,6 +26,25 @@ state door(x: u8) cap 2 key(x).
     (key (name))))
 
 ================================================================================
+cap and range bounds may be constants
+================================================================================
+
+state ball(x: 0..max_x, d: -width..width) cap balls.
+
+--------------------------------------------------------------------------------
+
+(program
+  (fact_decl
+    name: (name)
+    (field_decl
+      name: (name)
+      type: (range_type (bound (int)) (bound (symbol))))
+    (field_decl
+      name: (name)
+      type: (range_type (bound (symbol)) (bound (symbol))))
+    (cap (symbol))))
+
+================================================================================
 flags, then rules, then the next phase block
 ================================================================================
 

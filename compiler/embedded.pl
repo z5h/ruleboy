@@ -22,7 +22,7 @@
 
 %   The files copied into every sketch folder, in this order.
 runtime_files([ 'rb_platform.h', 'rb_fill.h', 'rb_draw.h', 'rb_text.h',
-                'rb_circle.h', 'rb_common.c', 'platform_headless.c',
+                'rb_circle.h', 'rb_shapes.h', 'rb_common.c', 'platform_headless.c',
                 'platform_arduboy.cpp', 'platform_web.c' ]).
 
 %   Read only by the web runner.

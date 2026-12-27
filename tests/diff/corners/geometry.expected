@@ -1,19 +1,55 @@
 step 0 frame 0 phase start
-fire start:12
+fire start:20
 fact go
 step 1 frame 0 phase restart
 fact go
 step 2 frame 0 phase p
-fire p:14
-fire p:15
-fire p:17
-fire p:19
-fire p:20
-fire p:21
 fire p:22
+fire p:23
+fire p:25
+fire p:27
+fire p:28
+fire p:29
+fire p:31
+fire p:33
+fire p:35
+fire p:37
+fire p:40
+fire p:41
+fire p:42
+fire p:44
+fire p:49
+fire p:50
+fire p:51
+fire p:53
+fire p:55
+fire p:57
+fire p:58
+fire p:60
+fire p:61
+fire p:62
+fire p:63
 action number 0 0 32
-action pixel 1 0
-action pixel 3 0
+action pixel 1 5
+action pixel 3 5
+action pixel 5 5
+action pixel 6 5
+action pixel 7 5
+action pixel 9 5
+action pixel 11 5
+action pixel 13 5
+action pixel 15 5
+action pixel 18 5
+action pixel 19 5
+action pixel 20 5
+action pixel 22 5
+action pixel 27 5
+action pixel 28 5
+action pixel 29 5
+action pixel 31 5
+action pixel 33 5
+action pixel 35 5
+action pixel 36 5
 action number 1 0 10
 action number 1 1 -10
 action number 1 2 1

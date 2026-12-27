@@ -203,6 +203,7 @@ norm(Ctx, neg(A0, P), neg(A, P)) :- !, norm(Ctx, A0, A).
 norm(Ctx, not(A0, P), not(A, P)) :- !, norm(Ctx, A0, A).
 norm(Ctx, query(T, As0, P), query(T, As, P)) :- !, maplist(norm(Ctx), As0, As).
 norm(Ctx, fn(F, As0, P), fn(F, As, P)) :- !, maplist(norm(Ctx), As0, As).
+norm(Ctx, shape(K, As0, P), shape(K, As, P)) :- !, maplist(norm(Ctx), As0, As).
 norm(Ctx, count(Cs0, P), count(Cs, P)) :- !, maplist(norm(Ctx), Cs0, Cs).
 norm(Ctx, group(Cs0, P), group(Cs, P)) :- !, maplist(norm(Ctx), Cs0, Cs).
 norm(Ctx, let(V, E0, P), let(V, E, P)) :- !, norm(Ctx, E0, E).
