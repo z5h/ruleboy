@@ -109,6 +109,7 @@ token_class(var, _, _, var) :- !.
 token_class(anon, _, _, var) :- !.
 token_class(int, _, _, num) :- !.
 token_class(char, _, _, str) :- !.
+token_class(note, _, _, str) :- !.
 token_class(string, _, _, str) :- !.
 token_class(punct, P, _, op) :- memberchk(P, ['=>', '|', '@', '->']), !.
 token_class(name, N, Syms, Class) :- name_class(N, Syms, Class), !.

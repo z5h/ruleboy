@@ -98,7 +98,8 @@ module.exports = grammar({
       'sound', field('name', $.name), '=', '[', sep1($.note, ','), ']', '.',
     ),
 
-    note: $ => seq($.int, ':', $.int),
+    // A pitch in Hz, or a note, rest or drum in quotes: 'C', '-', 'F#1', 'kick'.
+    note: $ => seq(field('pitch', choice($.int, $.char, $.note_name)), ':', $.int),
 
     fps_decl: $ => seq('fps', $.int, '.'),
 
@@ -209,6 +210,9 @@ module.exports = grammar({
     int: _ => token(choice(/0x[0-9A-Fa-f]+/, /0b[01]+/, /[0-9]+/)),
 
     char: _ => token(seq("'", choice(/[^'\\\n]/, "''", /\\[^\n]+?/), "'")),
+
+    // Two or more characters in single quotes: a note name in a sound.
+    note_name: _ => token(seq("'", /[^'\\\n][^'\\\n]+/, "'")),
 
     string: _ => token(seq('"', repeat(choice(/[^"\\\n]/, '""', /\\[^\n]/)), '"')),
 

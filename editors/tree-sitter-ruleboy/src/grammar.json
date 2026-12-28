@@ -490,8 +490,25 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "SYMBOL",
-          "name": "int"
+          "type": "FIELD",
+          "name": "pitch",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "int"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "char"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "note_name"
+              }
+            ]
+          }
         },
         {
           "type": "STRING",
@@ -1679,6 +1696,26 @@
                 "value": "\\\\[^\\n]+?"
               }
             ]
+          },
+          {
+            "type": "STRING",
+            "value": "'"
+          }
+        ]
+      }
+    },
+    "note_name": {
+      "type": "TOKEN",
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "'"
+          },
+          {
+            "type": "PATTERN",
+            "value": "[^'\\\\\\n][^'\\\\\\n]+"
           },
           {
             "type": "STRING",

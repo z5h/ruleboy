@@ -430,7 +430,10 @@ express Statement of Purpose.
                         arrays hold lines and text is the dump block
      handlers.error(e)  each error line: e = { text, rule, phase, frame };
                         rule is "" for errors at commit
-     handlers.sound(p)  rb_sound: p is the address of the tone array */
+     handlers.sound(p)  rb_sound: p is the address of the tone array
+     handlers.song(p)   rb_plat_song, at the end of each frame of a game
+                        that uses `song`: p is the address of the song's
+                        tone array, or 0 for none */
 
 function rbTrace(memory, handlers) {
   const decoder = new TextDecoder();
@@ -473,7 +476,8 @@ function rbTrace(memory, handlers) {
       fires = []; actions = []; facts = []; errors = [];
       handlers.block(block);
     },
-    rb_sound(p) { if (handlers.sound) handlers.sound(p); }
+    rb_sound(p) { if (handlers.sound) handlers.sound(p); },
+    rb_plat_song(p) { if (handlers.song) handlers.song(p); }
   };
 }
 
@@ -519,27 +523,94 @@ function soundOn() {
     gain = audio.createGain();
     gain.gain.value = 0;
     gain.connect(audio.destination);
+    duck = audio.createGain();
+    duck.connect(audio.destination);
   }
   if (audio.state === "suspended") audio.resume();
 }
 
+/* The tone array at address p, as [Hz, seconds] pairs. */
+function readTones(p) {
+  const words = new Uint16Array(mem.buffer, p), out = [];
+  for (let i = 0; words[i] !== 0x8000; i += 2) out.push([words[i] & 0x7FFF, words[i + 1] / 1000]);
+  return out;
+}
+
 function playTones(p) {
   if (!audio || muted) return;
-  const words = new Uint16Array(mem.buffer, p);
   if (osc) { osc.stop(); osc = null; }
   osc = audio.createOscillator();
   osc.type = "square";
   osc.connect(gain);
-  let t = audio.currentTime;
-  for (let i = 0; words[i] !== 0x8000; i += 2) {
-    const hz = words[i] & 0x7FFF, ms = words[i + 1];
+  const now = audio.currentTime;
+  let t = now;
+  for (const [hz, s] of readTones(p)) {
     osc.frequency.setValueAtTime(hz || 440, t);
     gain.gain.setValueAtTime(hz ? 0.05 : 0, t);
-    t += ms / 1000;
+    t += s;
   }
   gain.gain.setValueAtTime(0, t);
   osc.start();
   osc.stop(t + 0.01);
+  duckSong(now, t);
+}
+
+/* Songs (spec, Built-ins: Actions, `song`), as on the Arduboy: the song's
+   clock starts when it is first asked for, a sound cuts it off, and it
+   goes on where the clock says. Here the song has its own oscillator,
+   always running by the clock; while a sound plays, `duck` silences it.
+   Each frame schedules the song a little way ahead. */
+let song = null;            /* { p, tones, len, start }: times in audio seconds */
+let songOsc = null, songGain = null, duck = null;
+let songNext = 0, songIndex = 0;   /* the next tone to schedule, and when */
+const SONG_AHEAD = 0.4;
+
+function songStop() {
+  if (songOsc) { songOsc.stop(); songOsc = null; }
+}
+
+function duckSong(from, to) {
+  duck.gain.cancelScheduledValues(from);
+  duck.gain.setValueAtTime(0, from);
+  duck.gain.setValueAtTime(1, to);
+}
+
+/* Called at the end of every frame of a game that uses `song`. */
+function songFrame(p) {
+  if (!audio) return;
+  if (!p) { songStop(); song = null; return; }
+  const now = audio.currentTime;
+  if (!song || song.p !== p) {
+    songStop();
+    const tones = readTones(p);
+    song = { p, tones, len: tones.reduce((n, [, s]) => n + s, 0), start: now };
+  }
+  if (muted || paused || song.len === 0) { songStop(); return; }
+  if (songOsc && songNext < now) songStop();     /* fell behind: start again by the clock */
+  if (!songOsc) {
+    songGain = audio.createGain();
+    songGain.gain.value = 0;
+    songGain.connect(duck);
+    songOsc = audio.createOscillator();
+    songOsc.type = "square";
+    songOsc.connect(songGain);
+    songOsc.start(now);
+    /* Where the clock says the song is: the tone, and how far into it. */
+    let pos = (now - song.start) % song.len, i = 0;
+    while (i < song.tones.length - 1 && pos >= song.tones[i][1]) { pos -= song.tones[i][1]; i++; }
+    songIndex = i;
+    songNext = now - pos;
+  }
+  while (songNext < now + SONG_AHEAD) {
+    const [hz, s] = song.tones[songIndex];
+    const t = Math.max(songNext, now);
+    songOsc.frequency.setValueAtTime(hz || 440, t);
+    songGain.gain.setValueAtTime(hz ? 0.05 : 0, t);
+    songNext += s;
+    songIndex = (songIndex + 1) % song.tones.length;
+  }
+  /* Frames keep pushing this on; if they stop (a hidden tab), so does the song. */
+  songOsc.stop(songNext);
 }
 
 /* ---- The game ---- */
@@ -553,8 +624,10 @@ function start() {
                     (e.rule ? "rule " + e.rule : "at commit") + ": " + e.text.slice(6));
       if (errorLog.length > 200) errorLog.shift();
     },
-    sound(p) { playTones(p); }
+    sound(p) { playTones(p); },
+    song(p) { songFrame(p); }
   });
+  songStop(); song = null;
   return WebAssembly.instantiate(bytes, { env }).then(r => {
     inst = r.instance.exports;
     mem = inst.memory;
@@ -853,10 +926,14 @@ function setButtons() {
   for (const k of keysDown) buttons |= 1 << BUTTON[k];
 }
 
-function togglePause() { paused = !paused; nextDue = performance.now(); dirty = true; }
+function togglePause() { paused = !paused; if (paused) songStop(); nextDue = performance.now(); dirty = true; }
 function stepOnce() { if (paused && inst) runFrame(); }
 function toggleTrace() { tracing = !tracing; dirty = true; }
-function toggleMute() { muted = !muted; if (muted && osc) { osc.stop(); osc = null; } dirty = true; }
+function toggleMute() {
+  muted = !muted;
+  if (muted) { if (osc) { osc.stop(); osc = null; } songStop(); }
+  dirty = true;
+}
 
 /* Full view: only the game. The choice is remembered for the next page;
    ?view=full or ?view=panels in the address chooses too. */

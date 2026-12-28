@@ -77,6 +77,7 @@ The compiler is a pipeline of passes. Each takes terms and returns terms plus a 
 | `resolve.pl` | Builds the symbol table: what every name is (fact type, enum value, constant, sprite, built-in…). Checks declarations. Built-in names live here |
 | `check.pl` | Checks rules: variable scopes, types, and the spec's errors and warnings. Returns the *checked program* that every later pass starts from. (Its module is called `rb_check`, because SWI-Prolog has a library module named `check`) |
 | `arith.pl` | Integer arithmetic exactly as the spec and the C code do it: 32-bit, with wrap-around and division by zero flagged |
+| `notes.pl` | What a quoted note, rest or drum in a sound means, as tones in Hz and milliseconds |
 | `messages.pl` | Every message a user can see, and nothing else does. One plain sentence each, with file, line and column |
 
 **Middle and back end:**
@@ -115,12 +116,13 @@ The generated code calls only the functions declared in `rb_platform.h`. Each pl
 | --- | --- |
 | `rb_platform.h` | The interface between generated code and a platform: screen, buttons, sound, tracing |
 | `rb_common.c` | Shared by every platform: integer helpers, the random number generator, turning buttons into events, the error flag |
-| `rb_config.h` | Build options. Each sketch gets its own copy, written by `build` (`--debug`, `--profile`, and which kinds of shape the game uses) |
+| `rb_config.h` | Build options. Each sketch gets its own copy, written by `build` (`--debug`, `--profile`, which kinds of shape the game uses, and whether it plays a song) |
 | `rb_fill.h` | Filled rectangles, written a byte at a time into the screen buffer |
 | `rb_draw.h` | Fills, rects and lines on the screen, with exactly the pixels of their shapes however far off the screen they reach, shared so the device and the browser draw the same pixels |
 | `rb_shapes.h` | `touches` and `onscreen`, included by `rb_common.c` |
 | `rb_text.h` | Text and numbers, a byte per column, with exactly Arduboy2's pixels |
 | `rb_circle.h` | Circles and discs, with exactly Arduboy2's pixels |
+| `rb_song.h` | Where a looping song is at a given time, so the Arduboy can pick it up again after a sound |
 | `platform_arduboy.cpp` | The Arduboy: Arduboy2 and ArduboyTones |
 | `platform_web.c` | The browser: draws into a screen buffer in WebAssembly memory and calls JavaScript for tracing |
 | `platform_headless.c` | No screen: reads an input script and prints the dump, for the differential tests |
@@ -136,6 +138,7 @@ Complete games, each tested on every change: checked, built for the Arduboy, and
 | `coin_grab.rboy` | Collect the coins in a maze while a ghost chases you. Also the spec's complete example |
 | `sky_guard.rboy` | Stop falling missiles with rockets whose blasts set off more blasts |
 | `maze_walk.rboy` | A maze bigger than the screen; the view follows the player |
+| `jukebox.rboy` | Not a game: three songs (a tune, drums, and both taking turns) to pick from, and a sound to play over them |
 
 ## `tests/`
 
@@ -144,7 +147,7 @@ Complete games, each tested on every change: checked, built for the Arduboy, and
 | `run_unit.pl` | Runs every file in `unit/` |
 | `run_golden.pl` | Runs the golden tests: a command's output compared with a checked-in `.expected` file |
 | `run_docs.pl` | Checks the documents against the code: the tutorial's code blocks (and that each step shows what it adds), the README's and the website's code samples, the spec's complete example, and that the tutorial and examples check cleanly |
-| `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, shapes, layout and cost, interpreter, web source, device |
+| `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, notes, shapes, layout and cost, interpreter, sound data in the generated code, web source, device |
 | `parse/` | `parse` golden tests: the AST of each input, or its syntax error (`err_*.rboy`) |
 | `check/` | `check` golden tests: one input per error and warning, with the exact message text and position |
 | `report/` | `report` golden tests: memory tables and rule costs, including the numbers the spec states |

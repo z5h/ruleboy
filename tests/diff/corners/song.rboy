@@ -1,0 +1,14 @@
+# golden: frames=3
+# song is an action like the others: every call is in the dump, a second
+# call in one frame too (the last one is the song that plays), and so is
+# a call in start. It changes no facts (spec, Actions). A frame with no
+# call stops the song; the dump shows only the calls.
+phases p.
+state on cap 1.
+sound tune = ['C':100, '-':50, 'kick':40, 'hat':0].
+sound other = ['A1':30].
+start: first.
+  -first => on, song(tune).
+p:
+  on => song(other), song(tune).
+  -on => sound(other).

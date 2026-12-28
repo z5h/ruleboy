@@ -299,7 +299,8 @@ build(File, Checked, OutDir, Options, Ino) :-
     directory_file_path(Dir, 'rb_config.h', Config),
     findall(D, ( config_define(Opt, D), option(Opt, Options) ), Defs0),
     shape_kinds(IR, Kinds),
-    append(Defs0, [Kinds], Defs),
+    songs_define(IR, Songs),
+    append(Defs0, [Kinds, Songs], Defs),
     atomic_list_concat(Defs, Lines),
     format(string(ConfigText), "/* Build options, written by ruleboy build. */~n~w", [Lines]),
     setup_call_cleanup(open(Config, write, CS), write(CS, ConfigText), close(CS)),
@@ -326,6 +327,15 @@ shape_kinds(IR, Line) :-
     sort(Bits0, Bits),
     sum_list(Bits, Mask),
     format(atom(Line), '#define RB_SH_KINDS ~d\n', [Mask]).
+
+%   RB_SONGS: 1 if the program calls `song`, so the runtime's song player
+%   is left out of games that don't.
+songs_define(IR, Line) :-
+    (   sub_term(A, IR), nonvar(A), A = action(song, _)
+    ->  V = 1
+    ;   V = 0
+    ),
+    format(atom(Line), '#define RB_SONGS ~d\n', [V]).
 
 shape_number(pixel, 0).
 shape_number(line, 1).

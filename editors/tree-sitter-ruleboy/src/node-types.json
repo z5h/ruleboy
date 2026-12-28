@@ -862,9 +862,28 @@
   {
     "type": "note",
     "named": true,
-    "fields": {},
+    "fields": {
+      "pitch": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "char",
+            "named": true
+          },
+          {
+            "type": "int",
+            "named": true
+          },
+          {
+            "type": "note_name",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
         {
@@ -1330,6 +1349,10 @@
   {
     "type": "not",
     "named": false
+  },
+  {
+    "type": "note_name",
+    "named": true
   },
   {
     "type": "or",

@@ -1,0 +1,60 @@
+# Jukebox: a test of songs, notes and drums. Left and right pick a song,
+# B stops and starts the music, and A plays a zap over it. A zap cuts the
+# song off; when the zap ends, the song carries on where it would have
+# been, as if it had kept playing underneath.
+
+fps 30.
+
+state playing(s: sound) cap 1.
+state music(on: bool) cap 1.
+state zaps(n: 0..9999) cap 1.
+
+# 120 beats a minute: a beat is 500 ms, half a beat 250 ms.
+# A tune in C, four bars, 8 seconds.
+sound melody = ['C':250, 'E':250, 'G':250, 'E':250, 'F':250, 'A':250, 'C1':500,
+                'B':250, 'G':250, 'D':250, 'G':250, 'C1':750, '-':250,
+                'A':250, 'F':250, 'C':250, 'F':250, 'G':250, 'E':250, 'C':500,
+                'D':250, 'F':250, 'E':250, 'D':250, 'C':750, '-':250].
+
+# Drums only, two bars.
+sound drums = ['kick':250, 'hat':250, 'snare':250, 'hat':250,
+               'kick':250, 'kick':250, 'snare':250, 'hat':250,
+               'kick':250, 'hat':250, 'snare':250, 'hat':250,
+               'kick':250, 'hat':250, 'snare':125, 'snare':125, 'snare':250].
+
+# One speaker, so drums and bass take turns: a short hit, then a note.
+sound groove = ['kick':60, 'C-1':190, 'hat':40, 'C':210, 'snare':60, 'G-1':190, 'hat':40, 'C':210,
+                'kick':60, 'A-2':190, 'hat':40, 'A-1':210, 'snare':60, 'E-1':190, 'hat':40, 'A-1':210,
+                'kick':60, 'F-2':190, 'hat':40, 'F-1':210, 'snare':60, 'C-1':190, 'hat':40, 'F-1':210,
+                'kick':60, 'G-2':190, 'hat':40, 'G-1':210, 'snare':60, 'D-1':190, 'snare':40, 'G-1':210].
+
+sound zap = ['C2':80, 'G1':80, 'E1':80, 'C1':160].
+
+phases input, play, draw.
+
+restart:
+  -all{playing, music, zaps} => playing(melody), music(true), zaps(0).
+
+input:
+  pressed(right), -playing(melody) => playing(drums).
+  pressed(right), -playing(drums)  => playing(groove).
+  pressed(right), -playing(groove) => playing(melody).
+  pressed(left),  -playing(melody) => playing(groove).
+  pressed(left),  -playing(drums)  => playing(melody).
+  pressed(left),  -playing(groove) => playing(drums).
+  pressed(b), -music(true)  => music(false).
+  pressed(b), -music(false) => music(true).
+  pressed(a), -zaps(N) => sound(zap), zaps(N + 1).
+
+play:
+  # The song plays while this rule calls it in every frame.
+  music(true), playing(S) => song(S).
+
+draw:
+  playing(melody) => text(40, 16, "Melody").
+  playing(drums)  => text(43, 16, "Drums").
+  playing(groove) => text(43, 16, "Groove").
+  music(true)  => fill(4 + (frame / 15) % 4 * 32, 28, 24, 4).
+  music(false) => text(34, 26, "(stopped)").
+  zaps(N) => text(0, 0, "Jukebox"), text(80, 0, "Zaps"), number(110, 0, N),
+    text(0, 40, "Left/right: song"), text(0, 48, "B: stop/play"), text(0, 56, "A: zap").

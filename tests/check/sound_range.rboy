@@ -5,3 +5,7 @@ start: go.
 p:
   s(X) => number(0, 0, X).
 sound beep = [70000:10].
+# The Arduboy reads bit 15 of a pitch as "loud", and can't time pitches
+# under 16 Hz; 0 is silence.
+sound edges = [0:10, 16:10, 32767:10, 15:10, 32768:10, 1:10].
+sound long = [440:65535, 440:65536].

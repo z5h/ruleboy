@@ -1,0 +1,4 @@
+phases([p])
+sound(tune, [note(pitch('C'), 100), note(pitch('C#1'), 200), note(pitch(-), 50), note(pitch(kick), 40), note(440, 10), note(pitch('Bb-1'), 0)])
+phase_block(p, []):
+  rule(none, p, [head(false, on, [])], [], [call(song, [name(tune)])])

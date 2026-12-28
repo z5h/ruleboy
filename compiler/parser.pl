@@ -235,8 +235,17 @@ rows([row(S, P)|Rs]) -->
 more_rows([row(S, P)|Rs]) --> [tok(string, S, P)], !, more_rows(Rs).
 more_rows([]) --> [].
 
-note(note(Hz, Ms, P)) -->
-    peek(tok(_, _, P)), expect_int(Hz), expect_punct(:), expect_int(Ms).
+%   note(Pitch, Ms, P): Pitch is a whole number of Hz, or pitch(Text) for
+%   a note or drum in single quotes ('C#1', 'kick'); resolve reads it.
+note(note(Pitch, Ms, P)) -->
+    peek(tok(_, _, P)),
+    (   [tok(K, A, _)], { memberchk(K, [char, note]) }
+    ->  { Pitch = pitch(A) }
+    ;   [tok(int, Hz, _)]
+    ->  { Pitch = Hz }
+    ;   expected(note)
+    ),
+    expect_punct(:), expect_int(Ms).
 
 notes([N|Ns]) --> punct(','), !, note(N), notes(Ns).
 notes([]) --> [].

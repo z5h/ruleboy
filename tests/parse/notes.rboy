@@ -1,0 +1,6 @@
+# Notes in quotes (one char is a char token, more is a note token), Hz,
+# rests and drums; and the song action.
+phases p.
+sound tune = ['C':100, 'C#1':200, '-':50, 'kick':40, 440:10, 'Bb-1':0].
+p:
+  on => song(tune).

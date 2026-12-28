@@ -64,6 +64,7 @@
 :- use_module(library(pairs)).
 :- use_module(arith).
 :- use_module(layout).
+:- use_module(notes).
 
 % ---------------------------------------------------------------------
 % Accessors
@@ -143,6 +144,7 @@ builtin(disc, action([int, int, int])).
 builtin(text, action([int, int, str])).
 builtin(number, action([int, int, int])).
 builtin(sound, action([sound])).
+builtin(song, action([sound])).
 builtin(restart, action([])).
 builtin(invert, action([])).
 
@@ -642,10 +644,22 @@ sounds([sound(N, Notes, P)|Ds], Taken, [N-sound(Pairs, P)|Syms]) -->
 sounds([_|Ds], Taken, Syms) --> sounds(Ds, Taken, Syms).
 
 notes([], []) --> [].
-notes([note(Hz, Ms, P)|Ns], [Hz-Ms|Ps]) -->
-    note_value(Hz, P),
+notes([note(Pitch, Ms, P)|Ns], Ps) -->
     note_value(Ms, P),
-    notes(Ns, Ps).
+    note_pairs(Pitch, Ms, P, Ps, Ps1),
+    notes(Ns, Ps1).
+
+%   A pitch in Hz is one tone; a quoted note, rest or drum is read by
+%   notes.pl (spec, Declarations: Sounds).
+note_pairs(pitch(Text), Ms, P, Ps, Rest) --> !,
+    { note_tones(Text, Ms, Result) },
+    (   { Result = ok(Tones) }
+    ->  { append(Tones, Rest, Ps) }
+    ;   { Result = error(Code, Args), Ps = Rest },
+        err(Code, Args, P)
+    ).
+note_pairs(Hz, Ms, P, [Hz-Ms|Rest], Rest) -->
+    (   { Hz =:= 0 ; between(16, 32767, Hz) } -> [] ; err(pitch_range, [Hz], P) ).
 
 note_value(V, P) -->
     (   { V =< 65535 } -> [] ; err(sound_range, [V], P) ).

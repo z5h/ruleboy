@@ -14,7 +14,10 @@
                         arrays hold lines and text is the dump block
      handlers.error(e)  each error line: e = { text, rule, phase, frame };
                         rule is "" for errors at commit
-     handlers.sound(p)  rb_sound: p is the address of the tone array */
+     handlers.sound(p)  rb_sound: p is the address of the tone array
+     handlers.song(p)   rb_plat_song, at the end of each frame of a game
+                        that uses `song`: p is the address of the song's
+                        tone array, or 0 for none */
 
 function rbTrace(memory, handlers) {
   const decoder = new TextDecoder();
@@ -57,6 +60,7 @@ function rbTrace(memory, handlers) {
       fires = []; actions = []; facts = []; errors = [];
       handlers.block(block);
     },
-    rb_sound(p) { if (handlers.sound) handlers.sound(p); }
+    rb_sound(p) { if (handlers.sound) handlers.sound(p); },
+    rb_plat_song(p) { if (handlers.song) handlers.song(p); }
   };
 }

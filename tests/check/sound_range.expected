@@ -1,1 +1,5 @@
-tests/check/sound_range.rboy:7:15: A sound's frequency and duration must be between 0 and 65535, not 70000.
+tests/check/sound_range.rboy:7:15: A pitch must be 0 for silence, or between 16 and 32767 Hz, which the Arduboy can play, not 70000.
+tests/check/sound_range.rboy:10:39: A pitch must be 0 for silence, or between 16 and 32767 Hz, which the Arduboy can play, not 15.
+tests/check/sound_range.rboy:10:46: A pitch must be 0 for silence, or between 16 and 32767 Hz, which the Arduboy can play, not 32768.
+tests/check/sound_range.rboy:10:56: A pitch must be 0 for silence, or between 16 and 32767 Hz, which the Arduboy can play, not 1.
+tests/check/sound_range.rboy:11:26: A note's length must be between 0 and 65535 milliseconds, not 65536.

@@ -194,6 +194,8 @@ sound blip = [1500:30, 2000:50].
 
 A sound is a list of notes, each a pitch in Hz and a length in milliseconds. The `caught` signal is added in `catch` and removed in `draw` while the sound plays, so the sound plays once per catch.
 
+Pitches can also be written as note names, like `'C'`, `'F#1'` or `'Bb-1'`, with `'-'` for a rest and `'kick'`, `'snare'` and `'hat'` for drums. For music, a rule such as `game(playing) => song(tune).` plays a sound over and over, and picks it up again after each sound effect; see Sounds and `song` in the [spec](spec.md).
+
 Here's a question to think about. If two stars land in the basket in the same frame, the first catch removes the score and adds a new one, which the rest of the phase can't see yet. So the second star waits. It's caught a frame later, while it's still at the bottom of the basket.
 
 ## Step 5: missing, and playing again
@@ -353,5 +355,5 @@ What Ruleboy gives in return: it checks before you play that the game fits in me
 
 ## Where next
 
-- [`examples/`](../examples/) has three bigger games: [coin_grab](../examples/coin_grab.rboy) (a maze with a ghost), [sky_guard](../examples/sky_guard.rboy) (stop the missiles) and [maze_walk](../examples/maze_walk.rboy) (a maze bigger than the screen).
+- [`examples/`](../examples/) has three bigger games: [coin_grab](../examples/coin_grab.rboy) (a maze with a ghost), [sky_guard](../examples/sky_guard.rboy) (stop the missiles) and [maze_walk](../examples/maze_walk.rboy) (a maze bigger than the screen), and [jukebox](../examples/jukebox.rboy), which plays songs with notes and drums.
 - The [language specification](spec.md) explains every part of Ruleboy exactly.

@@ -125,6 +125,18 @@ void rb_text(int32_t x, int32_t y, const char *pstr);   /* PROGMEM string */
 void rb_number(int32_t x, int32_t y, int32_t v);
 void rb_sound(const uint16_t *tones);                  /* PROGMEM tones */
 
+/* Songs (RB_SONGS, set by ruleboy build when the game calls `song`).
+   rb_plat_song is called at the end of every frame with the song this
+   frame asked for, or 0 for none: a new song starts its clock, and the
+   same song carries on. rb_plat_song_poll is called between frames too,
+   so that a song picks up again soon after a sound or a part of the song
+   ends. */
+#ifndef RB_SONGS
+#define RB_SONGS 0
+#endif
+void rb_plat_song(const uint16_t *tones);              /* PROGMEM tones, or 0 */
+void rb_plat_song_poll(void);
+
 /* Trace: one block per phase run (docs/implementation.md, Dump format).
    rb_trace_step opens a block and rb_trace_step_end writes it. Between
    them, rb_trace_begin starts a line: kind 'a' an action, 'f' a fact;

@@ -135,6 +135,8 @@ void rb_disc(int32_t x, int32_t y, int32_t r) { (void)x; (void)y; (void)r; }
 void rb_text(int32_t x, int32_t y, const char *pstr) { (void)x; (void)y; (void)pstr; }
 void rb_number(int32_t x, int32_t y, int32_t v) { (void)x; (void)y; (void)v; }
 void rb_sound(const uint16_t *tones) { (void)tones; }
+void rb_plat_song(const uint16_t *tones) { (void)tones; }
+void rb_plat_song_poll(void) {}
 
 /* ---- Input script ---- */
 

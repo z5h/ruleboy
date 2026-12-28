@@ -1,0 +1,11 @@
+# Notes, rests and drums in quotes (spec, Sounds): `tune` is fine, and
+# every note in `bad` but the last is an error.
+phases p.
+state s(x: 0..255) cap 1.
+start: go.
+  -go => s(0).
+p:
+  s(X) => number(0, 0, X), song(tune).
+sound tune = ['C':100, 'C0':100, 'C#':100, 'Db1':100, 'Bb-1':100, '-':50, 'C-4':10,
+              'B6':10, 'kick':100, 'snare':5, 'hat':0, 440:20].
+sound bad = ['H':10, 'c':10, 'C#x':10, 'C-':10, 'boom':10, 'Cb-4':10, 'C7':10, 'A1':10].

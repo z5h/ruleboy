@@ -19,6 +19,9 @@
 #include "rb_draw.h"
 #include "rb_text.h"
 #include "rb_circle.h"
+#if RB_SONGS
+#include "rb_song.h"
+#endif
 
 static Arduboy2 arduboy;
 static ArduboyTones tones(arduboy.audio.enabled);
@@ -166,10 +169,55 @@ void rb_number(int32_t x, int32_t y, int32_t v)
     rb_text_number(&c, v);
 }
 
+/* Songs share ArduboyTones with sounds. The song's clock starts when it
+   is first asked for; whenever nothing is playing, the song is picked up
+   where the clock says it is. So a sound cuts the song off, and when the
+   sound ends the song goes on as if it had never stopped. */
+#if RB_SONGS
+static const uint16_t *song;    /* the song asked for, or 0 */
+static uint32_t song_start;     /* millis() when it was first asked for */
+static uint32_t song_len;       /* its length in ms */
+static bool song_sounding;      /* ArduboyTones is playing the song */
+#endif
+
 void rb_sound(const uint16_t *tones_data)
 {
+#if RB_SONGS
+    song_sounding = false;
+#endif
     tones.tones(tones_data);
 }
+
+#if RB_SONGS
+/* Less than this many ms into a tone, the song starts again at that tone
+   and plays the rest of the array itself. Further in, only the rest of
+   that one tone is played, and the next poll carries on. */
+#define RB_SONG_SLACK 20
+
+void rb_plat_song_poll(void)
+{
+    if (!song || song_len == 0 || tones.playing() || !arduboy.audio.enabled())
+        return;
+    uint16_t into;
+    uint16_t i = rb_song_find(song, (millis() - song_start) % song_len, &into);
+    const uint16_t *t = song + 2 * i;
+    if (into < RB_SONG_SLACK) tones.tones(t);
+    else tones.tone(pgm_read_word(t), pgm_read_word(t + 1) - into);
+    song_sounding = true;
+}
+
+void rb_plat_song(const uint16_t *t)
+{
+    if (t != song) {
+        if (song_sounding) tones.noTone();
+        song_sounding = false;
+        song = t;
+        song_start = millis();
+        song_len = t ? rb_song_length(t) : 0;
+    }
+    rb_plat_song_poll();
+}
+#endif
 
 /* ---- Trace: nothing on the device ---- */
 

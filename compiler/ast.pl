@@ -22,7 +22,8 @@
                                                   consecutive frames.
         row(String, Pos)
       sound(Name, Notes, Pos)
-        note(Hz, Ms, Pos)
+        note(Pitch, Ms, Pos)                      Pitch: Hz | pitch(Text), Text
+                                                  a note or drum ('C#1', 'kick')
       fps(N, Pos)
       phases(Names, Pos)
       phase_block(Phase, Flags, Rules, Pos)

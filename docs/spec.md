@@ -51,6 +51,7 @@ This section describes the words and symbols a program is made of. Source files 
 - **Variables** start with an uppercase letter, then letters, digits or `_`: `X`, `Score`, `GX`, `Y_2`. A lone `_` is the *anonymous variable*, meaning "any value, and I don't need it"; each `_` is a different variable.
 - **Whole numbers** are written in decimal `42`, hexadecimal `0x2A` or binary `0b101010`. There are no negative numbers as such: `-5` is the operator `-` applied to `5`.
 - **Characters** are one character in single quotes, `'#'`, and are used only in grid and list legends.
+- **Note names** (`note_name` in the grammar) are two or more characters in single quotes, `'C#1'` or `'kick'`, and are used only in sounds (see [Declarations](#declarations)). A note of one character, such as `'C'` or `'-'`, is written like a character.
 - **Strings** are text in double quotes, `"..."`, used only in sprite, grid and list rows and as the text of `text`.
 - **Escapes.** Characters and strings use SWI-Prolog's escapes for special characters: `\n \t \\ \' \"`, `\xHH\`, octal `\NNN\`, `\uXXXX`, and the rest of SWI-Prolog's list. A quote can also be written twice: `''''` and `'\''` are both the quote character, and `"say ""hi"""` contains quotes. Quoted text must end on the line where it starts, so a backslash before a line break is not allowed.
 - **Keywords** are reserved words that can't be used as names: `all art bool cap const count enum false fps grid list not or phases sound sprite state true`. One exception: `sound` is also the name of the `sound(s)` action, so it may start a body item.
@@ -155,7 +156,18 @@ sprite bat_pic = art      # frame 2
 - **Animation.** Declarations with the same name, one directly after another, are the frames of one animated sprite, and must all be the same size. With n frames, each is shown for p = max(1, fps / n) frames (dividing whole numbers), so one cycle takes about a second. `draw` shows frame (`frame` / p) mod n, so every copy of a sprite animates in step.
 - Declaring a name again anywhere other than directly after its previous frame is an error. This catches accidental duplicates.
 
-**Sounds.** `sound blip = [1200:40, 1800:60].` Each note is a pitch in Hz and a length in milliseconds. A pitch of 0 is a rest (silence).
+**Sounds.** `sound blip = [1200:40, 1800:60].` Each note is a pitch, a colon, and a length in milliseconds (ms) from 0 to 65535. The Arduboy's speaker plays one *square wave* (a buzzy beep) at a time, so a sound is a list of beeps played one after another. The pitch can be written in three ways:
+
+- **A number:** the pitch in Hz (beeps per second). It must be 0, for a rest (silence), or from 16 to 32767, the pitches the Arduboy can play.
+- **A note name in quotes:** a letter `A` to `G`, then `#` (sharp, one semitone higher) or `b` (flat, one semitone lower) if wanted, then the octave, which may be negative: `'C'`, `'F#1'`, `'Bb-1'`. Octave 0 runs from middle C up to the B above it, and is what you get with no octave, so `'C#'` and `'C#0'` are the same note. Octave 1 is the next one up, and −1 the one below. The pitch is 440 × 2^((n − 9) / 12) Hz, rounded to the nearest whole number, where n is the number of semitones above middle C: 12 × the octave, plus 0 2 4 5 7 9 11 for C D E F G A B, plus 1 for `#` or −1 for `b`. So `'A'` is 440 Hz and `'C'` 262 Hz. Notes go from `'C-4'` (16 Hz) to `'B6'` (31609 Hz).
+- **A rest or a drum in quotes:** `'-'` is a rest, the same as pitch 0. `'kick'`, `'snare'` and `'hat'` (hi-hat) are drums. The speaker has no real drum sound, so each drum is a quick burst of beeps (a falling sweep for the kick, a spray of random high pitches for the snare and hat) lasting a few ms, then silence for the rest of the note's length. A drum shorter than its burst is cut short.
+
+A note of length 0 lasts no time and plays nothing.
+
+```
+sound tune = ['C':200, 'E':200, 'G':200, 'C1':400, '-':100,
+              'kick':150, 'hat':150, 'snare':150, 'hat':150].
+```
 
 **Frame rate.** `fps 30.` sets the frames per second, from 1 to 60. The default is 60.
 
@@ -396,12 +408,15 @@ On the Arduboy, the random number generator starts from electrical noise, so eac
 | `text(x, y, "…")` | text, in the built-in font: each character is 6 pixels wide and 8 high |
 | `number(x, y, e)` | the value of e, in decimal |
 | `sound(s)` | start playing sound s, replacing any sound already playing |
+| `song(s)` | keep playing sound s as a song, over and over, under the sounds (see below) |
 | `restart` | run the `restart` phase at the end of this frame |
 | `invert` | show this frame's picture inverted: lit pixels black, the rest white |
 
 The screen is cleared at the start of each frame, so everything visible is drawn again in every frame, usually by rules in the last phase that remove nothing. Later drawing covers earlier drawing.
 
 `invert` is cleared at the start of each frame too, so it lasts only for the frame in which a rule calls it; calling it more than once in a frame is the same as once. To keep the screen inverted, call it in every frame from a rule that removes nothing, such as `dark => invert.` while a `dark` fact is there; for a flash, call it for a few frames. It changes only what you see: drawing, `touches` and `onscreen` work as usual. Like drawing, an `invert` in `start` or `restart` has no effect, because those run between frames.
+
+`song` works the same way: a song plays while some rule calls `song` in every frame, such as `game(playing) => song(tune).`, and stops in the first frame with no call. If a frame calls it more than once, the last call wins. Any sound can be a song; it plays from its start, and when it ends it starts again. The song has a clock that starts in the frame where it is first called. Calling a different song starts that one from its start, with a new clock. A `sound` cuts the song off while the sound plays; when the sound ends, the song carries on where its clock says it is, as if it had kept playing quietly underneath. A `song` in `start` or `restart` has no effect.
 
 ### Shapes
 
@@ -445,7 +460,7 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - A string anywhere except in sprite, grid and list rows or as the text of `text`.
 - An argument of `touches` or `onscreen` that isn't a shape; an action anywhere else in an expression.
 - A rule body that adds an event (a button event or a flag).
-- Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside −32768…65535, a range that fits neither in −32768…32767 nor in 0…65535, or a range whose low bound is above its high bound; a sound's pitch or length outside 0…65535.
+- Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside −32768…65535, a range that fits neither in −32768…32767 nor in 0…65535, or a range whose low bound is above its high bound; a sound's pitch in Hz that is neither 0 nor 16…32767, a note name that isn't a note, rest or drum, a note outside `'C-4'`…`'B6'`, or a length outside 0…65535.
 - Store memory above the budget. The message lists the bytes each type uses (see [Memory](#memory)).
 - A frame whose worst-case matching cost is above the limit. The message lists the cost of each rule (see [Matching cost](#matching-cost)). The default limit is 160000 / fps checks (2666 at 60 fps).
 
@@ -548,7 +563,7 @@ Dropped insertions (a full pool or a key conflict), division by zero and 32-bit 
 
 ## Grammar (EBNF)
 
-This is the exact form of a program, in EBNF notation: `=` defines a rule of the grammar, `|` separates choices, `[ … ]` is optional, `{ … }` repeats zero or more times, words in quotes are written exactly as shown, and `(* … *)` is a comment. The terminals `name`, `var`, `int`, `char` and `string` are defined under [Lexical structure](#lexical-structure). Names are sorted into kinds after parsing: for example, `f(…)` in an expression is a function call or a query depending on what `f` names.
+This is the exact form of a program, in EBNF notation: `=` defines a rule of the grammar, `|` separates choices, `[ … ]` is optional, `{ … }` repeats zero or more times, words in quotes are written exactly as shown, and `(* … *)` is a comment. The terminals `name`, `var`, `int`, `char`, `note_name` and `string` are defined under [Lexical structure](#lexical-structure). Names are sorted into kinds after parsing: for example, `f(…)` in an expression is a function call or a query depending on what `f` names.
 
 ```
 program     = { item } ;
@@ -568,7 +583,7 @@ type        = "bool" | "sprite" | "sound"
 bound       = [ "-" ] ( int | name ) ;                (* name: a constant or screen constant *)
 sprite_decl = "sprite" name "=" "art" string { string } "." ;
 sound_decl  = "sound" name "=" "[" note { "," note } "]" "." ;
-note        = int ":" int ;                           (* Hz : ms *)
+note        = ( int | char | note_name ) ":" int ;     (* pitch : ms *)
 fps_decl    = "fps" int "." ;
 phases_decl = "phases" name { "," name } "." ;
 
@@ -775,6 +790,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Group:** conditions separated by commas, which must all hold; locals bound in it are visible to its later conditions.
 - **Guard:** conditions between `=>` and `|` that must be true for a rule to fire.
 - **Head:** a fact pattern before `=>`, which must match a fact for the rule to fire; with `-`, the fact is removed. (`-all{…}` is a special head that always matches.)
+- **Hz (hertz):** how many times a second something repeats; a sound's pitch is the number of beeps per second.
 - **Key:** fields that may not repeat: at most one fact per combination of their values.
 - **Local:** a variable that gets its value inside an expression, from a query or `V = e`, rather than from a head.
 - **Phase:** a named part of each frame, in which the rules of that phase each get one look at the facts.
@@ -783,12 +799,15 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Range:** the type of a number field, `lo..hi`: the whole numbers from lo to hi.
 - **Readable:** a fact that rules can see in the current step: visible when the step began and not yet removed.
 - **Remainder:** what `%` gives: what is left over after taking away as many whole copies of the divisor as fit. In Ruleboy it is never negative.
+- **Rest:** a silent note, pitch 0 or `'-'`.
 - **Saturate:** clamp a value to the nearest one that fits a field's range.
 - **Screen constants:** `width`, `height`, `max_x` and `max_y`, the screen's size and its last column and row (128, 64, 127 and 63).
 - **Shape:** the pixels a drawing action would light, used by `touches` and `onscreen` to compare things without drawing them.
 - **Set:** storage as two bits (live and born) per possible fact; for small domains whose key covers every field.
+- **Semitone:** the smallest step between notes; twelve of them make an octave, which doubles the pitch.
 - **Signal:** a fact with no fields used to pass a message to a later phase, such as `got_coin`.
 - **Singleton:** a fact type with `cap 1`, so at most one of its facts is alive at a time, such as the player.
+- **Song:** a sound played over and over by `song(s)`, under the other sounds.
 - **Step:** one pass of a phase's rules over the facts; a phase runs as one step.
 - **Store:** all the facts alive right now.
 - **Tuple:** one combination of facts, one for each head of a rule.

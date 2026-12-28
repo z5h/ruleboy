@@ -248,7 +248,13 @@ message(sprite_rows_unequal, [W]) -->
 message(sprite_char, [Ch]) -->
     [ "Sprite rows can only use `#`, `.` and spaces, not `~w`."-[Ch] ].
 message(sound_range, [V]) -->
-    [ "A sound's frequency and duration must be between 0 and 65535, not ~d."-[V] ].
+    [ "A note's length must be between 0 and 65535 milliseconds, not ~d."-[V] ].
+message(pitch_range, [V]) -->
+    [ "A pitch must be 0 for silence, or between 16 and 32767 Hz, which the Arduboy can play, not ~d."-[V] ].
+message(bad_note, [T]) -->
+    [ "`'~w'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest."-[T] ].
+message(note_range, [T]) -->
+    [ "`'~w'` is too low or too high for the Arduboy to play; notes go from `'C-4'` to `'B6'`."-[T] ].
 message(phase_builtin, [N]) -->
     [ "`~w` runs by itself, so don't list it in `phases`."-[N] ].
 message(not_a_fact, [N, Kind]) -->
@@ -408,6 +414,7 @@ describe_expected(string, "a string in double quotes").
 describe_expected(char, "a character in single quotes, like `'#'`").
 describe_expected(type, "a type, such as `0..15`, `bool` or an enum").
 describe_expected(bound, "a whole number or a constant").
+describe_expected(note, "a note such as `'C#'`, a drum such as `'kick'`, or a pitch in Hz").
 describe_expected(head,"a fact, such as `player(X, Y)`").
 describe_expected(head_arg, "a variable, a number or a name").
 describe_expected(expr, "a value or a condition").
@@ -419,6 +426,7 @@ describe_expected(item, "a declaration, such as `state`, or a phase such as `inp
 describe_token(tok(eof, _, _), "the end of the file") :- !.
 describe_token(tok(string, _, _), "a string") :- !.
 describe_token(tok(char, C, _), T) :- !, format(string(T), "`'~w'`", [C]).
+describe_token(tok(note, C, _), T) :- !, format(string(T), "`'~w'`", [C]).
 describe_token(tok(_, V, _), T) :- format(string(T), "`~w`", [V]).
 
 %   ", which uses ... of flash and ... of RAM" after a device build, or

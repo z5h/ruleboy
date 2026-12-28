@@ -10,8 +10,9 @@
    and the 5x7 font in a 6x8 cell whose unlit pixels are cleared. The page
    copies the buffer to a canvas after each frame.
 
-   The trace functions and rb_sound are not defined here: wasm-ld turns
-   them into imports, which the page implements (rb_trace.js). */
+   The trace functions, rb_sound and rb_plat_song are not defined here:
+   wasm-ld turns them into imports, which the page implements
+   (rb_trace.js). */
 
 #ifdef RB_PLATFORM_WEB
 

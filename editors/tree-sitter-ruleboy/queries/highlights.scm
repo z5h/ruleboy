@@ -9,6 +9,7 @@
 (comment) @comment
 (string) @string
 (char) @constant.character
+(note_name) @string
 (int) @constant.numeric.integer
 (boolean) @constant.builtin.boolean
 (body "true" @constant.builtin.boolean)
@@ -39,11 +40,11 @@
 ((item name: (name) @function.builtin)
   (#any-of? @function.builtin
     "draw" "fill" "erase" "rect" "line" "pixel" "circle" "disc"
-    "text" "number" "restart" "invert"))
+    "text" "number" "restart" "invert" "song"))
 ((item name: (name) @type)
   (#not-any-of? @type
     "draw" "fill" "erase" "rect" "line" "pixel" "circle" "disc"
-    "text" "number" "restart" "invert"))
+    "text" "number" "restart" "invert" "song"))
 
 ; Calls in conditions: built-in functions, or queries of facts
 

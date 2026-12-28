@@ -119,6 +119,9 @@ sketch(Info, Plans, Source) -->
     f('const uint8_t rb_fps = ~d;', [Fps]),
     l('static uint8_t rb_restart_req;'),
     l('static uint8_t rb_invert_req;'),
+    l('#if RB_SONGS'),
+    l('static const uint16_t *rb_song_req;'),
+    l('#endif'),
     l(''),
     names(Info),
     assets(Info),
@@ -264,7 +267,9 @@ hex_row(Bs) -->
 hex_byte(B, H) :- format(atom(H), '0x~|~`0t~16r~2+', [B]).
 
 sound_data(snd(N, _, Notes)) -->
-    { findall(V, ( member(Hz-Ms, Notes), member(V, [Hz, Ms]) ), Vs),
+    % A 0 ms tone lasts no time (spec, Sounds); ArduboyTones would play
+    % it forever, so it is left out.
+    { findall(V, ( member(Hz-Ms, Notes), Ms > 0, member(V, [Hz, Ms]) ), Vs),
       append(Vs, ['RB_TONES_END'], Ws),
       comma(Ws, L) },
     f('static const uint16_t snd_~w[] PROGMEM __attribute__((unused)) = { ~w };', [N, L]).
@@ -587,6 +592,12 @@ action_fn(info(_, _, _, Sounds, _, _, _, _), sound) --> !,
     foldl_dcg(sound_case, Sounds),
     l('}'),
     l('}').
+action_fn(info(_, _, _, Sounds, _, _, _, _), song) --> !,
+    l('static void rb_act_song(int32_t s) {'),
+    l('switch (s) {'),
+    foldl_dcg(song_case, Sounds),
+    l('}'),
+    l('}').
 action_fn(_, restart) --> !,
     l('static void rb_act_restart(void) {'),
     l('rb_restart_req = 1;'),
@@ -653,6 +664,15 @@ sound_case(snd(N, Id, _)) -->
     f('RB_T(rb_trace_name("~w"));', [N]),
     l('RB_T(rb_trace_end());'),
     f('rb_sound(snd_~w);', [N]),
+    l('break;').
+
+%   song(s): the last call in a frame wins; rb_run_frame hands it on.
+song_case(snd(N, Id, _)) -->
+    f('case ~d:', [Id]),
+    l('RB_T(rb_trace_begin(\'a\', "song"));'),
+    f('RB_T(rb_trace_name("~w"));', [N]),
+    l('RB_T(rb_trace_end());'),
+    f('rb_song_req = snd_~w;', [N]),
     l('break;').
 
 % ---------------------------------------------------------------------
@@ -1077,11 +1097,17 @@ main_loop(info(_, _, _, _, _, Phases, _, _)) -->
     l('for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_released_mask >> b) & 1) st_released_add(b);'),
     l('for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_held_mask >> b) & 1) st_held_add(b);'),
     l('rb_invert_req = 0;'),
+    l('#if RB_SONGS'),
+    l('rb_song_req = 0;'),
+    l('#endif'),
     l('rb_plat_clear();'),
     foldl_dcg(phase_call, Phases),
     l('st_pressed_clear();'),
     l('st_released_clear();'),
     l('st_held_clear();'),
+    l('#if RB_SONGS'),
+    l('rb_plat_song(rb_song_req);'),
+    l('#endif'),
     l('rb_plat_display(rb_invert_req);'),
     l('rb_frames++;'),
     l('if (rb_restart_req) {'),
@@ -1098,6 +1124,9 @@ main_loop(info(_, _, _, _, _, Phases, _, _)) -->
     l('}'),
     l(''),
     l('void loop() {'),
+    l('#if RB_SONGS'),
+    l('rb_plat_song_poll();'),
+    l('#endif'),
     l('if (!rb_plat_frame_ready()) return;'),
     l('rb_run_frame(rb_plat_buttons());'),
     l('}'),

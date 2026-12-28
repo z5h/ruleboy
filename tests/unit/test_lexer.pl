@@ -47,6 +47,12 @@ test(chars) :-
                  [ char-'#', char-'\'', char-'\'', char-' ', char-'\n',
                    char-'A', char-'|' ]).
 
+% Two or more chars in single quotes are a note (spec, Sounds); whether
+% it is a real note is checked later, by resolve.
+test(notes) :-
+    kinds_values("'C#1' 'kick' '-' 'ab' 'Bb-1'",
+                 [ note-'C#1', note-kick, char-'-', note-ab, note-'Bb-1' ]).
+
 test(prolog_string_escapes) :-
     kinds_values("\"a\\nb\" \"\\x41\\\\101\\\" \"q\"\"q\" \"\\u00e9\\t\"", KVs),
     KVs == [string-"a\nb", string-"AA", string-"q\"q", string-"\u00e9\t"].
@@ -76,14 +82,12 @@ test(err_string_at_eof) :- lex_error("\"abc", unterminated_string, pos(1, 1)).
 test(err_bad_escape) :- lex_error("x \"ab\\qc\"", bad_escape, pos(1, 6)).
 test(err_bad_char_escape) :- lex_error("'\\q'", bad_escape, pos(1, 2)).
 test(err_newline_continuation) :- lex_error("\"ab\\\ncd\"", unterminated_string, pos(1, 1)).
-test(err_two_chars) :- lex_error("'ab'", bad_char_literal, pos(1, 1)).
 test(err_empty_char) :- lex_error("''", bad_char_literal, pos(1, 1)).
 test(err_old_quote_char) :- lex_error("'''", bad_char_literal, pos(1, 1)).
 test(err_bad_number) :- lex_error("  12ab", bad_number, pos(1, 3)).
 test(err_hex_without_digits) :- lex_error("0x", bad_number, pos(1, 1)).
 test(err_bad_binary) :- lex_error("0b102", bad_number, pos(1, 1)).
 test(err_underscore_name) :- lex_error("_x", underscore_name, pos(1, 1)).
-test(err_char_literal) :- lex_error("'ab'", bad_char_literal, pos(1, 1)).
 test(err_non_ascii_name) :- lex_error("caf\u00e9", bad_char, pos(1, 4)).
 
 % Spans keep comments and the raw length of every token, escapes and hex

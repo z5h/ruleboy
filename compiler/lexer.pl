@@ -10,6 +10,8 @@
       anon    Value is '_'               _
       int     Value is an integer        42, 0x2A, 0b101010
       char    Value is a one-char atom   '#'
+      note    Value is an atom of two or more chars, in single quotes:
+              a note or drum in a sound     'C#1', 'kick'
       string  Value is a string          "Score"
       kw      Value is the keyword atom  state, phase, not
       punct   Value is the symbol atom   '=>', '..', '('
@@ -123,14 +125,15 @@ token([X|Cs], Pos, tok(int, V, Pos), Rest, N) :-
     ;   atom_codes(A, Run),
         lex_error(bad_number, [A], Pos)
     ).
-token([0''|Cs], Pos, tok(char, A, Pos), Rest, N) :- !,
+token([0''|Cs], Pos, tok(Kind, A, Pos), Rest, N) :- !,
     (   quoted_body(Cs, 0'', Body, Rest)
     ->  true
     ;   lex_error(bad_char_literal, [], Pos)
     ),
     decode_quoted(0'', Body, Pos, A),
-    (   atom_length(A, 1)
-    ->  true
+    atom_length(A, Len),
+    (   Len =:= 1 -> Kind = char
+    ;   Len > 1 -> Kind = note
     ;   lex_error(bad_char_literal, [], Pos)
     ),
     length(Body, N0),
