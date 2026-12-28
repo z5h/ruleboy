@@ -22,7 +22,7 @@ Run `ruleboy` alone to see this list. If you run the compiler from its sources i
 | `interp` | Runs the game in the test interpreter, with buttons from a file, and prints every step. For testing Ruleboy itself. | the dump, on the screen |
 | `parse` | Prints the program as Ruleboy reads it. For testing Ruleboy itself. | the tree, on the screen |
 
-`NAME` is the file's name without `.rboy`, so `ruleboy run star.rboy` writes `out/star/star.html`. The `out` folder is made in the folder you run the command in.
+`NAME` is the file's name without `.rboy`, so `ruleboy run star.rboy` writes `out/star/star.html`. The `out` folder is made in the folder you run the command in. `hex` and `upload` also fill `out/arduino-work/NAME/` with arduino-cli's own work files, including its own copies of the `.hex` and `.elf`; you can ignore that folder, and use the `.hex` in `out/NAME/build/`.
 
 ## Options
 

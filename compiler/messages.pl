@@ -312,8 +312,10 @@ message(text_needs_string, []) -->
     [ "The text to show must be a string in double quotes, like `\"Score\"`."-[] ].
 message(string_not_allowed, []) -->
     [ "A string can only be the text of `text(x, y, \"...\")`, or a sprite, grid or list row."-[] ].
-message(state_growth, [T]) -->
-    [ "This rule removes nothing, so it would add a `~w` every frame; remove a fact with `-`, match an event such as `pressed(a)`, or clear `~w` with `-all{~w}`."-[T, T, T] ].
+message(state_growth, [T, Pattern]) -->
+    [ "This rule removes nothing, so it would add a `~w` every frame; limit how many in the guard, such as `count(~w) < 10`, remove a fact with `-`, match an event such as `pressed(a)`, or clear `~w` with `-all{~w}`."-[T, Pattern, T, T] ].
+message(growth_unsure, [T]) -->
+    [ "I can't tell whether this guard limits how many `~w` facts there are; if it doesn't, they will pile up until the `cap` is reached."-[T] ].
 message(guard_false, []) -->
     [ "This condition is always false, so the rule never fires."-[] ].
 

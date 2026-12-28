@@ -28,6 +28,7 @@ The **compiler** reads a `.rboy` file, checks it, and writes an Arduino sketch: 
 | --- | --- |
 | `README.md` | What Ruleboy is, how to try it, and where the documents are |
 | `LICENSE` | The BSD 3-Clause license |
+| `PLAYDATE.md` | Notes and open questions on a Playdate build (not started) |
 | `CLAUDE.md` | Working rules for Claude Code (an AI coding assistant) in this repository; also a good summary of the project's rules for people |
 | `Makefile` | `make setup`, `test`, `difftest`, `device`, `grammar`, `dist`, `site` (see below) |
 | `docs/` | The documents, and the tutorial's programs |
@@ -45,7 +46,7 @@ Made by the build, and not in git (see `.gitignore`):
 
 | Path | What it is |
 | --- | --- |
-| `out/` | Everything the compiler writes: `out/NAME/` is a sketch folder (also holding the web page and `.hex` files), `out/build/` the Arduino build files, `out/difftest/` and `out/device/` the test builds |
+| `out/` | Everything the compiler writes: `out/NAME/` is a sketch folder (also holding the web page and `.hex` files), `out/arduino-work/` arduino-cli's work files (which you can ignore), `out/difftest/` and `out/device/` the test builds |
 | `.arduino/` | The Arduino libraries, pinned to fixed versions by `make setup`, so builds don't depend on what's installed elsewhere. `make`, `hex` and `upload` all use them |
 | `.tmp/` | Scratch files |
 | `ruleboy` | The standalone compiler, made by `make dist` |

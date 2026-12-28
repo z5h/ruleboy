@@ -1,0 +1,7 @@
+tests/check/state_growth_limit.rboy:24:32: warning: I can't tell whether this guard limits how many `t` facts there are; if it doesn't, they will pile up until the `cap` is reached.
+tests/check/state_growth_limit.rboy:25:61: warning: I can't tell whether this guard limits how many `kb` facts there are; if it doesn't, they will pile up until the `cap` is reached.
+tests/check/state_growth_limit.rboy:26:45: warning: I can't tell whether this guard limits how many `kc` facts there are; if it doesn't, they will pile up until the `cap` is reached.
+tests/check/state_growth_limit.rboy:27:45: warning: I can't tell whether this guard limits how many `kc` facts there are; if it doesn't, they will pile up until the `cap` is reached.
+tests/check/state_growth_limit.rboy:29:38: This rule removes nothing, so it would add a `t` every frame; limit how many in the guard, such as `count(t(_, _)) < 10`, remove a fact with `-`, match an event such as `pressed(a)`, or clear `t` with `-all{t}`.
+tests/check/state_growth_limit.rboy:30:32: This rule removes nothing, so it would add a `t` every frame; limit how many in the guard, such as `count(t(_, _)) < 10`, remove a fact with `-`, match an event such as `pressed(a)`, or clear `t` with `-all{t}`.
+tests/check/state_growth_limit.rboy:31:22: This rule removes nothing, so it would add a `t` every frame; limit how many in the guard, such as `count(t(_, _)) < 10`, remove a fact with `-`, match an event such as `pressed(a)`, or clear `t` with `-all{t}`.

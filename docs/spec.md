@@ -219,9 +219,12 @@ grid { '#' -> wall, 'c' -> coin, '@' -> player }
 - These are ordinary insertions: they obey `cap` and `key`, and become visible in the next step.
 - To replace a level, clear the old one and add the new one in the same rule or phase: `-all{wall, coin, player} => grid { … } ….` The new facts aren't readable until the next step, so the clearing never removes them.
 
-**State-growth restriction.** A rule that matches no event and removes none of the facts it matches may only add facts of the types it clears with `-all{…}`. Rules in `start` and `restart` don't have to follow this, because those phases don't run every frame: each run is set off once, at power-on or by a `restart`.
+**State-growth restriction.** A rule that matches no event and removes none of the facts it matches may only add facts of a type that it clears with `-all{…}`, or whose number its guard limits. Rules in `start` and `restart` don't have to follow this, because those phases don't run every frame: each run is set off once, at power-on or by a `restart`.
 
-- Why: such a rule matches again in every frame, so it would add new facts in every frame, without end. An event is there for one frame (a flag for one phase), so a rule with an event as a head fires at most once per match. Clearing a type and refilling it keeps its size bounded.
+- Why: such a rule matches again in every frame, so it would add new facts in every frame, without end. An event is there for one frame (a flag for one phase), so a rule with an event as a head fires at most once per match. Clearing a type and refilling it keeps its size bounded, and so does a limit in the guard.
+- A guard **limits** a type t when one of its own conditions (not one inside `not`, `or` or parentheses) is `not t(_, …)`, or a comparison `a < e`, `a <= e` or `a == e` (or the same with the sides swapped, such as `e > a`) in which e doesn't mention t and a *grows with t*. For example, `time(T) => every(5), count(ball(_, _, _)) < T | ball(…).` adds a ball every 5 frames, but only while there are fewer balls than T. `every(5)` alone isn't a limit: it slows the growth but doesn't stop it.
+- An expression **grows with t** if it goes up by at least 1 for each new fact of t, whatever the other facts are. The compiler knows that: `count(t(_, …))` grows with t, if every argument is `_` (so that every new fact is counted); a + b and `max(a, b)` grow with t if one side does and the other doesn't mention t or also grows with it; a − b grows with t if a does and b doesn't mention t; a × k and k × a grow with t if a does and k is a positive whole number. So `count(rock(_)) + count(bird(_)) * count(nest(_)) < 10` limits `rock`, but not `bird`: while there are no nests, the product is 0 however many birds there are.
+- There is no way to decide in general whether a condition limits a type. If a guard has a comparison whose a side mentions t, but the compiler can't show that a grows with t, it warns and accepts the rule. If it doesn't limit t after all, t's facts pile up until its `cap` is reached, and further insertions are dropped (see [Step](#step)).
 - Any rule may perform actions; that's how drawing works.
 
 **Conditional drawing.** Actions obey guards like everything else, so what is drawn can depend on any condition. For an either/or picture, give two rules opposite guards. Sprites are see-through where unlit, so drawing both would show both on top of each other.
@@ -433,7 +436,7 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - A variable in a guard or body that nothing gives a value to: no head, query argument or `V = e` before it. A local used outside its scope (see [Queries](#queries)). `V = e` where V already has a value.
 - A rule with no heads.
 - A rule outside a phase block; a phase block naming a phase that is neither declared nor `start` or `restart`; `start` or `restart` in the `phases` list.
-- A rule outside `start` and `restart` that matches no event, removes no matched fact, and adds a type it doesn't clear with `-all{…}` (the state-growth restriction, under [Rules](#rules)).
+- A rule outside `start` and `restart` that matches no event, removes no matched fact, and adds a type it neither clears with `-all{…}` nor limits in its guard (the state-growth restriction, under [Rules](#rules)).
 - An `-all{…}` head listing something that isn't a fact type, or a type that another head of the same rule also matches.
 - A state type without `cap` that doesn't use set storage. A `key()` that names no fields (for at most one fact, write `cap 1`).
 - In a grid or list: a legend type without exactly two (grid) or one (list) whole number or range fields; a legend character listed twice; a character whose column or row is outside the range of its field; more facts of one type than its `cap`, or two facts with the same key. A list with more than one row.
@@ -454,6 +457,7 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - A query local used only once. It is probably a misspelled head variable; if not, write `_`.
 - A `V = e` whose V is never used.
 - A guard that is always false, or arithmetic on constants that overflows.
+- A guard that compares a count of a type the rule adds, when the compiler can't tell whether it limits that type (see State-growth restriction, under [Rules](#rules)).
 
 ## Compilation
 

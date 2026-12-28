@@ -362,7 +362,7 @@ brew install swi-prolog arduino-cli lld
 make setup        # AVR core, plus Arduboy2 and ArduboyTones in .arduino/
 ```
 
-The Makefile sets `ARDUINO_DIRECTORIES_USER` to the project’s `.arduino/`, so the Arduino libraries are pinned per project and nothing is installed in the user’s sketchbook. Device builds use `out/build/` as the build folder. To call `arduino-cli` by hand with the same libraries, set `ARDUINO_DIRECTORIES_USER=$PWD/.arduino` first.
+The Makefile sets `ARDUINO_DIRECTORIES_USER` to the project’s `.arduino/`, so the Arduino libraries are pinned per project and nothing is installed in the user’s sketchbook. Device builds use `out/arduino-work/` as arduino-cli's build folder (its object files, and its own copies of the `.hex` and `.elf`). To call `arduino-cli` by hand with the same libraries, set `ARDUINO_DIRECTORIES_USER=$PWD/.arduino` first.
 
 On Apple Silicon, the Arduino AVR toolchain still needs Rosetta 2 (`softwareupdate --install-rosetta`).
 
@@ -390,7 +390,7 @@ swipl compiler/ruleboy.pl hex    game.rboy                 # build and compile o
 `device.pl` runs `arduino-cli` for both. If `ARDUINO_DIRECTORIES_USER` is not set, it sets it to the project's `.arduino/` when that folder holds the libraries: first the one next to the compiler's sources (recorded at load time, so the standalone compiler finds the folder it was built in), then one in the current folder. Otherwise the libraries are those of the user's Arduino installation. The AVR core is always arduino-cli's own.
 
 - First it checks for `arduino-cli`, the `arduino:avr` core and the Arduboy2 and ArduboyTones libraries, and for each one missing says the command that installs it (the libraries at the versions `make setup` pins).
-- It compiles with `--build-path OUT/build/NAME` and `--output-dir OUT/NAME/build`, and reports the flash and RAM the game uses, from arduino-cli's output. A game too big for the flash, and a Mac without Rosetta (the AVR tools are Intel binaries), get their own messages; any other compile failure is a bug in Ruleboy and shows arduino-cli's output.
+- It compiles with `--build-path OUT/arduino-work/NAME` and `--output-dir OUT/NAME/build`, and reports the flash and RAM the game uses, from arduino-cli's output. A game too big for the flash, and a Mac without Rosetta (the AVR tools are Intel binaries), get their own messages; any other compile failure is a bug in Ruleboy and shows arduino-cli's output.
 - Without `--port`, it reads `arduino-cli board list --json` and takes the serial port where arduino-cli recognises a Leonardo or Micro, or whose USB ids are Arduino's Leonardo or Micro ids (running a game, or in the bootloader). No such port, or more than one, is reported. The upload itself is arduino-cli's: it resets the board into the bootloader at 1200 baud and sends the `.hex`.
 - If the upload fails, the advice is Arduboy2's recovery: hold UP while switching on, which keeps the game from starting (and from disabling USB).
 - *Still to confirm on hardware:* `upload` has not yet sent a game to a real Arduboy. Checked so far: the tool, core and library checks, the size report, the "no Arduboy" message, and a failed upload to a wrong port.

@@ -103,7 +103,7 @@ check_rule(rule(N0, Ph, Hs, G, B, P), Syms, rule(Name, Ph, RHs, RG, RB, P)) -->
     conds(G, ctx(Syms, guard, []), Sc1, ScG, RG),
     body(B, ctx(Syms, body, []), ScG, RB),
     guard_locals_unused(ScG, RB),
-    state_growth(Ph, RHs, RB, Syms),
+    state_growth(Ph, RHs, RG, RB, Syms),
     guard_warnings(RG),
     fold_list(RB).
 
@@ -541,23 +541,107 @@ body_args([A|As], [T|Ts], Ctx, Sc, [R|Rs]) -->
 % ---- state-growth restriction (spec, Rules)
 %
 %   A rule that matches no event and removes no matched fact may insert
-%   only the types its -all{...} heads clear. start and restart run once,
-%   so they are exempt.
+%   only the types its -all{...} heads clear, or whose number its guard
+%   limits. start and restart run once, so they are exempt.
 
-state_growth(Ph, Hs, Body, Syms) -->
+state_growth(Ph, Hs, Guard, Body, Syms) -->
     (   { \+ builtin_phase(Ph),
           Hs \== [],
           \+ memberchk(head(true, _, _, _), Hs),
           \+ ( member(head(_, T, _, _), Hs),
                sym(Syms, T, fact(Kind, _, _, _, _, _)),
-               Kind \== state ),
-          findall(C, ( member(all(Cs, _), Hs), member(C, Cs) ), Cleared),
-          inserted_type(Body, T2, P2),
-          sym(Syms, T2, fact(state, _, _, _, _, _)),
-          \+ memberchk(T2, Cleared) }
-    ->  err(state_growth, [T2], P2)
+               Kind \== state ) }
+    ->  { findall(C, ( member(all(Cs, _), Hs), member(C, Cs) ), Cleared),
+          findall(T2-P2,
+                  ( inserted_type(Body, T2, P2),
+                    sym(Syms, T2, fact(state, _, _, _, _, _)),
+                    \+ memberchk(T2, Cleared) ),
+                  Ins),
+          first_of_each(Ins, [], Grows) },
+        growing(Grows, Guard, Syms)
     ;   []
     ).
+
+%   first_of_each(+Type-Pos pairs, +Seen, -Pairs): each type once, at its
+%   first insertion.
+first_of_each([], _, []).
+first_of_each([T-P|Ps], Seen, Out) :-
+    (   memberchk(T, Seen)
+    ->  Out = Out1
+    ;   Out = [T-P|Out1]
+    ),
+    first_of_each(Ps, [T|Seen], Out1).
+
+%   A type the guard provably limits is fine; one it compares a count of
+%   without a proof gets a warning; any other is an error.
+growing([], _, _) --> [].
+growing([T-P|Ts], Guard, Syms) -->
+    (   { member(G, Guard), limits(G, T) }
+    ->  []
+    ;   { member(G, Guard), may_limit(G, T) }
+    ->  warn(growth_unsure, [T], P)
+    ;   { sym(Syms, T, fact(_, Fields, _, _, _, _)),
+          all_pattern(T, Fields, Pattern) },
+        err(state_growth, [T, Pattern], P)
+    ),
+    growing(Ts, Guard, Syms).
+
+%   limits(+Cond, +Type): a top-level guard condition that holds only
+%   while there are few enough facts of Type. Either `not t(_, ...)`, or a
+%   comparison whose small side (left of <, <= or ==, right of >, >= or
+%   ==) provably grows with count(t(_, ...)) and whose other side doesn't
+%   depend on t. Then, as t's facts pile up, the condition turns false.
+limits(bin(Op, A, B, _), T) :-
+    (   memberchk(Op, ['<', '<=', '==']), grows(A, T), \+ mentions(B, T)
+    ;   memberchk(Op, ['>', '>=', '==']), grows(B, T), \+ mentions(A, T)
+    ), !.
+limits(not(Q, _), T) :- all_of(Q, T).
+
+%   may_limit(+Cond, +Type): a comparison whose small side mentions t,
+%   which limits couldn't prove a limit for. We can't tell in general.
+may_limit(bin(Op, A, B, _), T) :-
+    (   memberchk(Op, ['<', '<=', '==']), mentions(A, T)
+    ;   memberchk(Op, ['>', '>=', '==']), mentions(B, T)
+    ), !.
+
+%   grows(+Expr, +Type): Expr goes up by at least 1 for each new fact of
+%   Type, whatever the other facts are. A conservative check: only what
+%   these clauses prove counts.
+grows(count([Q], _), T) :- !, all_of(Q, T).
+grows(group([E], _), T) :- !, grows(E, T).
+grows(bin(+, A, B, _), T) :- !,
+    (   grows(A, T), steady_or_grows(B, T)
+    ;   grows(B, T), steady_or_grows(A, T)
+    ), !.
+grows(bin(-, A, B, _), T) :- !, grows(A, T), \+ mentions(B, T).
+grows(bin(*, A, B, _), T) :- !,
+    (   grows(A, T), positive(B)
+    ;   grows(B, T), positive(A)
+    ), !.
+grows(fn(max, [A, B], _), T) :-
+    (   grows(A, T), steady_or_grows(B, T)
+    ;   grows(B, T), steady_or_grows(A, T)
+    ), !.
+
+steady_or_grows(E, T) :- \+ mentions(E, T), !.
+steady_or_grows(E, T) :- grows(E, T).
+
+positive(int(N, _)) :- N > 0.
+
+mentions(E, T) :- sub_term(Q, E), nonvar(Q), Q = query(T, _, _), !.
+
+all_of(query(T, Args, _), T) :- maplist(is_anon, Args).
+
+is_anon(anon(_)).
+
+%   all_pattern(+Type, +Fields, -Text): `t(_, _)`, or `t` with no fields.
+all_pattern(T, [], T) :- !.
+all_pattern(T, Fields, Text) :-
+    length(Fields, N),
+    length(Us, N),
+    maplist(=('_'), Us),
+    atomic_list_concat(Us, ', ', Inner),
+    format(atom(Text), '~w(~w)', [T, Inner]).
 
 inserted_type(Body, T, P) :- member(insert(T, _, P), Body).
 inserted_type(Body, T, P) :- member(place(Facts, P), Body), member(T-_, Facts).

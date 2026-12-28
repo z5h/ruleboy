@@ -58,7 +58,7 @@ device:
 	  dir=$$(dirname $$ino); name=$$(basename $$dir); \
 	  echo "== $$name"; \
 	  arduino-cli compile --fqbn $(FQBN) --warnings default \
-	    --build-path $(CURDIR)/$(OUT)/build/$$name \
+	    --build-path $(CURDIR)/$(OUT)/arduino-work/$$name \
 	    --output-dir $(OUT)/device/$$name $$dir; \
 	done
 	@set -e; for src in $(EXAMPLES); do \
@@ -66,7 +66,7 @@ device:
 	  echo "== $$name"; \
 	  $(SWIPL) compiler/ruleboy.pl build $$src -o $(OUT); \
 	  arduino-cli compile --fqbn $(FQBN) --warnings default \
-	    --build-path $(CURDIR)/$(OUT)/build/$$name \
+	    --build-path $(CURDIR)/$(OUT)/arduino-work/$$name \
 	    --output-dir $(OUT)/device/$$name $(OUT)/$$name; \
 	done
 

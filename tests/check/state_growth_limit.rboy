@@ -1,0 +1,34 @@
+# A guard that limits how many facts of a type there are lets a rule
+# that removes nothing add that type (spec, Rules: State-growth
+# restriction). Lines 16 to 22 prove a limit; 24 to 27 compare a count of
+# the type but prove nothing, so they get a warning; 29 to 31 don't limit
+# what they add, so they are errors.
+phases p.
+state s(x: 0..255) cap 1.
+state t(x: 0..255, y: 0..3) cap 4.
+state u cap 1.
+state ka(x: 0..255) cap 9.
+state kb(x: 0..255) cap 9.
+state kc(x: 0..255) cap 9.
+start: go.
+  -go => s(0).
+p:
+  s(X) => every(5), count(t(_, _)) < 4 | t(X, 0).
+  s(X) => X >= count(t(_, _)) | t(X, 1).
+  s(X) => count(t(_, _)) == 0 | t(X, 2).
+  s(X) => not u | u.
+  s(X) => count(ka(_)) + count(kb(_)) * count(kc(_)) < 10 | ka(X).
+  s(X) => 2 * count(ka(_)) + count(kb(_)) - X <= 20 | ka(X), kb(X).
+  s(X) => max(count(kc(_)), X) < 5 | kc(X).
+  # warnings
+  s(X) => count(t(_, 1)) < 4 | t(X, 1).
+  s(X) => count(ka(_)) + count(kb(_)) * count(kc(_)) < 10 | kb(X).
+  s(X) => count(kc(_)) - count(kc(_)) < 3 | kc(X).
+  s(X) => count(kc(_)) < count(kc(_)) + 1 | kc(X).
+  # errors
+  s(X) => not (count(t(_, _)) < 4) | t(X, 3).
+  s(X) => count(t(_, _)) > 2 | t(X, 3).
+  s(X) => every(5) | t(X, 3).
+  t(X, Y) => number(X, Y, 1).
+  u => number(0, 0, 0).
+  ka(X), kb(Y), kc(Z) => number(X, Y, Z).

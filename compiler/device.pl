@@ -37,8 +37,9 @@ library('ArduboyTones', '1.0.3').
 %!  device_hex(+Dir, +OutDir, +Name, -Result)
 %
 %   Compiles the sketch folder Dir (written by build/5) for the Arduboy.
-%   The .hex goes to Dir/build/, the compiler's work files to
-%   OutDir/build/Name. Result is ok(Hex, Sizes) or error(Msg); Sizes is
+%   The .hex goes to Dir/build/, arduino-cli's work files (which hold
+%   their own copies of the .hex and .elf) to OutDir/arduino-work/Name,
+%   outside the sketch folder. Result is ok(Hex, Sizes) or error(Msg); Sizes is
 %   sizes(Flash, MaxFlash, Ram, MaxRam), or none if arduino-cli did not
 %   say.
 
@@ -125,7 +126,7 @@ cli_json(Cli, Args, Dict) :-
 compile(Cli, Dir, OutDir, Name, Result) :-
     fqbn(Fqbn),
     directory_file_path(Dir, build, HexDir),
-    directory_file_path(OutDir, build, BuildRoot),
+    directory_file_path(OutDir, 'arduino-work', BuildRoot),
     directory_file_path(BuildRoot, Name, BuildPath0),
     absolute_file_name(BuildPath0, BuildPath),
     run(Cli, [ compile, '--fqbn', Fqbn, '--warnings', default,
