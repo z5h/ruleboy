@@ -66,7 +66,11 @@ void rb_plat_clear(void)
     arduboy.clear();
 }
 
-void rb_plat_display(void)
+/* `invert` uses the display's own invert switch: no drawing work, and a
+   command is sent only when the setting changes. */
+static uint8_t display_inverted;
+
+void rb_plat_display(uint8_t invert)
 {
 #ifdef RB_PROFILE
     /* The frame's work so far: input events, every phase, all drawing.
@@ -82,6 +86,10 @@ void rb_plat_display(void)
         arduboy.fillRect(WIDTH - 3, 0, 3, 3, WHITE);
 #endif
     arduboy.display();
+    if (invert != display_inverted) {
+        display_inverted = invert;
+        arduboy.invert(invert != 0);
+    }
 }
 
 /* ---- Drawing (clipping in rb_draw.h, shared with the web runner) ---- */

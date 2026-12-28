@@ -394,8 +394,11 @@ On the Arduboy, the random number generator starts from electrical noise, so eac
 | `number(x, y, e)` | the value of e, in decimal |
 | `sound(s)` | start playing sound s, replacing any sound already playing |
 | `restart` | run the `restart` phase at the end of this frame |
+| `invert` | show this frame's picture inverted: lit pixels black, the rest white |
 
 The screen is cleared at the start of each frame, so everything visible is drawn again in every frame, usually by rules in the last phase that remove nothing. Later drawing covers earlier drawing.
+
+`invert` is cleared at the start of each frame too, so it lasts only for the frame in which a rule calls it; calling it more than once in a frame is the same as once. To keep the screen inverted, call it in every frame from a rule that removes nothing, such as `dark => invert.` while a `dark` fact is there; for a flash, call it for a few frames. It changes only what you see: drawing, `touches` and `onscreen` work as usual. Like drawing, an `invert` in `start` or `restart` has no effect, because those run between frames.
 
 ### Shapes
 

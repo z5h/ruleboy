@@ -12,6 +12,9 @@
 //              switch it on. The output must equal the interpreter's
 //              blocks from frame N on, apart from the step numbers, which
 //              count only the steps dumped.
+//   --inverted 1  print, instead of the dump, the number of each frame
+//              that the page would show inverted (rb_web_inverted), one
+//              per line.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -26,11 +29,12 @@ function die(what) {
   process.exit(2);
 }
 
-let wasmPath = null, scriptPath = null, optSeed = -1, optFrames = -1, dark = 0;
+let wasmPath = null, scriptPath = null, optSeed = -1, optFrames = -1, dark = 0, inverted = 0;
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === "--seed" && i + 1 < argv.length) optSeed = Number(argv[++i]);
   else if (argv[i] === "--dark" && i + 1 < argv.length) dark = Number(argv[++i]);
+  else if (argv[i] === "--inverted" && i + 1 < argv.length) inverted = Number(argv[++i]);
   else if (argv[i] === "--frames" && i + 1 < argv.length) optFrames = Number(argv[++i]);
   else if (!wasmPath) wasmPath = argv[i];
   else if (!scriptPath) scriptPath = argv[i];
@@ -80,10 +84,12 @@ const { instance } = await WebAssembly.instantiate(readFileSync(wasmPath), { env
 const exports = instance.exports;
 memory = exports.memory;
 
+const shown = [];
 if (dark > 0) exports.rb_web_trace(0);
 exports.rb_web_start(seed);
 for (let i = 0; i < frames; i++) {
   if (i === dark) exports.rb_web_trace(1);
   exports.rb_run_frame(i < lines.length ? lines[i] : 0);
+  if (exports.rb_web_inverted()) shown.push(i + "\n");
 }
-process.stdout.write(out.join(""));
+process.stdout.write((inverted ? shown : out).join(""));

@@ -174,9 +174,15 @@ static int32_t rb_sine(int32_t b)
     return -(int32_t)pgm_read_word(&rb_sines[360 - b]);
 }
 
+/* a % 360, from 0 to 359. Angles are usually in range already (a field
+   such as 0..359), so skip the 32-bit division, slow on the AVR, when it
+   isn't needed. */
 static int32_t rb_degrees(int32_t a)
 {
-    int32_t b = a % 360;
+    int32_t b;
+    if (a >= 0 && a < 360) return a;
+    if (a >= -360 && a < 0) return a + 360;
+    b = a % 360;
     return b < 0 ? b + 360 : b;
 }
 
@@ -187,16 +193,28 @@ static int32_t rb_scaled(int64_t p)
     return rb_wrap64(r);
 }
 
+/* len x s / 16384, rounded as rb_scaled, for a sine s (|s| <= 16384).
+   When len fits 16 bits the product fits 32, and a 16 x 16 multiply is
+   far cheaper on the AVR than 64-bit arithmetic. */
+static int32_t rb_len_sine(int32_t len, int32_t s)
+{
+    if (len >= -32767 && len <= 32767) {
+        int32_t p = (int32_t)(int16_t)len * (int16_t)s;
+        return p >= 0 ? (p + 8192) >> 14 : -((-p + 8192) >> 14);
+    }
+    return rb_scaled((int64_t)len * s);
+}
+
 int32_t rb_dx(int32_t len, int32_t a)
 {
-    return rb_scaled((int64_t)len * rb_sine(rb_degrees(a)));
+    return rb_len_sine(len, rb_sine(rb_degrees(a)));
 }
 
 int32_t rb_dy(int32_t len, int32_t a)
 {
     int32_t b = rb_degrees(a) + 90;
     if (b >= 360) b -= 360;
-    return rb_scaled(-(int64_t)len * rb_sine(b));
+    return rb_len_sine(len, -rb_sine(b));
 }
 
 /* D(u, v): how many k have v x 65536 >= u x T(k). T only grows, so

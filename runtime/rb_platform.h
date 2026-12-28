@@ -112,7 +112,7 @@ uint8_t rb_plat_buttons(void);
 uint16_t rb_plat_seed(void);
 
 void rb_plat_clear(void);
-void rb_plat_display(void);
+void rb_plat_display(uint8_t invert);   /* invert: show it black on white */
 void rb_draw_sprite(const uint8_t *img, uint8_t frame, int32_t x, int32_t y);
 void rb_fill(int32_t x, int32_t y, int32_t w, int32_t h);
 void rb_erase(int32_t x, int32_t y, int32_t w, int32_t h);

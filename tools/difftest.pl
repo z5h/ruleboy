@@ -18,7 +18,9 @@
     unless node, clang or wasm-ld is missing. All dumps must be equal byte
     for byte. For each random case, the first script also runs in wasm
     with the dump switched off until frame 300, as the page does in full
-    view; its dump from there on must still match (dark_check/4). At the
+    view; its dump from there on must still match (dark_check/4). The
+    frames the page shows inverted must be those whose dump says a frame
+    phase called `invert` (invert_check/3). At the
     first difference the tool prints the step and the
     lines around it, and exits with status 1. Every bug it finds should
     become a corner test.
@@ -71,7 +73,8 @@ run_case(Case, R0-F0, R-F) :-
             R is R0 + N,
             Builds = [build('headless C', c(Bin)) | Wasm],
             (   forall(member(Run, Runs), same_dumps(File, Builds, Run)),
-                dark_check(Case, File, Wasm, Runs)
+                dark_check(Case, File, Wasm, Runs),
+                invert_check(File, Wasm, Runs)
             ->  format("ok   ~w (~d runs)~n", [File, N]), F = F0
             ;   F is F0 + 1
             )
@@ -231,6 +234,40 @@ dark_check(random(_), File, [build(_, wasm(Wasm))], [run(Script, Options)|_]) :-
         fail
     ).
 dark_check(_, _, _, _).
+
+%   invert_check(+File, +WasmBuilds, +Runs): with the first run, the
+%   frames the page shows inverted (rb_web_inverted) must be exactly those
+%   in which a rule of a frame phase called `invert`, as the interpreter's
+%   dump says; a call in start or restart shows nothing (spec, Actions).
+
+invert_check(File, [build(_, wasm(Wasm))], [run(Script, Options)|_]) :- !,
+    interp_dump(File, Script, Options, Dump),
+    split_string(Dump, "\n", "", Ls),
+    inverted_frames(Ls, none, none, Fs0),
+    sort(Fs0, Want),
+    build_dump(wasm(Wasm), Script, [inverted(1)|Options], Out),
+    split_string(Out, "\n", "", Gs0),
+    exclude(==(""), Gs0, Gs),
+    maplist(number_string, Got, Gs),
+    (   Want == Got
+    ->  true
+    ;   format("FAIL ~w (web, invert) with ~w: inverted frames ~w, want ~w~n",
+               [File, Script, Got, Want]),
+        fail
+    ).
+invert_check(_, _, _).
+
+%   inverted_frames(+Lines, +Frame, +Phase, -Frames)
+inverted_frames([], _, _, []).
+inverted_frames([L|Ls], F0, Ph0, Fs) :-
+    (   split_string(L, " ", "", ["step", _, "frame", FS, "phase", PhS])
+    ->  number_string(F, FS), Fs = Fs1,
+        inverted_frames(Ls, F, PhS, Fs1)
+    ;   L == "action invert", \+ memberchk(Ph0, ["start", "restart"])
+    ->  Fs = [F0|Fs1],
+        inverted_frames(Ls, F0, Ph0, Fs1)
+    ;   inverted_frames(Ls, F0, Ph0, Fs)
+    ).
 
 %   dump_from_frame(+Dump, +Frame, -Lines): the lines of the blocks from
 %   Frame on, with each step line's number dropped.

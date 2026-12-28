@@ -144,6 +144,7 @@ builtin(text, action([int, int, str])).
 builtin(number, action([int, int, int])).
 builtin(sound, action([sound])).
 builtin(restart, action([])).
+builtin(invert, action([])).
 
 %!  screen_const(?Name, ?Value)
 %

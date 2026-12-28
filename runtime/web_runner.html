@@ -233,9 +233,10 @@ function runFrame() {
 function draw() {
   const buf = new Uint8Array(mem.buffer, inst.rb_web_screen(), 1024);
   const px = image.data;
+  const inverted = inst.rb_web_inverted() ? 1 : 0;   /* the `invert` action */
   for (let y = 0; y < 64; y++)
     for (let x = 0; x < 128; x++) {
-      const on = (buf[(y >> 3) * 128 + x] >> (y & 7)) & 1;
+      const on = ((buf[(y >> 3) * 128 + x] >> (y & 7)) & 1) ^ inverted;
       const i = (y * 128 + x) * 4;
       px[i] = px[i + 1] = px[i + 2] = on ? 255 : 0;
       px[i + 3] = 255;

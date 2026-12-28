@@ -39,11 +39,11 @@
 ((item name: (name) @function.builtin)
   (#any-of? @function.builtin
     "draw" "fill" "erase" "rect" "line" "pixel" "circle" "disc"
-    "text" "number" "restart"))
+    "text" "number" "restart" "invert"))
 ((item name: (name) @type)
   (#not-any-of? @type
     "draw" "fill" "erase" "rect" "line" "pixel" "circle" "disc"
-    "text" "number" "restart"))
+    "text" "number" "restart" "invert"))
 
 ; Calls in conditions: built-in functions, or queries of facts
 

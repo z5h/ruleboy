@@ -169,6 +169,7 @@ void rb_run_frame(uint8_t buttons) {
   for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_pressed_mask >> b) & 1) st_pressed_add(b);
   for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_released_mask >> b) & 1) st_released_add(b);
   for (uint8_t b = 0; b < RB_BUTTONS; b++) if ((rb_held_mask >> b) & 1) st_held_add(b);
+  rb_invert_req = 0;                // `invert` lasts one frame
   rb_plat_clear();
   run_input();                      // one call per declared phase
   run_ghosts();
@@ -177,7 +178,7 @@ void rb_run_frame(uint8_t buttons) {
   st_pressed_clear();
   st_released_clear();
   st_held_clear();
-  rb_plat_display();
+  rb_plat_display(rb_invert_req);   // set by the action `invert`
   rb_frames++;
   if (rb_restart_req) {
     rb_restart_req = 0;             // cleared first: a restart asked for during
@@ -230,14 +231,14 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 - **PRNG:** xorshift16 with the shifts 7, 9, 8 (`x ^= x << 7; x ^= x >> 9; x ^= x << 8;`), seed never 0. `random(lo, hi)` is `lo + x % (hi - lo + 1)`. The interpreter implements the identical algorithm.
 - Integer helpers, the error flag, the `frame` counter and the step counter.
 - **Shapes** (`rb_touches`, `rb_onscreen`, in `rb_shapes.h`): the generated code passes each shape as an `rb_shape`, the drawing action's kind and arguments (for `draw`, the sprite data and its current frame, from the sketch's `rb_sprite_shape`). Coordinates stay 32-bit: pixels past the whole numbers don't count (spec, Shapes), so bounding boxes are just cut to that range. Every kind tests one pixel in constant time, using closed forms checked against Arduboy2's loops (a line's pixel in each column is `ceil((i·dn − dm/2) / dm)` steps from its start; a disc holds (a, b) when a² + b² − max(a, b) < r²). For each pair of kinds, `rb_touches` walks only the cheaper shape inside the other's box: a fill or rect edge is a box test, a line against a bounded shape walks at most 511 steps, circles and sprites walk their own pixels, and two lines are halved, without recursion, while each half still reaches the other line. `ruleboy build` writes `RB_SH_KINDS` into `rb_config.h`, one bit per kind the game uses, so the code for the other kinds is left out: comparing sprites costs about 2 KB of flash, and all seven kinds about 7.7 KB. The interpreter's version is `interp/shapes.pl`, written separately in plain integers. `tests/runtime/test_shapes.c` compares `rb_touches`, `rb_onscreen` and the drawing of lines, rects and fills with pixels drawn by copies of Arduboy2's routines, and `tests/unit/test_shapes.pl` does the same for the interpreter.
-- **Distances and angles** (`rb_dx`, `rb_dy`, `rb_angle`, `rb_distance`, `rb_manhattan`): integer-only, exactly as the spec defines them. The sine and tangent tables live in flash (`PROGMEM`, 182 and 360 bytes), and the same numbers are in `arith.pl`, which the interpreter uses; a unit test checks both against the spec's formulas. Sums that could overflow are done in 64 bits, `angle` finds its degree by binary search in the tangent table, and `distance` takes an integer square root. Steps that can overflow run in the same order as in `arith.pl`, so the error lines match. The linker drops whatever a game doesn't use. The sketch gives each sprite's size with `rb_sprite_w` and `rb_sprite_h`, so a sprite stored in a field works too.
+- **Distances and angles** (`rb_dx`, `rb_dy`, `rb_angle`, `rb_distance`, `rb_manhattan`): integer-only, exactly as the spec defines them. The sine and tangent tables live in flash (`PROGMEM`, 182 and 360 bytes), and the same numbers are in `arith.pl`, which the interpreter uses; a unit test checks both against the spec's formulas. Sums that could overflow are done in 64 bits. 32-bit division and 64-bit arithmetic are slow on the AVR (each `dx` once cost about 80 µs), so `dx` and `dy` skip the `% 360` for an angle already in −360…359 and use a 16 × 16 multiply when the length fits 16 bits; `tests/runtime/test_trig.c` checks these shortcuts against the formula in 64 bits. `angle` finds its degree by binary search in the tangent table, and `distance` takes an integer square root. Steps that can overflow run in the same order as in `arith.pl`, so the error lines match. The linker drops whatever a game doesn't use. The sketch gives each sprite's size with `rb_sprite_w` and `rb_sprite_h`, so a sprite stored in a field works too.
 
 ### Platform interface (`rb_platform.h`)
 
 | Group | Functions |
 | --- | --- |
 | Lifecycle | `rb_plat_init(fps)`, `rb_plat_frame_ready()`, `rb_plat_buttons()`, `rb_plat_seed()` |
-| Screen | `rb_plat_clear()`, `rb_plat_display()`, `rb_draw_sprite(img, frame, x, y)`, `rb_fill`, `rb_erase`, `rb_rect`, `rb_line`, `rb_pixel`, `rb_text(x, y, pstr)`, `rb_number(x, y, v)` |
+| Screen | `rb_plat_clear()`, `rb_plat_display(invert)`, `rb_draw_sprite(img, frame, x, y)`, `rb_fill`, `rb_erase`, `rb_rect`, `rb_line`, `rb_pixel`, `rb_text(x, y, pstr)`, `rb_number(x, y, v)` |
 | Sound | `rb_sound(tones)` |
 | Trace | `rb_trace_step(frame, phase)`, `rb_trace_rule(rule)`, `rb_trace_fire(rule)`, `rb_trace_begin(kind, name)`, `rb_trace_int(v)`, `rb_trace_name(s)`, `rb_trace_str(s)`, `rb_trace_end()`, `rb_trace_error(code, type, field)`, `rb_trace_step_end()` |
 
@@ -252,6 +253,7 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 - Coordinates arrive as `int32_t` and are used exactly, however far off the screen (`rb_draw.h`, shared with the web). A line lights the pixels of the whole line, Arduboy2's `drawLine` with no clipping, but only its columns (or rows) on the screen are visited: the first one's position comes from the closed form, in 32-bit steps, then the walk goes on as `drawLine` does. So a line partly off the screen has exactly the pixels `touches` sees. `rect` is four fills one pixel thick, as `drawRect` is four lines.
 - `fill` and `erase` write the screen buffer directly, one masked byte per column and page (`rb_fill.h`), because Arduboy2's `fillRect` draws pixel by pixel. `tests/runtime/test_fill.c` checks it against a pixel-by-pixel reference; `make difftest` runs it.
 - `text` and `number` likewise write at most two masked bytes per character column (`rb_text.h`), with Arduboy2's own font (`Arduboy2::font5x7`) and exactly the pixels of `print` at its defaults. `tests/runtime/test_text.c` checks it against a copy of Arduboy2's `write`, `drawChar` and `drawPixel`.
+- `invert` uses the display's own invert command (`arduboy.invert`), sent after `display()` and only when the setting changes from the frame before, so it costs no drawing time.
 - Build options reach every file through `rb_config.h`, which `build` writes into the sketch folder.
 - Trace calls are compiled out with their strings (`RB_T`), so names cost no flash on the device.
 
@@ -261,7 +263,7 @@ Generated code calls only the functions in `rb_platform.h`. Each platform implem
 
 - The generated sketch, `rb_common.c` and `platform_web.c` are compiled by clang for `wasm32` with `-ffreestanding -nostdlib` and linked by `wasm-ld` (Homebrew `lld`). No Emscripten and no C library: `platform_web.c` supplies the few memory functions the compiler may call. The `.wasm` is embedded in the page as base64.
 - The screen is a 1024-byte buffer in the Arduboy2 layout, drawn in C exactly as on the device, pixel for pixel: `rb_fill.h`, the fills, rects and whole Bresenham lines of `rb_draw.h`, `drawSelfMasked` sprites, and its 5×7 font in a 6×8 cell that also clears the unlit pixels. The font is read at build time from the pinned Arduboy2 library in `.arduino/` (`make setup`), and the page carries that library's BSD license text.
-- JavaScript copies the buffer to a canvas scaled 6×, paces frames at `fps`, maps the arrow keys to the D-pad, Z or A to the A button and X or S to B (a button is down while any of its keys is), and plays sounds as a WebAudio square wave from the same tone arrays.
+- JavaScript copies the buffer to a canvas scaled 6×, inverted when the export `rb_web_inverted()` says the frame called `invert` (difftest checks those frames against the interpreter's dump), paces frames at `fps`, maps the arrow keys to the D-pad, Z or A to the A button and X or S to B (a button is down while any of its keys is), and plays sounds as a WebAudio square wave from the same tone arrays.
 - Built with `-DRB_TRACE`: the trace calls are WebAssembly imports, from which the page rebuilds the canonical dump lines. The side panel shows the last frame phase by phase as changes: each rule that removed or added facts (its source text, how many times it fired), then the facts it removed (`−`) and added (`+`). Rules that only draw are summed into one muted line per phase, and phases where nothing happened are left out. Below that, the store after the frame, grouped by type, with large groups folded and new facts marked; then every error line with its rule, phase and frame. Events (`pressed`, `released`, `held`) are shown as the frame's buttons, not as changes.
 - Layout: the buttons in a column left of the screen, with a legend of the game keys under them (shown in full view too), the status line under the screen, and below them the source and the panel side by side (wrapping onto two rows in a narrow window).
 - The program's source is highlighted by the compiler's own lexer and symbol table (`web_source.pl`), so a name is coloured by what it is (phase, fact type, action, function, constant, asset). Lines of rules that fired in the last frame are marked with a count; clicking a rule in the panel scrolls to it.

@@ -122,7 +122,7 @@ bool rb_plat_frame_ready(void) { return true; }
 uint8_t rb_plat_buttons(void) { return 0; }
 uint16_t rb_plat_seed(void) { return 1; }
 void rb_plat_clear(void) {}
-void rb_plat_display(void) {}
+void rb_plat_display(uint8_t invert) { (void)invert; }
 void rb_draw_sprite(const uint8_t *img, uint8_t frame, int32_t x, int32_t y)
 { (void)img; (void)frame; (void)x; (void)y; }
 void rb_fill(int32_t x, int32_t y, int32_t w, int32_t h) { (void)x; (void)y; (void)w; (void)h; }

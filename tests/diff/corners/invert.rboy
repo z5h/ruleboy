@@ -1,0 +1,11 @@
+# golden: frames=2
+# invert is an action like the others: every call is in the dump, a
+# second call in one frame too, and so is a call in start, though it
+# shows nothing there. It changes no facts (spec, Actions).
+phases p.
+state dark cap 1.
+start: first.
+  -first => dark, invert.
+p:
+  dark => invert.
+  -dark => invert, pixel(0, 0).

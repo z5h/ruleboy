@@ -86,7 +86,13 @@ void rb_plat_clear(void)
     memset(screen, 0, sizeof screen);
 }
 
-void rb_plat_display(void) {}
+/* The page draws the screen after rb_run_frame returns, so it asks
+   whether the frame just shown was inverted. */
+static uint8_t shown_inverted;
+
+void rb_plat_display(uint8_t invert) { shown_inverted = invert; }
+
+uint32_t rb_web_inverted(void) { return shown_inverted; }
 
 /* Arduboy2's drawPixel: off-screen pixels are ignored. */
 static void pixel(int32_t x, int32_t y, uint8_t white)
