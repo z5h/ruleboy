@@ -37,11 +37,13 @@ test(drum_padded) :-
     note_tones(kick, 100, ok(Ts)),
     last(Ts, 0-80), length(Ts, 11).
 test(drum_cut_short) :-
-    note_tones(snare, 4, ok(Ts)), Ts == [200-3, 3100-1].
+    note_tones(kick, 5, ok(Ts)), Ts == [150-2, 130-2, 112-1].
+test(no_snare) :-
+    note_tones(snare, 10, R), R == error(bad_note, [snare]).
 test(drum_zero) :-
     note_tones(hat, 0, ok(Ts)), Ts == [].
 test(drums_last_their_time) :-
-    forall(( member(D, [kick, snare, hat]), member(Ms, [1, 5, 20, 33, 500]) ),
+    forall(( member(D, [kick, hat]), member(Ms, [1, 5, 20, 33, 500]) ),
            ( note_tones(D, Ms, ok(Ts)), sum_ms(Ts, Ms) )).
 
 :- end_tests(notes).

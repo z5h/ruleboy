@@ -15,6 +15,7 @@
 :- module(device,
           [ device_hex/4,           % +Dir, +OutDir, +Name, -Result
             device_upload/5,        % +Dir, +OutDir, +Name, +Options, -Result
+            flash_symbols/4,        % +Dir, +OutDir, +Name, -Result
             arduboy_ports/2,        % +BoardListDict, -Ports
             compile_outcome/3,      % +ExitStatus, +Output, -Outcome
             arduino_env/3           % +Current, +ProjectDirs, -Env
@@ -126,9 +127,7 @@ cli_json(Cli, Args, Dict) :-
 compile(Cli, Dir, OutDir, Name, Result) :-
     fqbn(Fqbn),
     directory_file_path(Dir, build, HexDir),
-    directory_file_path(OutDir, 'arduino-work', BuildRoot),
-    directory_file_path(BuildRoot, Name, BuildPath0),
-    absolute_file_name(BuildPath0, BuildPath),
+    build_path(OutDir, Name, BuildPath),
     run(Cli, [ compile, '--fqbn', Fqbn, '--warnings', default,
                '--build-path', BuildPath, '--output-dir', HexDir, Dir ],
         Status, Output),
@@ -175,6 +174,53 @@ used_max(Line, Used, Max) :-
     I0 is I - 1, nth0(I0, Words, U), number_string(Used, U),
     append(_, ["Maximum", "is", M|_], Words),
     number_string(Max, M).
+
+%!  flash_symbols(+Dir, +OutDir, +Name, -Result)
+%
+%   After device_hex/4: the output of `avr-nm -C -S -l` on the compiled
+%   .elf, which lists every function and table in flash with its size
+%   (flash.pl reads it). avr-nm comes with arduino-cli's AVR compiler,
+%   which `compile --show-properties` names. Result is ok(Text) or
+%   error(Msg).
+
+flash_symbols(Dir, OutDir, Name, Result) :-
+    (   absolute_file_name(path('arduino-cli'), Cli,
+                           [access(execute), file_errors(fail)]),
+        fqbn(Fqbn),
+        build_path(OutDir, Name, BuildPath),
+        run(Cli, [ compile, '--fqbn', Fqbn, '--show-properties',
+                   '--build-path', BuildPath, Dir ],
+            exit(0), Props),
+        compiler_path(Props, Bin),
+        atom_concat(Bin, 'avr-nm', Nm),
+        exists_file(Nm)
+    ->  format(atom(ElfBase), '~w.ino.elf', [Name]),
+        directory_file_path(Dir, build, HexDir),
+        directory_file_path(HexDir, ElfBase, Elf),
+        process_create(Nm, ['-C', '-S', '-l', Elf],
+                       [ stdout(pipe(O)), stderr(null), process(P) ]),
+        read_string(O, _, Text),
+        close(O),
+        process_wait(P, Status),
+        (   Status == exit(0)
+        ->  Result = ok(Text)
+        ;   Result = error(msg(error, no_avr_nm, none, []))
+        )
+    ;   Result = error(msg(error, no_avr_nm, none, []))
+    ).
+
+%   "compiler.path=/.../avr-gcc/7.3.0-.../bin/" among the properties.
+compiler_path(Props, Bin) :-
+    split_string(Props, "\n", "\r ", Lines),
+    member(L, Lines),
+    string_concat("compiler.path=", B, L), !,
+    atom_string(Bin0, B),
+    (   sub_atom(Bin0, _, 1, 0, '/') -> Bin = Bin0 ; atom_concat(Bin0, '/', Bin) ).
+
+build_path(OutDir, Name, BuildPath) :-
+    directory_file_path(OutDir, 'arduino-work', BuildRoot),
+    directory_file_path(BuildRoot, Name, BuildPath0),
+    absolute_file_name(BuildPath0, BuildPath).
 
 % ---------------------------------------------------------------------
 % Finding the Arduboy

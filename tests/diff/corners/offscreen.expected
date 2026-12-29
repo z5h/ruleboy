@@ -1,0 +1,39 @@
+step 0 frame 0 phase start
+fire start:10
+fire start:12
+fire start:13
+fire start:14
+fire start:16
+fire start:18
+fact seen 1
+fact seen 3
+fact seen 4
+fact seen 5
+fact seen 7
+fact seen 9
+step 1 frame 0 phase restart
+fact seen 1
+fact seen 3
+fact seen 4
+fact seen 5
+fact seen 7
+fact seen 9
+step 2 frame 0 phase p
+fire p:20
+fire p:20
+fire p:20
+fire p:20
+fire p:20
+fire p:20
+action number 0 0 1
+action number 0 0 3
+action number 0 0 4
+action number 0 0 5
+action number 0 0 7
+action number 0 0 9
+fact seen 1
+fact seen 3
+fact seen 4
+fact seen 5
+fact seen 7
+fact seen 9

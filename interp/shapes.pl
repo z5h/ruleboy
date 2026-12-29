@@ -1,4 +1,4 @@
-/*  Shapes: touches and onscreen for the reference interpreter.
+/*  Shapes: touches, onscreen and offscreen for the reference interpreter.
 
     Spec: docs/spec.md, "Built-ins: Functions about shapes" and
     "Built-ins: Shapes". The C version is in runtime/rb_common.c; this
@@ -20,7 +20,8 @@
 
 :- module(shapes,
           [ touches/2,              % +Shape1, +Shape2
-            onscreen/1              % +Shape
+            onscreen/1,             % +Shape
+            offscreen/1             % +Shape
           ]).
 
 :- use_module(library(lists)).
@@ -56,6 +57,15 @@ onscreen_(S) :-
     ).
 
 on_screen(X, Y) :- between(0, 127, X), between(0, 63, Y).
+
+%!  offscreen(+S) is semidet.
+%
+%   True when no pixel of S is on the 128x64 screen: S shares no pixel
+%   with a fill of the whole screen. A shape with no pixels is both
+%   onscreen and offscreen.
+
+offscreen(S) :-
+    \+ touches(S, fill(0, 0, 128, 64)).
 
 world(box(-2147483648, -2147483648, 2147483647, 2147483647)).
 

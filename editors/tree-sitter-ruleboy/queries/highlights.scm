@@ -50,11 +50,11 @@
 
 ((call name: (name) @function.builtin)
   (#any-of? @function.builtin
-    "abs" "min" "max" "random" "every" "width" "height" "onscreen"
+    "abs" "min" "max" "random" "every" "width" "height" "onscreen" "offscreen"
     "touches" "dx" "dy" "angle" "distance" "manhattan"))
 ((call name: (name) @type)
   (#not-any-of? @type
-    "abs" "min" "max" "random" "every" "width" "height" "onscreen"
+    "abs" "min" "max" "random" "every" "width" "height" "onscreen" "offscreen"
     "touches" "dx" "dy" "angle" "distance" "manhattan"))
 
 ; Bare names used as values: built-in values, or constants, enum values,

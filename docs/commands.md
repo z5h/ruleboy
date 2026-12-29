@@ -34,6 +34,7 @@ Run `ruleboy` alone to see this list. If you run the compiler from its sources i
 | `--debug` | `build`, `hex`, `upload` | on the Arduboy, blink a small mark in the top-right corner once a [runtime error](spec.md#runtime-errors) has happened |
 | `--profile` | `build`, `hex`, `upload` | on the Arduboy, show the slowest frame so far in the top-left corner, in microseconds |
 | `--port PORT` | `upload` | the USB port of the Arduboy, if Ruleboy can't find it by itself |
+| `--sizes` | `hex`, `upload` | show where the flash goes: your rules, sprites, sounds, text, Ruleboy's runtime, the libraries, and the Arduino core that every game carries, each with its biggest pieces |
 | `--inputs FILE` | `interp` | the buttons for each frame (the format is in [implementation.md](implementation.md#input-scripts)) |
 | `--seed N` | `interp` | the random seed |
 | `--frames N` | `interp` | how many frames to run |

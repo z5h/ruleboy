@@ -12,9 +12,13 @@
    ignored. Pixels off the screen are dropped.
    tests/runtime/test_text.c checks this against a copy of drawChar.
 
-   font is a 1280-byte 5x7 font (5 bytes per character, bit 0 at the
-   top) and str a string, both read with pgm_read_byte, so on the device
-   both may live in flash. */
+   The font holds only the characters the game can print (the sketch's
+   rb_glyph_codes, rb_glyphs and rb_glyph_count, written by codegen.pl
+   from Arduboy2's font5x7): codes is those characters in ascending
+   order, glyphs 5 bytes for each in the same order (a column each, bit
+   0 at the top). A character not among them draws as a blank cell. The
+   font and str are read with pgm_read_byte, so on the device they live
+   in flash. */
 
 #ifndef RB_TEXT_H
 #define RB_TEXT_H
@@ -28,9 +32,25 @@
 
 typedef struct {
     uint8_t *buf;
-    const uint8_t *font;
+    const uint8_t *codes;       /* the characters in the font, ascending */
+    const uint8_t *glyphs;      /* 5 bytes for each */
+    uint16_t count;             /* how many */
     int16_t x, y;
 } rb_cursor;
+
+/* The glyph of ch, found by binary search; 0 if the font lacks it. */
+static inline const uint8_t *rb_text_glyph(const rb_cursor *c, uint8_t ch)
+{
+    uint16_t lo = 0, hi = c->count;
+    while (lo < hi) {
+        uint16_t mid = (uint16_t)((lo + hi) / 2);
+        uint8_t m = pgm_read_byte(c->codes + mid);
+        if (m == ch) return c->glyphs + mid * 5;
+        if (m < ch) lo = (uint16_t)(mid + 1);
+        else hi = mid;
+    }
+    return 0;
+}
 
 /* One 8-pixel column v at (x, y): overwrite those 8 pixels. */
 static inline void rb_text_column(uint8_t *buf, int16_t x, int16_t y, uint8_t v)
@@ -65,10 +85,10 @@ static inline void rb_text_char(rb_cursor *c, uint8_t ch)
         return;
     }
     if (c->x > -6 && c->x < RB_SCREEN_W && c->y > -8 && c->y < RB_SCREEN_H) {
-        glyph = c->font + (uint16_t)ch * 5;
+        glyph = rb_text_glyph(c, ch);
         for (i = 0; i < 5; i++)
             rb_text_column(c->buf, (int16_t)(c->x + i), c->y,
-                           (uint8_t)(pgm_read_byte(glyph + i) & 0x7F));
+                           glyph ? (uint8_t)(pgm_read_byte(glyph + i) & 0x7F) : 0);
         rb_text_column(c->buf, (int16_t)(c->x + 5), c->y, 0);
     }
     c->x = (int16_t)(c->x + 6);

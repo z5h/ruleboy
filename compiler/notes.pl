@@ -10,8 +10,7 @@
                           negative. Octave 0 runs from middle C up to the
                           B above it.
       '-'                 a rest: silence.
-      'kick', 'snare', 'hat'
-                          a drum: a short burst of tones (the Arduboy's
+      'kick', 'hat'       a drum: a short burst of tones (the Arduboy's
                           speaker plays one square wave at a time, so a
                           drum is a quick pitch sweep or a spray of high
                           pitches), then silence for the rest of Ms.
@@ -79,8 +78,8 @@ digit(D) :- D >= 0'0, D =< 0'9.
 
 %   The drums' bursts of tones, Hz-Ms.
 drum(kick,  [150-2, 130-2, 112-2, 96-2, 82-2, 70-2, 60-2, 52-2, 45-2, 40-2]).
-drum(snare, [200-3, 3100-2, 1700-2, 4800-2, 2300-2, 5600-2, 1500-2, 3900-2,
-             2700-2, 5200-2, 1900-2, 4300-2, 3400-2, 2100-2, 4700-2, 1600-2]).
+%   There is no snare: on the Arduboy's one square wave, bursts of
+%   scattered pitches sounded like a squeak, not a drum.
 drum(hat,   [7100-1, 9300-1, 5600-1, 8400-1, 6200-1, 9900-1, 5100-1, 7800-1,
              8900-1, 6600-1]).
 

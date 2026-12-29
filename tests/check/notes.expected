@@ -1,7 +1,7 @@
-tests/check/notes.rboy:11:14: `'H'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest.
-tests/check/notes.rboy:11:22: `'c'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest.
-tests/check/notes.rboy:11:30: `'C#x'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest.
-tests/check/notes.rboy:11:40: `'C-'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest.
-tests/check/notes.rboy:11:49: `'boom'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest.
+tests/check/notes.rboy:11:14: `'H'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum, `'kick'` or `'hat'`; or `'-'` for a rest.
+tests/check/notes.rboy:11:22: `'c'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum, `'kick'` or `'hat'`; or `'-'` for a rest.
+tests/check/notes.rboy:11:30: `'C#x'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum, `'kick'` or `'hat'`; or `'-'` for a rest.
+tests/check/notes.rboy:11:40: `'C-'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum, `'kick'` or `'hat'`; or `'-'` for a rest.
+tests/check/notes.rboy:11:49: `'boom'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum, `'kick'` or `'hat'`; or `'-'` for a rest.
 tests/check/notes.rboy:11:60: `'Cb-4'` is too low or too high for the Arduboy to play; notes go from `'C-4'` to `'B6'`.
 tests/check/notes.rboy:11:71: `'C7'` is too low or too high for the Arduboy to play; notes go from `'C-4'` to `'B6'`.

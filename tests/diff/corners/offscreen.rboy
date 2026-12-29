@@ -1,0 +1,20 @@
+# golden: frames=1
+# offscreen(s) is true when no pixel of shape s is on the screen (spec,
+# Functions about shapes). A shape partly on the screen is neither
+# onscreen nor offscreen; a shape with no pixels is both. Only a sprite's
+# lit pixels count. Each rule that fires adds seen(its number).
+phases p.
+state seen(n: 1..9) cap 9.
+sprite dot = art "#.".
+start: go.
+  go => offscreen(fill(128, 0, 5, 5)) | seen(1).
+  go => offscreen(fill(127, 0, 5, 5)) | seen(2).
+  go => not onscreen(fill(127, 0, 5, 5)), not offscreen(fill(127, 0, 5, 5)) | seen(3).
+  go => offscreen(fill(10, 10, 0, 5)), onscreen(fill(10, 10, 0, 5)) | seen(4).
+  go => offscreen(circle(64, 32, 200)) | seen(5).
+  go => offscreen(disc(64, 32, 200)) | seen(6).
+  go => offscreen(draw(dot, -1, 0)) | seen(7).
+  go => offscreen(draw(dot, 127, 0)) | seen(8).
+  go => offscreen(line(-5, -1, 200, -1)) | seen(9).
+p:
+  seen(N) => number(0, 0, N).

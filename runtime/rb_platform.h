@@ -90,6 +90,7 @@ typedef struct {
 
 int32_t rb_touches(const rb_shape *s, const rb_shape *t);
 int32_t rb_onscreen(const rb_shape *s);
+int32_t rb_offscreen(const rb_shape *s);
 
 /* Functions about distances and angles. */
 int32_t rb_dx(int32_t len, int32_t a);
@@ -103,6 +104,10 @@ int32_t rb_manhattan(int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 void rb_power_on(void);           /* run start, then restart */
 void rb_run_frame(uint8_t buttons);
 extern const uint8_t rb_fps;
+/* The font: only the characters the game can print (rb_text.h). */
+extern const uint8_t rb_glyph_codes[];  /* PROGMEM, ascending */
+extern const uint8_t rb_glyphs[];       /* PROGMEM, 5 bytes each */
+extern const uint16_t rb_glyph_count;
 
 /* ---- Platform ---- */
 

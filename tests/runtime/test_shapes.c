@@ -1,4 +1,4 @@
-/* Shapes (rb_common.c: rb_touches, rb_onscreen) and line, rect and fill
+/* Shapes (rb_common.c: rb_touches, rb_onscreen, rb_offscreen) and line, rect and fill
    drawing (rb_draw.h) against pixels drawn by copies of Arduboy2's
    routines, with no clipping, on a large grid.
 
@@ -24,13 +24,15 @@
 static uint32_t grid[G][G];     /* stamp of the shape that lit each pixel */
 static uint32_t stamp;
 static int mode;                /* 0: mark, 1: test against marks */
-static int hit, off, lit;       /* mode 1 found a marked pixel; a pixel was off screen; any pixel */
+static int hit, off, on, lit;   /* mode 1 found a marked pixel; a pixel was off screen;
+                                   a pixel was on screen; any pixel */
 
 static void put(long x, long y)
 {
     if (x < -O || x >= G - O || y < -O || y >= G - O) { printf("grid too small\n"); exit(1); }
     lit = 1;
     if (x < 0 || x >= RB_SCREEN_W || y < 0 || y >= RB_SCREEN_H) off = 1;
+    else on = 1;
     if (mode == 0) grid[y + O][x + O] = stamp;
     else if (grid[y + O][x + O] == stamp) hit = 1;
 }
@@ -204,9 +206,10 @@ static int pairs(int n, long spread)
     int i;
     for (i = 0; i < n; i++) {
         rb_shape s = random_shape(spread), t = random_shape(spread);
-        int want, want_on, empty, got;
+        int want, want_on, want_off, empty, got;
         stamp++;
-        mode = 0; off = 0; lit = 0; ref_shape(&s); want_on = !off; empty = !lit;
+        mode = 0; off = 0; on = 0; lit = 0; ref_shape(&s);
+        want_on = !off; want_off = !on; empty = !lit;
         mode = 1; hit = 0; ref_shape(&t); want = hit;
         got = rb_touches(&s, &t);
         if (got != want || rb_touches(&t, &s) != want) {
@@ -216,6 +219,11 @@ static int pairs(int n, long spread)
         }
         if (rb_onscreen(&s) != want_on) {
             printf("FAIL rb_onscreen gave %d, Arduboy2's pixels say %d\n", rb_onscreen(&s), want_on);
+            show("shape", &s);
+            return 0;
+        }
+        if (rb_offscreen(&s) != want_off) {
+            printf("FAIL rb_offscreen gave %d, Arduboy2's pixels say %d\n", rb_offscreen(&s), want_off);
             show("shape", &s);
             return 0;
         }
@@ -233,6 +241,11 @@ static int pairs(int n, long spread)
             }
             if (rb_onscreen(&fs) != empty) {   /* only a shape with no pixels */
                 printf("FAIL rb_onscreen far away gave %d\n", rb_onscreen(&fs));
+                show("shape", &s);
+                return 0;
+            }
+            if (!rb_offscreen(&fs)) {
+                printf("FAIL rb_offscreen far away gave 0\n");
                 show("shape", &s);
                 return 0;
             }

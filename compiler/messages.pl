@@ -11,7 +11,8 @@
           [ msg_line/3,             % +File, +Msg, -String
             print_msgs/3,           % +Stream, +File, +Msgs
             print_text/3,           % +Stream, +Code, +Args
-            print_report/2          % +Stream, +Report
+            print_report/2,         % +Stream, +Report
+            print_flash/4           % +Stream, +Flash, +Max, +Groups
           ]).
 
 %!  print_report(+Out, +Report)
@@ -30,6 +31,24 @@ print_report(Out, report(Rows, Total, Budget, PhaseCosts, Frame, Limit, OnceCost
     ;   format(Out, "Run once, between frames (not counted above):~n", []),
         print_phase_costs(Out, OnceCosts)
     ).
+
+%!  print_flash(+Out, +Flash, +Max, +Groups)
+%
+%   `ruleboy hex --sizes`: where the flash goes, from flash.pl's groups.
+
+print_flash(Out, Flash, Max, Groups) :-
+    format(Out, "Flash: ~d of ~d bytes~n", [Flash, Max]),
+    forall(member(group(Key, Bytes, Items), Groups),
+           ( msg_text(flash_group(Key), [], Label),
+             format(Out, "  ~w~t~50|~t~d~56|~n", [Label, Bytes]),
+             forall(member(N-B, Items),
+                    ( item_label(N, L),
+                      format(Out, "    ~w~t~50|~t~d~56|~n", [L, B]) )) )).
+
+item_label(main, L) :- !, msg_text(flash_main, [], L).
+item_label(N, L) :-
+    atom_length(N, Len),
+    (   Len > 44 -> sub_atom(N, 0, 43, _, N1), atom_concat(N1, '…', L) ; L = N ).
 
 print_phase_costs(Out, PhaseCosts) :-
     forall(member(phase(Ph, PC, RCs), PhaseCosts),
@@ -90,8 +109,8 @@ message(usage, [Prog]) -->
       "  interp  run the game in the test interpreter and print what happens~n"-[],
       "  parse   print the program as Ruleboy reads it~n"-[],
       "Options: -o DIR (instead of out), --debug, --profile, --store-budget N,~n"-[],
-      "--cost-limit N; for upload: --port PORT; for interp: --inputs FILE,~n"-[],
-      "--seed N, --frames N."-[] ].
+      "--cost-limit N; for hex and upload: --sizes (where the flash goes);~n"-[],
+      "for upload: --port PORT; for interp: --inputs FILE, --seed N, --frames N."-[] ].
 message(unknown_command, [Cmd, Prog]) -->
     [ "`~w` is not a command; run `~w` alone to see the commands."-[Cmd, Prog] ].
 
@@ -134,6 +153,23 @@ message(hex_built, [Hex, Sizes]) -->
 message(uploaded, [Port, Sizes]) -->
     { sizes_text(Sizes, Uses) },
     [ "The game is on the Arduboy (`~w`)~w."-[Port, Uses] ].
+message(no_avr_nm, []) -->
+    [ "I can't find `avr-nm`, which comes with arduino-cli's AVR compiler, so I can't show where the flash goes; check that `arduino-cli core install arduino:avr` worked."-[] ].
+message(flash_main, []) -->
+    [ "main (the phases and most rules)"-[] ].
+message(flash_group(rules), []) --> [ "your rules (the generated code)"-[] ].
+message(flash_group(sprites), []) --> [ "sprites"-[] ].
+message(flash_group(sounds), []) --> [ "sounds"-[] ].
+message(flash_group(text), []) --> [ "text in `text` actions"-[] ].
+message(flash_group(grids), []) --> [ "grids and lists"-[] ].
+message(flash_group(runtime), []) --> [ "Ruleboy's runtime (drawing, text, maths, songs)"-[] ].
+message(flash_group(font), []) --> [ "the font: the characters `text` and `number` use"-[] ].
+message(flash_group(arduboy2), []) --> [ "Arduboy2 library (screen, buttons, sprites)"-[] ].
+message(flash_group(tones), []) --> [ "ArduboyTones library (sound)"-[] ].
+message(flash_group(core), []) --> [ "Arduino core (USB, timers), in every game"-[] ].
+message(flash_group(libc), []) --> [ "C library (long maths, start-up)"-[] ].
+message(flash_group(other), []) --> [ "other"-[] ].
+message(flash_group(unnamed), []) --> [ "unnamed (interrupt table, padding)"-[] ].
 message(no_arduboy, []) -->
     [ "I can't find an Arduboy; plug it in with a USB cable that carries data, switch it on, and try again."-[] ].
 message(many_arduboys, [Ports]) -->
@@ -252,7 +288,7 @@ message(sound_range, [V]) -->
 message(pitch_range, [V]) -->
     [ "A pitch must be 0 for silence, or between 16 and 32767 Hz, which the Arduboy can play, not ~d."-[V] ].
 message(bad_note, [T]) -->
-    [ "`'~w'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum: `'kick'`, `'snare'` or `'hat'`; or `'-'` for a rest."-[T] ].
+    [ "`'~w'` is not a note; write a letter A to G, then `#` or `b` if wanted, then the octave if not 0, like `'C'`, `'F#1'` or `'Bb-1'`; or a drum, `'kick'` or `'hat'`; or `'-'` for a rest."-[T] ].
 message(note_range, [T]) -->
     [ "`'~w'` is too low or too high for the Arduboy to play; notes go from `'C-4'` to `'B6'`."-[T] ].
 message(phase_builtin, [N]) -->
@@ -302,7 +338,7 @@ message(enum_unknown_type, [V]) -->
 message(action_in_expr, [N]) -->
     [ "`~w` is an action, so it can only be used on its own in a rule body."-[N] ].
 message(shape_in_expr, [N]) -->
-    [ "`~w` can be a shape only inside `touches` or `onscreen`; to draw it, put it on its own in the rule body."-[N] ].
+    [ "`~w` can be a shape only inside `touches`, `onscreen` or `offscreen`; to draw it, put it on its own in the rule body."-[N] ].
 message(not_a_shape, [F]) -->
     [ "`~w` needs a shape here, like `disc(X, Y, 3)` or `draw(ball_pic, X, Y)`."-[F] ].
 message(insert_system, [N]) -->

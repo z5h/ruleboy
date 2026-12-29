@@ -18,6 +18,9 @@
               .hex (for Ardens) goes to OUT/NAME/build/
       upload  hex, then send the game to the Arduboy (--port P to choose
               the USB port; otherwise the Arduboy is found)
+              hex and upload take --sizes: where the flash goes, in groups
+              (your rules, sprites, sounds, libraries...), with the biggest
+              pieces of each
 
     Options: --store-budget N (default 1000 bytes), --cost-limit N
     (default 160000 / fps checks per frame), --debug (build: blink a
@@ -44,6 +47,7 @@
 :- use_module(web).
 :- use_module(embedded).
 :- use_module(device).
+:- use_module(flash).
 :- use_module(library(process)).
 :- use_module('../interp/interp').
 :- use_module('../interp/inputs').
@@ -111,11 +115,9 @@ run_command(interp, File, Options, Out, Status) :- !,
     ;   Status = Status0
     ).
 run_command(build, File, Options, Out, Status) :- !,
-    checked_file(File, Options, Out, Checked, Status),
+    built(File, Options, Out, _, _, Ino, Status),
     (   Status == 0
-    ->  option(out(OutDir), Options, out),
-        build(File, Checked, OutDir, Options, Ino),
-        print_msgs(Out, File, [msg(info, built, none, [Ino])])
+    ->  print_msgs(Out, File, [msg(info, built, none, [Ino])])
     ;   true
     ).
 run_command(web, File, Options, Out, Status) :- !,
@@ -134,16 +136,33 @@ run_command(Cmd, _, _, Out, 2) :-
     program_name(Prog),
     print_text(Out, unknown_command, [Cmd, Prog]).
 
+%!  built(+File, +Options, +Out, -Checked, -OutDir, -Ino, -Status)
+%
+%   Checks File, then writes its sketch folder (build/5). Status is 0 if
+%   both worked; otherwise the messages have been printed.
+
+built(File, Options, Out, Checked, OutDir, Ino, Status) :-
+    checked_file(File, Options, Out, Checked, Status0),
+    option(out(OutDir), Options, out),
+    (   Status0 == 0
+    ->  build(File, Checked, OutDir, Options, R),
+        (   R = ok(Ino)
+        ->  Status = 0
+        ;   R = error(Msg),
+            print_msgs(Out, File, [Msg]),
+            Status = 1
+        )
+    ;   Status = Status0
+    ).
+
 %!  web_command(+File, +Options, +Out, -Status, -Html)
 %
 %   build, then the web page OUT/NAME/NAME.html (compiler/web.pl).
 
 web_command(File, Options, Out, Status, Html) :-
-    checked_file(File, Options, Out, Checked, Status0),
+    built(File, Options, Out, Checked, _, Ino, Status0),
     (   Status0 == 0
-    ->  option(out(OutDir), Options, out),
-        build(File, Checked, OutDir, Options, Ino),
-        file_directory_name(Ino, Dir),
+    ->  file_directory_name(Ino, Dir),
         file_base_name(Dir, Name),
         web_page(Dir, Name, File, Checked, Result),
         (   Result = ok(Html)
@@ -162,11 +181,9 @@ web_command(File, Options, Out, Status, Html) :-
 %   send the game to it (upload). compiler/device.pl.
 
 device_command(What, File, Options, Out, Status) :-
-    checked_file(File, Options, Out, Checked, Status0),
+    built(File, Options, Out, _, OutDir, Ino, Status0),
     (   Status0 == 0
-    ->  option(out(OutDir), Options, out),
-        build(File, Checked, OutDir, Options, Ino),
-        file_directory_name(Ino, Dir),
+    ->  file_directory_name(Ino, Dir),
         file_base_name(Dir, Name),
         (   What == hex
         ->  device_hex(Dir, OutDir, Name, Result),
@@ -176,12 +193,32 @@ device_command(What, File, Options, Out, Status) :-
         ),
         (   Done = Result-Code-Args
         ->  print_msgs(Out, File, [msg(info, Code, none, Args)]),
-            Status = 0
+            (   option(sizes(true), Options)
+            ->  Result = ok(_, Sizes),
+                flash_breakdown(Dir, OutDir, Name, Sizes, File, Out, Status)
+            ;   Status = 0
+            )
         ;   Result = error(Msg),
             print_msgs(Out, File, [Msg]),
             Status = 1
         )
     ;   Status = Status0
+    ).
+
+%   --sizes: where the flash goes (device.pl runs avr-nm, flash.pl sorts
+%   its output into groups).
+flash_breakdown(Dir, OutDir, Name, Sizes, File, Out, Status) :-
+    flash_symbols(Dir, OutDir, Name, R),
+    (   R = ok(Text), Sizes = sizes(Flash, Max, _, _)
+    ->  nm_symbols(Text, Syms),
+        flash_groups(Syms, Flash, Groups),
+        print_flash(Out, Flash, Max, Groups),
+        Status = 0
+    ;   R = error(Msg)
+    ->  print_msgs(Out, File, [Msg]),
+        Status = 1
+    ;   print_msgs(Out, File, [msg(error, no_avr_nm, none, [])]),
+        Status = 1
     ).
 
 %   Opens the page in the default browser (macOS `open`, elsewhere
@@ -275,21 +312,34 @@ opt_type(inputs, inputs, file).
 opt_type(seed, seed, nonneg).
 opt_type(frames, frames, nonneg).
 opt_type(port, port, atom).
+opt_type(sizes, sizes, boolean).
 
-%!  build(+File, +Checked, +OutDir, +Options, -Ino)
+%!  build(+File, +Checked, +OutDir, +Options, -Result)
 %
 %   Writes OutDir/NAME/NAME.ino and copies the runtime files next to it,
 %   so the folder is a complete sketch (docs/implementation.md,
 %   Repository layout). rb_config.h records the build options: --debug
 %   defines RB_DEBUG (the error marker), --profile RB_PROFILE (the worst
-%   frame time on screen).
+%   frame time on screen). Result is ok(Ino), or error(Msg) when the game
+%   prints text but the compiler has no Arduboy2 font (no make setup).
 
-build(File, Checked, OutDir, Options, Ino) :-
+build(File, Checked, OutDir, Options, Result) :-
+    program_ir(Checked, IR),
+    (   prints_text(IR), arduboy2(missing(Lib))
+    ->  Result = error(msg(error, no_arduboy_lib, none, [Lib]))
+    ;   write_sketch(File, IR, OutDir, Options, Ino),
+        Result = ok(Ino)
+    ).
+
+prints_text(IR) :-
+    sub_term(A, IR), nonvar(A),
+    ( A = action(text, _) ; A = action(number, _) ), !.
+
+write_sketch(File, IR, OutDir, Options, Ino) :-
     file_base_name(File, Base),
     file_name_extension(Name, _, Base),
     directory_file_path(OutDir, Name, Dir),
     make_directory_path(Dir),
-    program_ir(Checked, IR),
     generate(IR, Base, Text),
     file_name_extension(Name, ino, InoBase),
     directory_file_path(Dir, InoBase, Ino),

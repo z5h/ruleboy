@@ -98,13 +98,14 @@ The compiler is a pipeline of passes. Each takes terms and returns terms plus a 
 | `web.pl` | `web` and `run`: compiles a sketch to WebAssembly with clang and fills in the page template |
 | `web_source.pl` | The highlighted program text and the table of rules shown on the web page |
 | `device.pl` | `hex` and `upload`: runs arduino-cli, finds the Arduboy among the USB ports, reports flash and RAM use |
+| `flash.pl` | `--sizes`: sorts the compiled game's flash, as listed by `avr-nm`, into groups such as your rules, sprites, sounds and the libraries |
 
 ## `interp/`
 
 | File | What it does |
 | --- | --- |
 | `interp.pl` | The reference interpreter: runs a checked program by the spec's operational semantics, frame by frame. It must not use `ir.pl` or `codegen.pl` |
-| `shapes.pl` | `touches` and `onscreen`: which pixels each shape has, and whether two shapes share one |
+| `shapes.pl` | `touches`, `onscreen` and `offscreen`: which pixels each shape has, and whether two shapes share one |
 | `inputs.pl` | Reads input scripts: which buttons are held in each frame |
 | `dump.pl` | Writes the canonical dump: after every phase, the rules that fired, the actions, every fact and every error. The generated C writes the same format |
 
@@ -119,7 +120,7 @@ The generated code calls only the functions declared in `rb_platform.h`. Each pl
 | `rb_config.h` | Build options. Each sketch gets its own copy, written by `build` (`--debug`, `--profile`, which kinds of shape the game uses, and whether it plays a song) |
 | `rb_fill.h` | Filled rectangles, written a byte at a time into the screen buffer |
 | `rb_draw.h` | Fills, rects and lines on the screen, with exactly the pixels of their shapes however far off the screen they reach, shared so the device and the browser draw the same pixels |
-| `rb_shapes.h` | `touches` and `onscreen`, included by `rb_common.c` |
+| `rb_shapes.h` | `touches`, `onscreen` and `offscreen`, included by `rb_common.c` |
 | `rb_text.h` | Text and numbers, a byte per column, with exactly Arduboy2's pixels |
 | `rb_circle.h` | Circles and discs, with exactly Arduboy2's pixels |
 | `rb_song.h` | Where a looping song is at a given time, so the Arduboy can pick it up again after a sound |
@@ -147,14 +148,14 @@ Complete games, each tested on every change: checked, built for the Arduboy, and
 | `run_unit.pl` | Runs every file in `unit/` |
 | `run_golden.pl` | Runs the golden tests: a command's output compared with a checked-in `.expected` file |
 | `run_docs.pl` | Checks the documents against the code: the tutorial's code blocks (and that each step shows what it adds), the README's and the website's code samples, the spec's complete example, and that the tutorial and examples check cleanly |
-| `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, notes, shapes, layout and cost, interpreter, sound data in the generated code, web source, device |
+| `unit/` | Unit tests (plunit) for single modules: lexer, parser, arithmetic, notes, shapes, layout and cost, interpreter, sound data and the font in the generated code, web source, device, the flash breakdown |
 | `parse/` | `parse` golden tests: the AST of each input, or its syntax error (`err_*.rboy`) |
 | `check/` | `check` golden tests: one input per error and warning, with the exact message text and position |
 | `report/` | `report` golden tests: memory tables and rule costs, including the numbers the spec states |
 | `*/examples/` | The same three commands on every example game |
 | `diff/corners/` | Semantic corner tests: small programs with input scripts (`.inputs`) and dumps (`.expected`) written by hand from the spec. Never regenerate these: if the interpreter disagrees, find out which side is wrong |
 | `diff/*.rboy` | More programs for the differential tests |
-| `runtime/` | C tests of runtime drawing code, and of `touches` and `onscreen`, against Arduboy2's own pixel-by-pixel code |
+| `runtime/` | C tests of runtime drawing code, and of `touches`, `onscreen` and `offscreen`, against Arduboy2's own pixel-by-pixel code |
 | `device/hello/` | A hand-written sketch that proves the Arduino toolchain works |
 
 ## `tools/`

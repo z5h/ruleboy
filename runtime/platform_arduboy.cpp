@@ -23,7 +23,15 @@
 #include "rb_song.h"
 #endif
 
+/* Text is drawn by rb_text.h, with only the glyphs the game uses, so
+   Arduboy2Base is enough: Arduboy2 adds print, whose virtual write()
+   would keep Arduboy2's whole 1280-byte font in flash. Only the
+   --profile build prints, and there the font is no matter. */
+#ifdef RB_PROFILE
 static Arduboy2 arduboy;
+#else
+static Arduboy2Base arduboy;
+#endif
 static ArduboyTones tones(arduboy.audio.enabled);
 
 void rb_plat_init(uint8_t fps)
@@ -151,7 +159,9 @@ static rb_cursor text_cursor(int32_t x, int32_t y)
 {
     rb_cursor c;
     c.buf = arduboy.getBuffer();
-    c.font = Arduboy2::font5x7;
+    c.codes = rb_glyph_codes;
+    c.glyphs = rb_glyphs;
+    c.count = rb_glyph_count;
     c.x = rb_near16(x);
     c.y = rb_near16(y);
     return c;

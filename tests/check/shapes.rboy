@@ -12,3 +12,5 @@ p:
   s(X) => onscreen(line(X, 0, 1)) | pixel(0, 0).
   s(X) => onscreen(draw(X, 0, 0)) | pixel(0, 0).
   s(X) => onscreen(draw(pic, X, 0)) | pixel(0, 0).
+  s(X) => offscreen(X) | pixel(0, 0).
+  s(X) => offscreen(draw(pic, X, 0)), not offscreen(fill(X, 0, 2, 2)) | pixel(0, 0).

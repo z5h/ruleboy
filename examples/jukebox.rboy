@@ -17,16 +17,16 @@ sound melody = ['C':250, 'E':250, 'G':250, 'E':250, 'F':250, 'A':250, 'C1':500,
                 'D':250, 'F':250, 'E':250, 'D':250, 'C':750, '-':250].
 
 # Drums only, two bars.
-sound drums = ['kick':250, 'hat':250, 'snare':250, 'hat':250,
-               'kick':250, 'kick':250, 'snare':250, 'hat':250,
-               'kick':250, 'hat':250, 'snare':250, 'hat':250,
-               'kick':250, 'hat':250, 'snare':125, 'snare':125, 'snare':250].
+sound drums = ['kick':250, 'hat':250, 'kick':125, 'kick':125, 'hat':250,
+               'kick':250, 'hat':125, 'hat':125, 'kick':250, 'hat':250,
+               'kick':250, 'hat':250, 'kick':250, 'hat':250,
+               'kick':125, 'kick':125, 'hat':125, 'hat':125, 'hat':125, 'hat':125, 'kick':250].
 
 # One speaker, so drums and bass take turns: a short hit, then a note.
-sound groove = ['kick':60, 'C-1':190, 'hat':40, 'C':210, 'snare':60, 'G-1':190, 'hat':40, 'C':210,
-                'kick':60, 'A-2':190, 'hat':40, 'A-1':210, 'snare':60, 'E-1':190, 'hat':40, 'A-1':210,
-                'kick':60, 'F-2':190, 'hat':40, 'F-1':210, 'snare':60, 'C-1':190, 'hat':40, 'F-1':210,
-                'kick':60, 'G-2':190, 'hat':40, 'G-1':210, 'snare':60, 'D-1':190, 'snare':40, 'G-1':210].
+sound groove = ['kick':60, 'C-1':190, 'hat':40, 'C':210, 'hat':60, 'G-1':190, 'hat':40, 'C':210,
+                'kick':60, 'A-2':190, 'hat':40, 'A-1':210, 'hat':60, 'E-1':190, 'hat':40, 'A-1':210,
+                'kick':60, 'F-2':190, 'hat':40, 'F-1':210, 'hat':60, 'C-1':190, 'hat':40, 'F-1':210,
+                'kick':60, 'G-2':190, 'hat':40, 'G-1':210, 'kick':60, 'D-1':190, 'hat':40, 'G-1':210].
 
 sound zap = ['C2':80, 'G1':80, 'E1':80, 'C1':160].
 

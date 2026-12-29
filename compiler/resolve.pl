@@ -127,6 +127,7 @@ builtin(max, function([int, int], int)).
 builtin(random, function([int, int], int)).
 builtin(every, function([int], bool)).
 builtin(onscreen, function([shape], bool)).
+builtin(offscreen, function([shape], bool)).
 builtin(touches, function([shape, shape], bool)).
 builtin(dx, function([int, int], int)).
 builtin(dy, function([int, int], int)).

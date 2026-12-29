@@ -160,13 +160,13 @@ sprite bat_pic = art      # frame 2
 
 - **A number:** the pitch in Hz (beeps per second). It must be 0, for a rest (silence), or from 16 to 32767, the pitches the Arduboy can play.
 - **A note name in quotes:** a letter `A` to `G`, then `#` (sharp, one semitone higher) or `b` (flat, one semitone lower) if wanted, then the octave, which may be negative: `'C'`, `'F#1'`, `'Bb-1'`. Octave 0 runs from middle C up to the B above it, and is what you get with no octave, so `'C#'` and `'C#0'` are the same note. Octave 1 is the next one up, and −1 the one below. The pitch is 440 × 2^((n − 9) / 12) Hz, rounded to the nearest whole number, where n is the number of semitones above middle C: 12 × the octave, plus 0 2 4 5 7 9 11 for C D E F G A B, plus 1 for `#` or −1 for `b`. So `'A'` is 440 Hz and `'C'` 262 Hz. Notes go from `'C-4'` (16 Hz) to `'B6'` (31609 Hz).
-- **A rest or a drum in quotes:** `'-'` is a rest, the same as pitch 0. `'kick'`, `'snare'` and `'hat'` (hi-hat) are drums. The speaker has no real drum sound, so each drum is a quick burst of beeps (a falling sweep for the kick, a spray of random high pitches for the snare and hat) lasting a few ms, then silence for the rest of the note's length. A drum shorter than its burst is cut short.
+- **A rest or a drum in quotes:** `'-'` is a rest, the same as pitch 0. `'kick'` and `'hat'` (hi-hat) are drums. The speaker has no real drum sound, so each drum is a quick burst of beeps (a falling sweep for the kick, a hiss of quickly changing high pitches for the hat) lasting 20 ms (the kick) or 10 ms (the hat), then silence for the rest of the note's length. A drum shorter than its burst is cut short.
 
 A note of length 0 lasts no time and plays nothing.
 
 ```
 sound tune = ['C':200, 'E':200, 'G':200, 'C1':400, '-':100,
-              'kick':150, 'hat':150, 'snare':150, 'hat':150].
+              'kick':150, 'hat':150, 'kick':150, 'hat':150].
 ```
 
 **Frame rate.** `fps 30.` sets the frames per second, from 1 to 60. The default is 60.
@@ -361,17 +361,19 @@ These four are the *screen constants*: they may also be used in constants, range
 | --- | --- |
 | `width(p)`, `height(p)` | the size of sprite p, in pixels. These two may also be used in constants: `const right_edge = width - width(basket_pic).` |
 
-**Functions about shapes.** Inside `touches` and `onscreen`, a drawing action (`pixel`, `line`, `rect`, `fill`, `circle`, `disc` or `draw`) stands for a *shape*: the pixels it would light on a screen as big as the whole numbers go (see [Shapes](#shapes)). Nothing is drawn.
+**Functions about shapes.** Inside `touches`, `onscreen` and `offscreen`, a drawing action (`pixel`, `line`, `rect`, `fill`, `circle`, `disc` or `draw`) stands for a *shape*: the pixels it would light on a screen as big as the whole numbers go (see [Shapes](#shapes)). Nothing is drawn.
 
 | Call | Result |
 | --- | --- |
 | `touches(s1, s2)` | `true` when shapes s1 and s2 have at least one pixel in common. `touches(draw(star_pic, X, Y), draw(basket_pic, B, 60))` is true when a lit pixel of the star would land on a lit pixel of the basket |
 | `onscreen(s)` | `true` when every pixel of shape s is on the screen. `onscreen(draw(basket_pic, X, 60))` is true when drawing the basket at (X, 60) would not cut any of it off |
+| `offscreen(s)` | `true` when no pixel of shape s is on the screen. `offscreen(draw(rock_pic, X, Y))` is true once the rock has gone completely out of sight |
 
+- A shape partly on the screen is neither `onscreen` nor `offscreen`, so `offscreen(s)` is not the same as `not onscreen(s)`.
 - Only a sprite's lit pixels count, at its current animation frame, so the empty corners of a round picture touch nothing. For a sprite's whole rectangle, use `fill(X, Y, width(p), height(p))`.
 - Pixels off the screen count too, so two shapes can touch far off the screen.
-- A shape with no pixels, like `fill(X, Y, 0, 5)`, touches nothing and counts as on the screen.
-- Shapes may appear only as the arguments of `touches` and `onscreen`.
+- A shape with no pixels, like `fill(X, Y, 0, 5)`, touches nothing, and counts as both on the screen and off it.
+- Shapes may appear only as the arguments of `touches`, `onscreen` and `offscreen`.
 - Everything here is worked out exactly, so it never overflows.
 
 **Functions about distances and angles.** An *angle* is a whole number of degrees, measured like a compass: 0 is up, 90 is right, 180 is down and 270 is left. Any whole number works as an angle: 360 is the same as 0, and −90 the same as 270.
@@ -414,13 +416,13 @@ On the Arduboy, the random number generator starts from electrical noise, so eac
 
 The screen is cleared at the start of each frame, so everything visible is drawn again in every frame, usually by rules in the last phase that remove nothing. Later drawing covers earlier drawing.
 
-`invert` is cleared at the start of each frame too, so it lasts only for the frame in which a rule calls it; calling it more than once in a frame is the same as once. To keep the screen inverted, call it in every frame from a rule that removes nothing, such as `dark => invert.` while a `dark` fact is there; for a flash, call it for a few frames. It changes only what you see: drawing, `touches` and `onscreen` work as usual. Like drawing, an `invert` in `start` or `restart` has no effect, because those run between frames.
+`invert` is cleared at the start of each frame too, so it lasts only for the frame in which a rule calls it; calling it more than once in a frame is the same as once. To keep the screen inverted, call it in every frame from a rule that removes nothing, such as `dark => invert.` while a `dark` fact is there; for a flash, call it for a few frames. It changes only what you see: drawing, `touches`, `onscreen` and `offscreen` work as usual. Like drawing, an `invert` in `start` or `restart` has no effect, because those run between frames.
 
 `song` works the same way: a song plays while some rule calls `song` in every frame, such as `game(playing) => song(tune).`, and stops in the first frame with no call. If a frame calls it more than once, the last call wins. Any sound can be a song; it plays from its start, and when it ends it starts again. The song has a clock that starts in the frame where it is first called. Calling a different song starts that one from its start, with a new clock. A `sound` cuts the song off while the sound plays; when the sound ends, the song carries on where its clock says it is, as if it had kept playing quietly underneath. A `song` in `start` or `restart` has no effect.
 
 ### Shapes
 
-These are the pixels of each shape on a screen as big as the whole numbers go: from −2147483648 to 2147483647 across and down. Drawing lights the ones on the real screen; `touches` and `onscreen` look at all of them. A shape that would reach past the whole numbers, like a very wide `fill`, has no pixels out there, and those pixels don't count. The pixels are exactly those that Arduboy2's own drawing functions light, which are named in brackets.
+These are the pixels of each shape on a screen as big as the whole numbers go: from −2147483648 to 2147483647 across and down. Drawing lights the ones on the real screen; `touches`, `onscreen` and `offscreen` look at all of them. A shape that would reach past the whole numbers, like a very wide `fill`, has no pixels out there, and those pixels don't count. The pixels are exactly those that Arduboy2's own drawing functions light, which are named in brackets.
 
 | Shape | Pixels |
 | --- | --- |
@@ -458,7 +460,7 @@ coin_grab.rboy:12:31: `Z` is used here, but no head or earlier condition gives i
 - Sprite rows of different lengths; a sprite larger than 128×64; animation frames of different sizes; a character in a sprite row other than `#`, `.` or a space.
 - A name declared twice, except the consecutive frames of one sprite. A constant, enum, fact type, flag, sprite or sound can't have a built-in name: the button events, `button` and its values, `start` and `restart`, `frame`, the screen constants, the functions and the actions. Phases and rules may reuse them, because their names are never used as values (a phase called `draw` is common), and so may the values of your own enums (see [Name resolution](#name-resolution)).
 - A string anywhere except in sprite, grid and list rows or as the text of `text`.
-- An argument of `touches` or `onscreen` that isn't a shape; an action anywhere else in an expression.
+- An argument of `touches`, `onscreen` or `offscreen` that isn't a shape; an action anywhere else in an expression.
 - A rule body that adds an event (a button event or a flag).
 - Declaration limits: more than one `fps`, or one outside 1…60; no `phases` declaration, more than one, more than 16 phases, or a phase listed twice; a `cap` outside 1…255; a `key` naming a field the type doesn't have; an enum with more than 256 values; a range bound outside −32768…65535, a range that fits neither in −32768…32767 nor in 0…65535, or a range whose low bound is above its high bound; a sound's pitch in Hz that is neither 0 nor 16…32767, a note name that isn't a note, rest or drum, a note outside `'C-4'`…`'B6'`, or a length outside 0…65535.
 - Store memory above the budget. The message lists the bytes each type uses (see [Memory](#memory)).
@@ -802,7 +804,7 @@ These are things the language doesn't do yet, or may do differently later. Nothi
 - **Rest:** a silent note, pitch 0 or `'-'`.
 - **Saturate:** clamp a value to the nearest one that fits a field's range.
 - **Screen constants:** `width`, `height`, `max_x` and `max_y`, the screen's size and its last column and row (128, 64, 127 and 63).
-- **Shape:** the pixels a drawing action would light, used by `touches` and `onscreen` to compare things without drawing them.
+- **Shape:** the pixels a drawing action would light, used by `touches`, `onscreen` and `offscreen` to compare things without drawing them.
 - **Set:** storage as two bits (live and born) per possible fact; for small domains whose key covers every field.
 - **Semitone:** the smallest step between notes; twelve of them make an octave, which doubles the pitch.
 - **Signal:** a fact with no fields used to pass a message to a later phase, such as `got_coin`.

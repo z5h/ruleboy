@@ -7,7 +7,8 @@
    The screen is a 1024-byte buffer in the Arduboy2 layout, and every
    drawing action lights the same pixels as on the device: the rects and
    whole Bresenham lines of rb_draw.h, fills (rb_fill.h), self-masked sprites
-   and the 5x7 font in a 6x8 cell whose unlit pixels are cleared. The page
+   and the 5x7 font (the sketch's glyphs, as on the device) in a 6x8 cell
+   whose unlit pixels are cleared. The page
    copies the buffer to a canvas after each frame.
 
    The trace functions, rb_sound and rb_plat_song are not defined here:
@@ -21,7 +22,6 @@
 #include "rb_draw.h"
 #include "rb_text.h"
 #include "rb_circle.h"
-#include "rb_font.h"
 
 static uint8_t screen[RB_SCREEN_W * RB_SCREEN_H / 8];
 
@@ -161,7 +161,9 @@ static rb_cursor text_cursor(int32_t x, int32_t y)
 {
     rb_cursor c;
     c.buf = screen;
-    c.font = rb_font5x7;
+    c.codes = rb_glyph_codes;
+    c.glyphs = rb_glyphs;
+    c.count = rb_glyph_count;
     c.x = rb_near16(x);
     c.y = rb_near16(y);
     return c;

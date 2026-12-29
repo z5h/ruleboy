@@ -412,4 +412,16 @@ int32_t rb_onscreen(const rb_shape *s)
     }
 }
 
+/* No pixel of s on the screen: none inside the part of its box that is
+   on the screen. A shape with no pixels is both onscreen and offscreen. */
+int32_t rb_offscreen(const rb_shape *s)
+{
+    sh_box screen, in;
+    sh a;
+    screen.x0 = 0; screen.y0 = 0; screen.x1 = RB_SCREEN_W - 1; screen.y1 = RB_SCREEN_H - 1;
+    sh_prep(s, &a);
+    if (sh_empty(&a) || !sh_meet(&a.box, &screen, &in)) return 1;
+    return !sh_in_box(&a, &in);
+}
+
 #endif

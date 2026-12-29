@@ -34,6 +34,7 @@
 :- use_module(library(lists)).
 :- use_module(library(occurs)).
 :- use_module(resolve).
+:- use_module(embedded).
 
 generate(ir(Info, Plans), Source, Text) :-
     phrase(sketch(Info, Plans, Source), Lines),
@@ -125,6 +126,7 @@ sketch(Info, Plans, Source) -->
     l(''),
     names(Info),
     assets(Info),
+    glyph_data(Info, Plans),
     l('#define RB_FN static inline __attribute__((unused))'),
     l('// Bit masks from flash: AVR shifts by a variable amount one bit at a time.'),
     l('static const uint8_t rb_bit[8] PROGMEM = { 1, 2, 4, 8, 16, 32, 64, 128 };'),
@@ -219,6 +221,44 @@ assets(info(_, _, Sprites, Sounds, _, _, _, Strings)) -->
     { numlist_from(0, Strings, Numbered) },
     foldl_dcg(string_data, Numbered),
     l('').
+
+%   The font: only the glyphs of the characters the game can print, from
+%   Arduboy2's font5x7, so a game carries a few dozen of its 256 (5 bytes
+%   each). rb_text.h finds a character's glyph by binary search in
+%   rb_glyph_codes. The characters are the bytes of every `text` string
+%   (UTF-8, as c_string writes them) except '\n' and '\r', which move
+%   the cursor, plus '0'-'9' and '-' when the game uses `number`.
+glyph_data(info(_, _, _, _, _, _, _, Strings), Plans) -->
+    { glyph_codes(Strings, Plans, Codes),
+      length(Codes, N),
+      font_glyphs(Codes, Bytes),
+      (   Codes == [] -> CL = '0', BL = '0'
+      ;   comma(Codes, CL), comma(Bytes, BL)
+      ) },
+    f('const uint8_t rb_glyph_codes[] PROGMEM = { ~w };', [CL]),
+    f('const uint8_t rb_glyphs[] PROGMEM = { ~w };', [BL]),
+    f('const uint16_t rb_glyph_count = ~d;', [N]),
+    l('').
+
+glyph_codes(Strings, Plans, Codes) :-
+    findall(B, ( member(S, Strings),
+                 atom_codes(S, Cs), phrase(utf8_codes(Cs), Bs),
+                 member(B, Bs), B =\= 0'\n, B =\= 0'\r ), Bs0),
+    (   member(plan(_, _, _, _, _, _, _, Body), Plans),
+        memberchk(action(number, _), Body)
+    ->  append(Bs0, `0123456789-`, Bs1)
+    ;   Bs1 = Bs0
+    ),
+    sort(Bs1, Codes).
+
+%   Arduboy2's glyphs for Codes, which the compiler carries (embedded.pl);
+%   without the library (no make setup) build stops before this.
+font_glyphs(Codes, Bytes) :-
+    (   arduboy2(ok(Font, _))
+    ->  findall(B, ( member(C, Codes), I0 is C * 5, I1 is I0 + 4,
+                     between(I0, I1, I), nth0(I, Font, B) ), Bytes)
+    ;   length(Codes, N), N5 is N * 5, length(Bytes, N5), maplist(=(0), Bytes)
+    ).
 
 numlist_from(_, [], []).
 numlist_from(I, [X|Xs], [I-X|Ys]) :- I1 is I + 1, numlist_from(I1, Xs, Ys).
@@ -1048,6 +1088,7 @@ fn_call(every, [A], T) --> f('int32_t ~w = rb_every(~w);', [T, A]).
 fn_call(width, [S], T) --> f('int32_t ~w = rb_sprite_w(~w);', [T, S]).
 fn_call(height, [S], T) --> f('int32_t ~w = rb_sprite_h(~w);', [T, S]).
 fn_call(onscreen, [S], T) --> f('int32_t ~w = rb_onscreen(~w);', [T, S]).
+fn_call(offscreen, [S], T) --> f('int32_t ~w = rb_offscreen(~w);', [T, S]).
 fn_call(touches, [S1, S2], T) --> f('int32_t ~w = rb_touches(~w, ~w);', [T, S1, S2]).
 fn_call(dx, [L, A], T) --> f('int32_t ~w = rb_dx(~w, ~w);', [T, L, A]).
 fn_call(dy, [L, A], T) --> f('int32_t ~w = rb_dy(~w, ~w);', [T, L, A]).

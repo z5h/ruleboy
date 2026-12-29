@@ -115,15 +115,20 @@ agrees(Spread) :-
     (   forall(member(X-Y, PS), ( between(0, 127, X), between(0, 63, Y) ))
     ->  WantOn = true ; WantOn = false
     ),
+    (   member(X-Y, PS), between(0, 127, X), between(0, 63, Y)
+    ->  WantOff = false ; WantOff = true
+    ),
     truth(touches(S, T), Got),
     truth(touches(T, S), Got2),
     truth(onscreen(S), GotOn),
+    truth(offscreen(S), GotOff),
     moved(2000000000, S, FS), moved(2000000000, T, FT),
     truth(touches(FS, FT), GotFar),
-    (   Got == Want, Got2 == Want, GotOn == WantOn, GotFar == Want
+    (   Got == Want, Got2 == Want, GotOn == WantOn, GotOff == WantOff, GotFar == Want,
+        offscreen(FS)
     ->  true
-    ;   format(user_error, "~q ~q: touches ~w (~w, far ~w), want ~w; onscreen ~w, want ~w~n",
-               [S, T, Got, Got2, GotFar, Want, GotOn, WantOn]),
+    ;   format(user_error, "~q ~q: touches ~w (~w, far ~w), want ~w; onscreen ~w, want ~w; offscreen ~w, want ~w~n",
+               [S, T, Got, Got2, GotFar, Want, GotOn, WantOn, GotOff, WantOff]),
         fail
     ).
 
@@ -157,7 +162,22 @@ test(end_of_the_whole_numbers) :-
     \+ touches(rect(2147483640, -5, 9, 20), circle(2147483647, 1, 1)),
     onscreen(sprite([`.#`], 2147483647, 0)).
 
+% offscreen: no pixel on the screen. Partly on is neither on nor off; a
+% shape with no pixels is both.
+test(offscreen) :-
+    offscreen(fill(128, 0, 5, 5)), offscreen(pixel(-1, 63)), offscreen(line(-5, -1, 200, -1)),
+    \+ offscreen(fill(127, 0, 5, 5)), \+ onscreen(fill(127, 0, 5, 5)),
+    \+ offscreen(circle(64, 32, 10)).
+% A circle's outline can go round the screen without a pixel on it.
+test(offscreen_circle_around_the_screen) :-
+    offscreen(circle(64, 32, 200)), \+ offscreen(disc(64, 32, 200)).
+% Only a sprite's lit pixels count: an unlit one on the screen doesn't.
+test(offscreen_sprite) :-
+    offscreen(sprite([`#.`], -1, 0)),
+    \+ offscreen(sprite([`.#`], -1, 0)),
+    \+ offscreen(sprite([`#.`], 127, 0)).
 test(empty_shapes) :-
+    offscreen(fill(10, 10, 0, 5)), offscreen(disc(3, 3, -1)),
     onscreen(fill(500, 500, 0, 5)), onscreen(circle(1000, 0, -1)),
     \+ touches(fill(0, 0, 0, 5), fill(0, 0, 5, 5)),
     \+ touches(disc(3, 3, -1), disc(3, 3, 5)).

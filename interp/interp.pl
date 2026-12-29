@@ -595,6 +595,7 @@ function(every, [N], V, S0, S) :-
 function(width, [W, _], W, S, S).
 function(height, [_, H], H, S, S).
 function(onscreen, [A], V, S, S) :- truth(onscreen(A), V).
+function(offscreen, [A], V, S, S) :- truth(offscreen(A), V).
 function(touches, [A, B], V, S, S) :- truth(touches(A, B), V).
 function(dx, [L, A], V, S0, S) :-
     step_dx(L, A, V, Flags), foldl(flag_error, Flags, S0, S).

@@ -2,10 +2,9 @@
 
     Plan: docs/implementation.md, "Web (platform_web.c, web_runner.html)".
 
-    web_page/5 takes a sketch folder written by `ruleboy build` and adds
-      - rb_font.h, Arduboy2's 5x7 font, read from the library in .arduino
-        (make setup) when the compiler is loaded (embedded.pl), so the
-        page draws text exactly as the device does;
+    web_page/5 takes a sketch folder written by `ruleboy build` (whose
+    sketch carries the glyphs it prints, from Arduboy2's font, so the page
+    draws text exactly as the device does) and adds
       - NAME.wasm, compiled by clang for wasm32 and linked by wasm-ld;
       - NAME.html, web_runner.html with the wasm (base64), rb_trace.js,
         the highlighted source and rule table (web_source.pl) and
@@ -49,7 +48,7 @@ web_page(Dir, Name, Source, Checked, Result) :-
 %   ok(WasmPath) or error(Msg). tools/wasm_dump.mjs runs the same file.
 
 wasm_build(Dir, Name, Result) :-
-    font_header(Dir, R1),
+    arduboy2_ready(R1),
     tool(clang, Clang, R2),
     tool('wasm-ld', Ld, R3),
     (   member(R, [R1, R2, R3]), R \== ok
@@ -60,36 +59,15 @@ wasm_build(Dir, Name, Result) :-
 % ---------------------------------------------------------------------
 % The font
 
-%   Writes Dir/rb_font.h from Arduboy2's font, which the compiler read
-%   when it was loaded (embedded.pl).
-font_header(Dir, Result) :-
+%   The sketch carries the glyphs it uses, from Arduboy2's font (codegen.pl),
+%   and the page carries Arduboy2's license, so the library must be there.
+arduboy2_ready(Result) :-
     arduboy2(A),
-    (   A = ok(Bytes, _)
-    ->  directory_file_path(Dir, 'rb_font.h', Header),
-        setup_call_cleanup(open(Header, write, S),
-                           write_font(S, Bytes),
-                           close(S)),
-        Result = ok
+    (   A = ok(_, _)
+    ->  Result = ok
     ;   A = missing(Lib),
         Result = error(msg(error, no_arduboy_lib, none, [Lib]))
     ).
-
-write_font(S, Bytes) :-
-    format(S, "/* Arduboy2's font5x7 (BSD license, see the page), written by ruleboy web. */~n", []),
-    format(S, "static const uint8_t rb_font5x7[1280] = {~n", []),
-    write_rows(S, Bytes),
-    format(S, "};~n", []).
-
-write_rows(_, []) :- !.
-write_rows(S, Bytes) :-
-    length(Row, 5),
-    append(Row, Rest, Bytes), !,
-    maplist(hex_text, Row, Hs),
-    atomic_list_concat(Hs, ', ', Line),
-    format(S, "    ~w,~n", [Line]),
-    write_rows(S, Rest).
-
-hex_text(B, T) :- format(atom(T), "0x~|~`0t~16r~2+", [B]).
 
 % ---------------------------------------------------------------------
 % Compiling
